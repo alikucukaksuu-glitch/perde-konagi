@@ -13,6 +13,7 @@ function unit(category){return METERS.has(category)?'metre':AREA.has(category)?'
 function measure(row){
  const count=Number(row.quantity)||1, w=Number(row.width_cm), h=Number(row.height_cm);
  if(METERS.has(row.category))return row.width_cm!=null&&Number.isFinite(w)&&w>0?w/100*count:null;
+ if(row.category==='PLİSE PERDE'&&/(?:^|;\s*)Plise Sistemi: Çiftli \(Gece-Gündüz\)(?:;|$)/.test(String(row.production_note||'').split('\n')[0]))return w>0&&h>0?Math.max(1,Math.ceil(w-1e-9)*Math.ceil(h-1e-9)/10000)*count*2:null;
  if(AREA.has(row.category))return row.width_cm!=null&&row.height_cm!=null&&w>0&&h>0?w*h/10000*count:null;
  return count;
 }
@@ -81,7 +82,7 @@ async function reload(){
   const ids=orders.map(o=>o.id);
   const fetched=[];
   for(let idx=0;idx<ids.length;idx+=120){
-   const piece=await readAll('erp_order_items','order_id,category,product_name,width_cm,height_cm,quantity,unit_price,status',q=>q.eq('organization_id',org).in('order_id',ids.slice(idx,idx+120)));
+   const piece=await readAll('erp_order_items','order_id,category,product_name,width_cm,height_cm,quantity,unit_price,status,production_note',q=>q.eq('organization_id',org).in('order_id',ids.slice(idx,idx+120)));
    fetched.push(...piece);
   }
   if(req!==requestId)return;
