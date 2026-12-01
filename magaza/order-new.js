@@ -18,7 +18,8 @@ const tulUnitPrice=(base,widthCm,pile)=>rounded((Number(widthCm)/100)*pileFactor
 const sunUnitPrice=(base,widthCm)=>rounded((Number(widthCm)/100)*Number(base));
 const sPileMetadata=spec=>{const t=String(spec||'');const legacy=/(?:^|;\s*)S Pile:\s*Var(?:;|$)/i.test(t);const type=t.match(/(?:^|;\s*)Dikim Türü:\s*([^;]+)(?:;|$)/i)?.[1]?.trim()||(legacy?'S Pile':'');return {enabled:!!type,type,rate:Number(t.match(/(?:^|;\s*)S Pile Ücreti:\s*(\d+(?:\.\d+)?)(?:;|$)/i)?.[1]||0)};};
 const stripSPileMetadata=spec=>String(spec||'').split(/;\s*/).filter(s=>!/^(?:S Pile(?: Ücreti)?|Dikim Türü):/i.test(s)).join('; ').trim();
-function sPileSurcharge(widthCm){if(!(isTul()||isFon())||!Boolean($('sewing-type').value))return 0;return rounded(Math.max(0,Number(widthCm)||0)/100*(Number($('s-pile-rate').value)||0));}
+function sewingMeterFactor(type,pile){return ['S Pile','Amerikan Pile'].includes(type)?pileFactor(pile):1;}
+function sPileSurcharge(widthCm){const type=$('sewing-type').value;if(!(isTul()||isFon())||!type)return 0;return rounded(Math.max(0,Number(widthCm)||0)/100*sewingMeterFactor(type,pileControlSelect.value)*(Number($('s-pile-rate').value)||0));}
 function syncSPileUI(){$('s-pile-options').hidden=!(isTul()||isFon());$('s-pile-rate').disabled=!$('sewing-type').value;}
 const storCaseColors={open:[],classic:['Beyaz','Krem'],colored:['Gri','Antrasit','Kahve']};
 let catalogCache=[],catalogOrg=null,catalogRequest=null,manualPrice=false;
@@ -491,7 +492,7 @@ function calculateItemTotal(){
   const width=asNum($('product-width').value),p=pileControlSelect.value,factor=pileFactor(p);
   const baseUnit=width>0?tulUnitPrice(base,width,p):0,extra=sPileSurcharge(width),unit=rounded(baseUnit+extra);
   $('product-total').textContent=width>0?fmt(unit*qty):'—';
-  $('pile-price-hint').textContent=width>0?'Hesap: '+width+' cm ÷ 100 × '+String(factor).replace('.',',')+' (pile) × '+fmt(base)+' / metre + Ek Dikim: '+fmt(extra)+' × '+qty+' adet = '+fmt(unit*qty):'Tül perde en ölçüsünü cm olarak girin; fiyat en (metre) × pile × metre fiyatıdır.';
+  $('pile-price-hint').textContent=width>0?'Hesap: '+width+' cm ÷ 100 × '+String(factor).replace('.',',')+' (pile) × '+fmt(base)+' / metre + Ek Dikim: '+(width/100*sewingMeterFactor($('sewing-type').value,p)).toLocaleString('tr-TR',{maximumFractionDigits:4})+' m × '+fmt(Number($('s-pile-rate').value)||0)+' = '+fmt(extra)+'; toplam × '+qty+' adet = '+fmt(unit*qty):'Tül perde en ölçüsünü cm olarak girin; fiyat en (metre) × pile × metre fiyatıdır.';
  }else if(isSun()){
   const width=asNum($('product-width').value),unit=width>0?sunUnitPrice(base,width):0;
   $('product-total').textContent=width>0?fmt(unit*qty):'—';
