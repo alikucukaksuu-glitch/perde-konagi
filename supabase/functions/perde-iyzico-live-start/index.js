@@ -1,0 +1,174 @@
+import {termsVersion, disclosure, agreement} from './terms.js';
+
+const project = 'https://rwylhxrtggsicieuyjrm.supabase.co';
+const storefront = 'https://www.perdekonagi.com';
+const endpoint = '/payment/iyzipos/checkoutform/initialize/auth/ecom';
+const paymentHosts = new Set(['cpp.iyzipay.com']);
+const encode = value => new TextEncoder().encode(value);
+const hex = data => Array.from(new Uint8Array(data), n => n.toString(16).padStart(2, '0')).join('');
+const cents = value => typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 100) : null;
+const money = n => (n / 100).toFixed(2);
+const clean = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
+
+async function signature(secret, payload) {
+  const key = await crypto.subtle.importKey('raw', encode(secret), {name:'HMAC', hash:'SHA-256'}, false, ['sign','verify']);
+  return {key, hash:hex(await crypto.subtle.sign('HMAC', key, encode(payload)))};
+}
+
+function readDelivery(data) {
+  const {name, surname, phone, city, district, address, postal} = Object.fromEntries(
+    Object.entries({name:80,surname:80,phone:25,city:80,district:80,address:400,postal:10})
+      .map(([key,length]) => [key, clean(data?.[key], length)])
+  );
+  if (!name || !surname || !city || !district || !address || !/^\+90\d{10}$/.test(phone)) return null;
+  return {name: name + ' ' + surname, first_name:name, surname, phone, city, district, address, postal};
+}
+
+function providerAddress(delivery) {
+  return {contactName: delivery.name, city:delivery.city, country:'Turkey',
+    address:delivery.address + ', ' + delivery.district, ...(delivery.postal ? {zipCode: delivery.postal} : {})};
+}
+
+function documents(delivery, items, subtotal, shipping, total) {
+  const receipt = [
+    'Satıcı: Erkam Çantal · Perde Konağı',
+    'Alıcı: ' + delivery.name + ' · ' + delivery.email,
+    'Teslimat: ' + delivery.address + ', ' + delivery.district + ', ' + delivery.city,
+    ...items.map(line => line.slug + ' · ' + line.width_cm + ' × ' + line.height_cm + ' cm · ' +
+      line.quantity + ' adet · birim ' + money(line.unit_cents) + ' TL'),
+    'Ürünler: ' + money(subtotal) + ' TL · Kargo: ' + money(shipping) + ' TL · Toplam: ' + money(total) + ' TL',
+    'Ödeme yöntemi: iyzico kartlı ödeme'
+  ].join('\n');
+  return {p_disclosure:receipt + '\n\n' + disclosure, p_agreement:receipt + '\n\n' + agreement};
+}
+
+Deno.serve(async request => {
+  const origin = request.headers.get('origin');
+  const cors = {'cache-control':'no-store','vary':'Origin'};
+  if ([storefront,'https://perdekonagi.com'].includes(origin)) {
+    cors['access-control-allow-origin'] = origin;
+    cors['access-control-allow-methods'] = 'GET, POST, OPTIONS';
+    cors['access-control-allow-headers'] = 'authorization, apikey, content-type';
+  }
+  const reply = (status, data) => Response.json(data,{status,headers:cors});
+  if (request.method === 'OPTIONS') return new Response(null,{status:cors['access-control-allow-origin'] ? 204 : 403,headers:cors});
+  if (!['GET','POST'].includes(request.method)) return reply(405,{error:'method_not_allowed'});
+  const apiKey = Deno.env.get('PERDE_IYZICO_LIVE_API_KEY');
+  const secret = Deno.env.get('PERDE_IYZICO_LIVE_SECRET_KEY');
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const anon = Deno.env.get('SUPABASE_ANON_KEY');
+  if (Deno.env.get('PERDE_IYZICO_LIVE_START_ENABLED') !== 'true' ||
+      Deno.env.get('PERDE_IYZICO_LIVE_CALLBACK_ENABLED') !== 'true' || !apiKey || !secret || !serviceKey || !anon) {
+    return request.method === 'GET' ? reply(200,{enabled:false}) : reply(503,{error:'checkout_disabled'});
+  }
+  const backend = (path, options={}) => fetch(project + '/rest/v1/' + path,{
+    ...options,signal:AbortSignal.timeout(7000),headers:{apikey:serviceKey,authorization:'Bearer '+serviceKey,
+      'content-type':'application/json',...options.headers}
+  });
+  try {
+    const config = await backend('shop_checkout_config?select=checkout_enabled&id=eq.1');
+    const enabled = config.ok && (await config.json())[0]?.checkout_enabled === true;
+    if (request.method === 'GET') return reply(200,{enabled,termsVersion:enabled ? termsVersion : undefined});
+    if (!enabled) return reply(503,{error:'checkout_disabled'});
+    if (!corsGuard(cors)) return reply(403,{error:'origin_not_allowed'});
+    const auth = request.headers.get('authorization') || '';
+    if (!auth.startsWith('Bearer ')) return reply(401,{error:'login_required'});
+    const identity = await fetch(project + '/auth/v1/user',{
+      headers:{authorization:auth,apikey:anon},signal:AbortSignal.timeout(6000)
+    });
+    if (!identity.ok) return reply(401,{error:'login_required'});
+    const user = await identity.json();
+    if (!user.id || !user.email || !user.email_confirmed_at) return reply(403,{error:'confirmed_email_required'});
+    const body = await request.text();
+    if (body.length > 50000) return reply(413,{error:'request_too_large'});
+    const data = JSON.parse(body);
+    const delivery = readDelivery(data.delivery);
+    const idNumber = clean(data.identityNumber,20);
+    if (!delivery || !/^\d{11}$/.test(idNumber)) return reply(400,{error:'invalid_delivery'});
+    if (data.acknowledged !== true || data.termsVersion !== termsVersion) return reply(409,{error:'terms_confirmation_required'});
+    if (!/^[0-9a-f-]{36}$/.test(data.requestId || '') || !Array.isArray(data.items) ||
+        data.items.length < 1 || data.items.length > 50) return reply(400,{error:'invalid_cart'});
+    delivery.email = user.email;
+    const quoteResponse = await fetch(project + '/functions/v1/qnbpay-cart-quote',{
+      method:'POST',signal:AbortSignal.timeout(12000),
+      headers:{apikey:anon,authorization:auth,'content-type':'application/json'},
+      body:JSON.stringify({items:data.items,coupon_code:data.couponCode})
+    });
+    if (!quoteResponse.ok) return reply(422,{error:'quote_failed'});
+    const quote = await quoteResponse.json();
+    if (!Array.isArray(quote.items) || quote.items.length !== data.items.length || quote.currency !== 'TRY')
+      return reply(422,{error:'quote_failed'});
+    const subtotal = cents(quote.items_total), shipping = cents(quote.shipping_amount), total = cents(quote.grand_total);
+    if (!subtotal || shipping === null || total !== subtotal + shipping || total !== data.expectedCents)
+      return reply(409,{error:'quote_changed'});
+    const items = quote.items.map((item,index) => ({
+      slug:item.slug, quantity:item.quantity, unit_cents:cents(item.unit_amount),
+      width_cm:data.items[index].options?.p_width_cm, height_cm:data.items[index].options?.p_height_cm,
+      options:data.items[index].options
+    }));
+    if (items.some((item,i) => item.slug !== data.items[i].options?.p_slug || item.quantity !== data.items[i].quantity ||
+        !item.unit_cents || item.unit_cents * item.quantity !== cents(quote.items[i].line_amount)) ||
+        items.reduce((n,item)=>n+item.unit_cents*item.quantity,0) !== subtotal) return reply(422,{error:'quote_failed'});
+    const orderResponse = await backend('rpc/shop_place_verified_iyzico_order',{
+      method:'POST',body:JSON.stringify({p_customer_id:user.id,p_request_id:data.requestId,
+        p_items:items,p_delivery:delivery,p_terms_version:termsVersion,...documents(delivery,items,subtotal,shipping,total)})
+    });
+    if (!orderResponse.ok) return reply(502,{error:'order_creation_failed'});
+    const order = await orderResponse.json();
+    if (!['created','existing'].includes(order.status)) return reply(409,{error:order.status});
+    if (cents(Number(order.amount)) !== total) return reply(409,{error:'quote_changed'});
+
+    const claim = await backend('shop_iyzico_checkout_sessions?on_conflict=transaction_id',{
+      method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},
+      body:JSON.stringify({transaction_id:order.transaction_id})
+    });
+    if (!claim.ok) return reply(502,{error:'payment_session_failed'});
+    if (!(await claim.json()).length) {
+      const previous = await backend('shop_iyzico_checkout_sessions?select=payment_page_url&transaction_id=eq.'+encodeURIComponent(order.transaction_id));
+      if (!previous.ok) return reply(502,{error:'payment_session_failed'});
+      const url = (await previous.json())[0]?.payment_page_url;
+      return url ? reply(200,{paymentPageUrl:url}) : reply(409,{error:'payment_initialization_pending'});
+    }
+    const address = providerAddress(delivery);
+    const payload = JSON.stringify({
+      locale:'tr',conversationId:order.transaction_id,basketId:order.order_id,currency:'TRY',price:money(subtotal),
+      paidPrice:money(total),paymentGroup:'PRODUCT',enabledInstallments:[1],
+      callbackUrl:project+'/functions/v1/perde-iyzico-live-callback',
+      buyer:{id:user.id,name:delivery.first_name,surname:delivery.surname,identityNumber:idNumber,
+        gsmNumber:delivery.phone,email:user.email,registrationAddress:address.address,city:delivery.city,country:'Turkey'},
+      shippingAddress:address,billingAddress:address,
+      basketItems:items.map((item,i)=>({id:String(i+1),name:item.slug,category1:'Perde',
+        itemType:'PHYSICAL',price:money(item.unit_cents*item.quantity)}))
+    });
+    const nonce = crypto.randomUUID();
+    const {key,hash} = await signature(secret,nonce+endpoint+payload);
+    const provider = await fetch('https://api.iyzipay.com'+endpoint,{
+      method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
+      headers:{'content-type':'application/json','x-iyzi-rnd':nonce,
+        authorization:'IYZWSv2 '+btoa('apiKey:'+apiKey+'&randomKey:'+nonce+'&signature:'+hash)},body:payload
+    });
+    if (!provider.ok) return reply(502,{error:'payment_session_failed'});
+    const result = await provider.json();
+    if (result.status !== 'success' || result.conversationId !== order.transaction_id ||
+        !/^[A-Za-z0-9_-]{1,256}$/.test(result.token || '') || !/^[a-f0-9]{64}$/i.test(result.signature || ''))
+      return reply(502,{error:'payment_session_failed'});
+    const signatureBytes = Uint8Array.from(result.signature.match(/../g),part=>parseInt(part,16));
+    if (!await crypto.subtle.verify('HMAC',key,signatureBytes,encode(result.conversationId+':'+result.token)))
+      return reply(502,{error:'payment_session_failed'});
+    const url = new URL(result.paymentPageUrl);
+    if (url.protocol !== 'https:' || !paymentHosts.has(url.hostname) || url.username || url.password)
+      return reply(502,{error:'payment_session_failed'});
+    const hashToken = hex(await crypto.subtle.digest('SHA-256',encode(result.token)));
+    const write = await backend('shop_iyzico_checkout_sessions?transaction_id=eq.'+encodeURIComponent(order.transaction_id),{
+      method:'PATCH',headers:{Prefer:'return=representation'},
+      body:JSON.stringify({token_hash:hashToken,payment_page_url:url.href})
+    });
+    if (!write.ok || (await write.json()).length !== 1) return reply(502,{error:'payment_session_failed'});
+    return reply(200,{paymentPageUrl:url.href});
+  } catch {
+    return reply(502,{error:'payment_session_failed'});
+  }
+});
+function corsGuard(headers) {
+  return Boolean(headers['access-control-allow-origin']);
+}

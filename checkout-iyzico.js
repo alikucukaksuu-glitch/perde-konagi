@@ -1,0 +1,80 @@
+(() => {
+  'use strict';
+  const field = id => document.getElementById(id);
+  const root = field('iyzico-live-payment'), start = field('iyzico-live-start'), status = field('iyzico-live-status');
+  const base = 'https://rwylhxrtggsicieuyjrm.supabase.co';
+  const url = base + '/functions/v1/perde-iyzico-live-start';
+  const key = 'sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA';
+  if (!root || !start || !status || !window.supabase) return;
+  let quote, attempt, termsVersion;
+  const client = window.supabase.createClient(base, key);
+  window.addEventListener('pk-quote-verified', event => { quote = event.detail; });
+  for (const event of ['pk-quote-invalidated','pk-checkout-cart-changed']) {
+    window.addEventListener(event, () => { quote = undefined; });
+  }
+  fetch(url,{headers:{apikey:key}}).then(response=>response.json()).then(data=>{
+    if (data.enabled === true && data.termsVersion) {
+      termsVersion = data.termsVersion;
+      root.hidden = false;
+    }
+  }).catch(()=>{});
+  const errors = {
+    checkout_disabled:'Çevrimiçi ödeme şu anda kapalı.',
+    confirmed_email_required:'Ödeme için hesap e-postanızı doğrulayın.',
+    invalid_delivery:'Alıcı ve teslimat bilgilerini kontrol edin.',
+    quote_changed:'Sepet tutarı değişti. Güncel fiyatı yeniden doğrulayın.',
+    request_conflict:'Ödeme denemesi değişti. Hesabım bölümünden sipariş durumunu kontrol edin.',
+    payment_initialization_pending:'Ödeme oturumu henüz hazır değil. Tekrar ödeme yapmadan sipariş durumunu kontrol edin.'
+  };
+  start.addEventListener('click',async()=>{
+    if (!termsVersion || !quote || !field('checkout-form').reportValidity()) return;
+    if (!field('checkout-acknowledgement').checked) {
+      status.textContent = 'Ön bilgilendirme formunu ve mesafeli satış sözleşmesini inceleyip teyit edin.';
+      return;
+    }
+    if (field('invoice-type').value !== 'individual' || field('different-invoice').checked) {
+      status.textContent = 'Bu ödeme akışı bireysel fatura ve aynı teslimat adresi için kullanılabilir.';
+      return;
+    }
+    const value = id => field(id).value.trim();
+    const parts = value('name').split(/\s+/);
+    const surname = parts.pop(), name = parts.join(' ');
+    const digits = value('phone').replace(/\D/g,'').replace(/^(90(?=\d{10}$)|0(?=\d{10}$))/,'');
+    const identityNumber = value('identity');
+    if (!name || !surname || digits.length !== 10 || !/^\d{11}$/.test(identityNumber) ||
+        !Number.isFinite(quote.result.grand_total)) {
+      status.textContent = 'Ad soyad, telefon ve iyzico’nun istediği T.C. kimlik numarasını kontrol edin.';
+      return;
+    }
+    const body = {
+      acknowledged:true, termsVersion, expectedCents:Math.round(quote.result.grand_total*100),
+      items:quote.cart.map(item=>({type:item.type || 'zebra',quantity:item.quantity,options:item.options})),
+      couponCode:quote.coupon || '',
+      delivery:{name,surname,phone:'+90'+digits,city:value('city'),district:value('district'),postal:value('postal'),address:value('address')}
+    };
+    const fingerprint = JSON.stringify(body);
+    if (attempt?.fingerprint !== fingerprint) attempt = {fingerprint,id:crypto.randomUUID()};
+    start.disabled = true;
+    status.textContent = 'iyzico ödeme oturumu hazırlanıyor.';
+    try {
+      const {data, error} = await client.auth.getSession();
+      if (error || !data.session) throw Error('Ödeme için hesabınıza giriş yapın.');
+      if (value('email').toLowerCase() !== data.session.user.email?.toLowerCase())
+        throw Error('Teslimat e-postası olarak doğrulanmış hesap adresinizi kullanın.');
+      const response = await fetch(url,{method:'POST',
+        headers:{apikey:key,authorization:'Bearer '+data.session.access_token,'content-type':'application/json'},
+        body:JSON.stringify({...body,requestId:attempt.id,identityNumber})
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(errors[result.error] || 'Ödeme oturumu açılamadı. Hesabım bölümünden sipariş durumunu kontrol edin.');
+      const destination = new URL(result.paymentPageUrl);
+      if (destination.protocol !== 'https:' || destination.hostname !== 'cpp.iyzipay.com')
+        throw Error('Ödeme sayfası doğrulanamadı.');
+      location.assign(destination.href);
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      start.disabled = false;
+    }
+  });
+})();
