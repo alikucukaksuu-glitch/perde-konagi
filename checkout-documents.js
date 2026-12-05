@@ -52,6 +52,7 @@
       'Satıcı: Erkam Çantal · Perde Konağı',
       'Bağlarbaşı Mah., Bağlarbaşı Cd., Vatan Sever Apt. No: 80–82A, Gaziosmanpaşa / İstanbul',
       'info@perdekonagi.com · 0501 941 50 45',
+      'KEP: erkam.cantal@hs01.kep.tr',
       'Alıcı: ' + (customer || 'Teslimat formunda doldurulacak'),
       'Teslimat adresi: ' + (deliveryAddress || 'Teslimat formunda doldurulacak'),
       '',
@@ -65,7 +66,7 @@
       'Taşıyıcı: ' + result.shipping_provider,
       'Hazırlık ve kargoya teslim: 2–3 iş günü. Alıcıya teslim tarihi satış öncesinde bildirilir.',
       '',
-      'Standart ürünlerde teslimden itibaren 14 gün içinde cayabilirsiniz. Yazılı bildirim için info@perdekonagi.com adresini kullanabilirsiniz. İade taşıyıcısı DHL eCommerce (MNG Kargo).',
+      'Standart ürünlerde teslimden itibaren 14 gün içinde cayabilirsiniz. Yazılı bildirim için info@perdekonagi.com e-posta adresini veya erkam.cantal@hs01.kep.tr KEP adresini kullanabilirsiniz. İade taşıyıcısı DHL eCommerce (MNG Kargo).',
       'Gerçekten kişiye özel hazırlanan ürünlerde cayma istisnası uygulanır. Ayıplı veya siparişe aykırı ürüne ilişkin yasal haklar saklıdır.'
     ].join('\n');
     documents = headings.map(([heading, id, path]) => {
