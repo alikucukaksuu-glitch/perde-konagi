@@ -135,8 +135,8 @@ Deno.serve(async request => {
       const liveSecret = Deno.env.get('PERDE_IYZICO_LIVE_SECRET_KEY')?.trim();
       if (!liveApiKey || !liveSecret) return reply(503, {error: 'live_credentials_missing'});
       if (liveApiKey.startsWith('sandbox-')) return reply(422, {error: 'sandbox_key_in_live_slot'});
-      const check = await callIyzico('/payment/bin/check',
-        {locale:'tr', conversationId:crypto.randomUUID(), binNumber:'535805'},
+      const check = await callIyzico('/payment/iyzipos/installment',
+        {locale:'tr', conversationId:crypto.randomUUID(), price:650},
         liveApiKey, liveSecret, 'https://api.iyzipay.com');
       if (check.status !== 'success')
         return reply(422, {error: 'live_connection_rejected', providerCode: String(check.errorCode || '').slice(0, 24)});

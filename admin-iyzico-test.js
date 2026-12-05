@@ -28,7 +28,7 @@
       body: JSON.stringify(body)
     });
     const payload = await response.json();
-    if (!response.ok) throw Error(errors[payload.error] || ('iyzico testi başlatılamadı. Kod: ' + (payload.providerCode || response.status)));
+    if (!response.ok) throw Error(errors[payload.error] || ((action === 'live_connection_check' ? 'Canlı bağlantı sorgusu başarısız. Kod: ' : 'iyzico testi başlatılamadı. Kod: ') + (payload.providerCode || response.status)));
     return payload;
   }
   const liveCheck = document.getElementById('pk-iyzico-live-check');
