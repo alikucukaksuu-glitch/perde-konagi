@@ -10,6 +10,7 @@ const safeCart=()=>{try{const data=JSON.parse(localStorage.getItem('perdeKonagiC
 let generation=0;
 async function verifyQuote(){
  const run=++generation;
+ window.dispatchEvent(new Event('pk-quote-invalidated'));
  button.disabled=true;message.textContent='Sunucu üzerinden güncel ürün ve kargo tutarları kontrol ediliyor…';
  try{
   const {data:{session},error}=await sb.auth.getSession();
@@ -29,7 +30,7 @@ async function verifyQuote(){
   $('shipping-note').textContent=result.shipping_amount===null?'Kargo ücreti henüz kesinleşmedi.':result.shipping_provider+' · '+money(result.free_shipping_threshold)+' ve üzeri ücretsiz kargo.';
   $('grand-row').hidden=result.grand_total===null;
   if(result.grand_total!==null)$('grand-total').textContent=money(result.grand_total);
-  window.dispatchEvent(new Event('pk-quote-verified'));
+  window.dispatchEvent(new CustomEvent('pk-quote-verified',{detail:{result,cart,coupon}}));
   message.textContent=result.grand_total===null?'Ürün fiyatları sunucudan doğrulandı; kargo tutarı henüz belirlenmedi. Ödeme kapalıdır.':'Ürün ve kargo toplamı sunucudan doğrulandı: '+money(result.grand_total)+'. Ödeme altyapısı hazırlık aşamasındadır; ödeme alınmaz.';
  }catch(e){if(run!==generation)return;$('grand-row').hidden=true;message.textContent=e.message||'Fiyat kontrolü yapılamadı.'}
  finally{if(run===generation)button.disabled=false}
