@@ -26,6 +26,20 @@ async function callIyzico(path, data, apiKey, secret) {
   return response.json();
 }
 
+async function sandboxStorage(path, data) {
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!key) throw Error('missing_sandbox_storage_key');
+  const response = await fetch(project + '/rest/v1/' + path, {
+    method: data ? 'POST' : 'GET',
+    headers: {authorization: 'Bearer ' + key, apikey: key, 'content-type': 'application/json'},
+    body: data ? JSON.stringify(data) : undefined,
+    signal: AbortSignal.timeout(6000)
+  });
+  if (!response.ok) throw Error('sandbox_storage_failed');
+  const body = await response.text();
+  return body ? JSON.parse(body) : null;
+}
+
 async function isOwner(request) {
   const token = request.headers.get('authorization') || '';
   const key = Deno.env.get('SUPABASE_ANON_KEY');
@@ -106,6 +120,10 @@ Deno.serve(async request => {
       if (url.protocol !== 'https:' || !url.hostname.endsWith('.iyzipay.com')) {
         return reply(502, {error: 'invalid_sandbox_payment_url'});
       }
+      await sandboxStorage('shop_iyzico_sandbox_receipts', {
+        conversation_id: conversationId, token_hash: await sign(secret, result.token),
+        paid_cents: inCents(fixture.paidPrice)
+      });
       return reply(200, {environment: 'sandbox', conversationId, token: result.token, paymentPageUrl: url.href});
     }
     if (action === 'retrieve') {
@@ -114,8 +132,21 @@ Deno.serve(async request => {
           typeof conversationId !== 'string' || !/^[0-9a-f-]{36}$/.test(conversationId)) {
         return reply(400, {error: 'invalid_test_reference'});
       }
+      const tokenHash = await sign(secret, token);
+      const receipts = await sandboxStorage('shop_iyzico_sandbox_receipts?select=provider_payment_id' +
+        '&conversation_id=eq.' + encodeURIComponent(conversationId) + '&token_hash=eq.' + tokenHash);
+      if (!receipts.length) return reply(404, {error: 'unknown_test_session'});
+      if (receipts[0].provider_payment_id) return reply(200, {environment: 'sandbox', status: 'paid_sandbox'});
       const result = await callIyzico(retrieve, {locale: 'tr', token, conversationId}, apiKey, secret);
-      return reply(200, {environment: 'sandbox', status: classify(result, conversationId)});
+      const status = classify(result, conversationId);
+      if (status === 'paid_sandbox') {
+        const saved = await sandboxStorage('rpc/shop_confirm_iyzico_sandbox_receipt', {
+          p_conversation: conversationId, p_token_hash: tokenHash, p_payment: String(result.paymentId),
+          p_paid_cents: inCents(result.paidPrice)
+        });
+        if (saved !== true) return reply(200, {environment: 'sandbox', status: 'mismatch'});
+      }
+      return reply(200, {environment: 'sandbox', status});
     }
     return reply(404, {error: 'unknown_action'});
   } catch {
