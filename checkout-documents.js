@@ -104,14 +104,39 @@
     field('checkout-ack-status').textContent = acknowledgement.checked
       ? 'İnceleme işareti yalnızca bu ekranda geçerli.' : '';
   });
-  field('checkout-download').addEventListener('click', () => {
+  const download = field('checkout-download');
+  const downloadStatus = field('checkout-download-status');
+  download.addEventListener('click', async () => {
     if (!documents.length) return;
-    const blob = new Blob(['\uFEFF', documents.join('\n\n────────────────\n\n')], {type: 'text/plain;charset=utf-8'});
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'Perde_Konagi_Siparis_Belgeleri_Taslak.txt';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const snapshot = documents;
+    download.disabled = true;
+    downloadStatus.textContent = 'Belge kopyası hazırlanıyor.';
+    try {
+      const copies = await Promise.all(headings.map(async ([, , path], index) => {
+        const response = await fetch(path, {cache: 'no-cache'});
+        if (!response.ok) throw Error('Document unavailable');
+        const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const sections = [...page.querySelectorAll('main h2, main p, main li')];
+        if (!sections.length) throw Error('Missing document terms');
+        const terms = sections.map(section => section.textContent.trim()).join('\n\n');
+        return snapshot[index] + '\n\nGenel koşullar metni\n\n' + terms;
+      }));
+      if (snapshot !== documents) {
+        downloadStatus.textContent = 'Bilgiler değişti. Güncel kopyayı yeniden indirin.';
+        return;
+      }
+      const blob = new Blob(['\uFEFF', copies.join('\n\n────────────────\n\n')], {type: 'text/plain;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'Perde_Konagi_Siparis_Belgeleri_Taslak.txt';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadStatus.textContent = 'Belge kopyası indirilmeye hazırlandı.';
+    } catch {
+      downloadStatus.textContent = 'Genel koşullar alınamadı. Tekrar deneyin.';
+    } finally {
+      download.disabled = false;
+    }
   });
 })();
