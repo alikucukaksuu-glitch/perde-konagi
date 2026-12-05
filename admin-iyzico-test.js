@@ -12,6 +12,8 @@
   let reference;
   const errors = {
     test_cart_quote_failed: 'Sepetteki ürün veya kargo tutarı sunucudan doğrulanamadı.',
+    live_credentials_missing: 'Canlı iyzico anahtarları sunucuda bulunamadı.',
+    sandbox_key_in_live_slot: 'Canlı anahtar alanında Sandbox anahtarı var.',
     owner_required: 'Mağaza sahibi hesabıyla giriş yapın.',
     sandbox_credentials_missing: 'iyzico test anahtarları sunucuda bulunamadı.',
     invalid_sandbox_payment_url: 'Test ödeme adresi doğrulanamadı.',
@@ -29,6 +31,21 @@
     if (!response.ok) throw Error(errors[payload.error] || ('iyzico testi başlatılamadı. Kod: ' + (payload.providerCode || response.status)));
     return payload;
   }
+  const liveCheck = document.getElementById('pk-iyzico-live-check');
+  const liveStatus = document.getElementById('pk-iyzico-live-check-status');
+  liveCheck?.addEventListener('click', async () => {
+    liveCheck.disabled = true;
+    liveStatus.textContent = 'Canlı iyzico bağlantısı sorgulanıyor. Ödeme başlatılmayacak.';
+    try {
+      const data = await request('live_connection_check', {});
+      if (!data.connectionVerified) throw Error('Canlı iyzico bağlantısı doğrulanamadı.');
+      liveStatus.textContent = 'Canlı iyzico bağlantısı doğrulandı. Tahsilat başlatılmadı.';
+    } catch (error) {
+      liveStatus.textContent = error.message;
+    } finally {
+      liveCheck.disabled = false;
+    }
+  });
   async function startTest(useCart) {
     start.disabled = true;
     cartStart.disabled = true;

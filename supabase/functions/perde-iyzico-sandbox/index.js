@@ -12,12 +12,12 @@ async function sign(secret, payload) {
   return Array.from(hash, b => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function callIyzico(path, data, apiKey, secret) {
+async function callIyzico(path, data, apiKey, secret, apiOrigin = sandbox) {
   const body = JSON.stringify(data);
   const nonce = crypto.randomUUID();
   const signature = await sign(secret, nonce + path + body);
   const credentials = btoa('apiKey:' + apiKey + '&randomKey:' + nonce + '&signature:' + signature);
-  const response = await fetch(sandbox + path, {
+  const response = await fetch(apiOrigin + path, {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
     headers: {'content-type': 'application/json', authorization: 'IYZWSv2 ' + credentials, 'x-iyzi-rnd': nonce},
     body
@@ -130,6 +130,19 @@ Deno.serve(async request => {
   });
   try {
     if (!await isOwner(request)) return reply(403, {error: 'owner_required'});
+    if (action === 'live_connection_check') {
+      const liveApiKey = Deno.env.get('PERDE_IYZICO_LIVE_API_KEY')?.trim();
+      const liveSecret = Deno.env.get('PERDE_IYZICO_LIVE_SECRET_KEY')?.trim();
+      if (!liveApiKey || !liveSecret) return reply(503, {error: 'live_credentials_missing'});
+      if (liveApiKey.startsWith('sandbox-')) return reply(422, {error: 'sandbox_key_in_live_slot'});
+      const check = await callIyzico('/payment/bin/check',
+        {locale:'tr', conversationId:crypto.randomUUID(), binNumber:'535805'},
+        liveApiKey, liveSecret, 'https://api.iyzipay.com');
+      if (check.status !== 'success')
+        return reply(422, {error: 'live_connection_rejected', providerCode: String(check.errorCode || '').slice(0, 24)});
+      return reply(200, {environment:'live', connectionVerified:true});
+    }
+
     const apiKey = Deno.env.get('PERDE_IYZICO_SANDBOX_API_KEY');
     const secret = Deno.env.get('PERDE_IYZICO_SANDBOX_SECRET_KEY');
     if (!apiKey || !secret) return reply(503, {error: 'sandbox_credentials_missing'});
