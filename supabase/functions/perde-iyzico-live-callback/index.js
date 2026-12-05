@@ -44,6 +44,50 @@ async function storage(key, path, body) {
   return response.json();
 }
 
+async function sendOrderDocuments(key, orderId) {
+  const apiKey = Deno.env.get('RESEND_API_KEY');
+  if (!apiKey || Deno.env.get('PERDE_IYZICO_ORDER_EMAIL_ENABLED') !== 'true') return;
+  const queuePath = 'shop_checkout_document_delivery_queue?order_id=eq.' + encodeURIComponent(orderId);
+  const [job] = await storage(key, queuePath + '&select=sent_at,first_attempt_at');
+  if (!job || job.sent_at) return;
+
+  const patch = (filter, body) => fetch(project + '/rest/v1/' + queuePath + filter, {
+    method: 'PATCH', signal: AbortSignal.timeout(5000),
+    headers: {apikey:key, authorization:'Bearer '+key, 'content-type':'application/json', Prefer:'return=representation'},
+    body: JSON.stringify(body)
+  });
+  if (!job.first_attempt_at) {
+    const attempted = new Date().toISOString();
+    const claim = await patch('&first_attempt_at=is.null&sent_at=is.null',{first_attempt_at:attempted});
+    if (!claim.ok || (await claim.json()).length !== 1) return;
+    job.first_attempt_at = attempted;
+  }
+  // Automated replays must stay inside the provider's idempotency window.
+  const age = Date.now() - Date.parse(job.first_attempt_at);
+  if (!Number.isFinite(age) || age >= 23 * 60 * 60 * 1000) return;
+  const [docs] = await storage(key,'shop_checkout_documents?select=delivery,disclosure,agreement&order_id=eq.'+encodeURIComponent(orderId));
+  const email = docs?.delivery?.email;
+  if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
+  const attachment = (filename, text) => {
+    const data = encoder.encode('\uFEFF' + text);
+    let binary = '';
+    for (const byte of data) binary += String.fromCharCode(byte);
+    return {filename,content:btoa(binary)};
+  };
+  const response = await fetch('https://api.resend.com/emails',{
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
+    headers:{authorization:'Bearer '+apiKey,'content-type':'application/json','idempotency-key':'perde-order-docs/'+orderId},
+    body:JSON.stringify({from:'Perde Konağı <info@perdekonagi.com>',to:[email],
+      subject:'Perde Konağı | Sipariş belgeleriniz',
+      text:'Ödemeniz doğrulandı. Ön bilgilendirme formu ve mesafeli satış sözleşmesi ektedir. Sipariş numaranız: '+orderId,
+      attachments:[attachment('On-Bilgilendirme-Formu.txt',docs.disclosure),attachment('Mesafeli-Satis-Sozlesmesi.txt',docs.agreement)]})
+  });
+  if (!response.ok) return;
+  const result = await response.json();
+  if (typeof result.id !== 'string' || !result.id) return;
+  await patch('&sent_at=is.null',{sent_at:new Date().toISOString(),provider_message_id:result.id});
+}
+
 Deno.serve(async request => {
   if (request.method !== 'POST') return plain(405, 'Desteklenmeyen istek.');
   const apiKey = Deno.env.get('PERDE_IYZICO_LIVE_API_KEY');
@@ -85,6 +129,9 @@ Deno.serve(async request => {
       p_paid_cents: cents(result.paidPrice), p_currency: 'TRY'
     });
     if (!['paid', 'already_paid'].includes(status)) return plain(409, 'Ödeme kaydı inceleniyor. Lütfen tekrar ödeme yapmayın.');
+    const delivery = sendOrderDocuments(serviceKey, session.order_id).catch(() => {});
+    if (globalThis.EdgeRuntime?.waitUntil) globalThis.EdgeRuntime.waitUntil(delivery);
+    else await delivery;
     return Response.redirect('https://www.perdekonagi.com/hesabim.html#my-orders', 303);
   } catch {
     return plain(502, 'Ödeme sonucu henüz alınamadı.');
