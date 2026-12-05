@@ -140,7 +140,9 @@ Deno.serve(async request => {
         liveApiKey, liveSecret, 'https://api.iyzipay.com');
       if (check.status !== 'success')
         return reply(422, {error: 'live_connection_rejected', providerCode: String(check.errorCode || '').slice(0, 24)});
-      return reply(200, {environment:'live', connectionVerified:true});
+      const details = check.installmentDetails;
+      const threeDsRequired = Array.isArray(details) && details.length && details.every(detail => detail?.force3ds === 1);
+      return reply(200, {environment:'live', connectionVerified:true, threeDsRequired:Boolean(threeDsRequired)});
     }
 
     const apiKey = Deno.env.get('PERDE_IYZICO_SANDBOX_API_KEY');

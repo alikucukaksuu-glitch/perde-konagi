@@ -33,6 +33,7 @@
     }
   }).catch(()=>{});
   const errors = {
+    three_ds_not_confirmed:'3D Secure zorunluluğu doğrulanamadığı için ödeme başlatılmadı.',
     checkout_disabled:'Çevrimiçi ödeme şu anda kapalı.',
     confirmed_email_required:'Ödeme için hesap e-postanızı doğrulayın.',
     invalid_delivery:'Alıcı ve teslimat bilgilerini kontrol edin.',

@@ -121,6 +121,21 @@ Deno.serve(async request => {
     if (items.some((item,i) => item.slug !== data.items[i].options?.p_slug || item.quantity !== data.items[i].quantity ||
         !item.unit_cents || item.unit_cents * item.quantity !== cents(quote.items[i].line_amount)) ||
         items.reduce((n,item)=>n+item.unit_cents*item.quantity,0) !== subtotal) return reply(422,{error:'quote_failed'});
+    const installmentPath = '/payment/iyzipos/installment';
+    const installmentBody = JSON.stringify({locale:'tr', conversationId:crypto.randomUUID(), price:total / 100});
+    const installmentNonce = crypto.randomUUID();
+    const {hash: installmentHash} = await signature(secret, installmentNonce + installmentPath + installmentBody);
+    const installmentResponse = await fetch('https://api.iyzipay.com' + installmentPath, {
+      method:'POST', redirect:'error', signal:AbortSignal.timeout(8000),
+      headers:{'content-type':'application/json', 'x-iyzi-rnd':installmentNonce,
+        authorization:'IYZWSv2 '+btoa('apiKey:'+apiKey+'&randomKey:'+installmentNonce+'&signature:'+installmentHash)},
+      body:installmentBody
+    });
+    const installments = installmentResponse.ok ? await installmentResponse.json() : null;
+    const details = installments?.installmentDetails;
+    if (installments?.status !== 'success' || !Array.isArray(details) || !details.length ||
+        !details.every(detail => detail?.force3ds === 1)) return reply(503,{error:'three_ds_not_confirmed'});
+
     const orderResponse = await backend('rpc/shop_place_verified_iyzico_order',{
       method:'POST',body:JSON.stringify({p_customer_id:user.id,p_request_id:data.requestId,
         p_items:items,p_delivery:delivery,p_terms_version:termsVersion,...documents(delivery,items,subtotal,shipping,total)})

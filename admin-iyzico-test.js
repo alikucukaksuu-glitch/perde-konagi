@@ -39,7 +39,9 @@
     try {
       const data = await request('live_connection_check', {});
       if (!data.connectionVerified) throw Error('Canlı iyzico bağlantısı doğrulanamadı.');
-      liveStatus.textContent = 'Canlı iyzico bağlantısı doğrulandı. Tahsilat başlatılmadı.';
+      liveStatus.textContent = data.threeDsRequired
+        ? 'Canlı bağlantı doğrulandı. 650 TL sorgusunda 3D Secure zorunlu.'
+        : 'Canlı bağlantı doğrulandı. 650 TL sorgusunda 3D Secure zorunluluğu doğrulanamadı.';
     } catch (error) {
       liveStatus.textContent = error.message;
     } finally {
