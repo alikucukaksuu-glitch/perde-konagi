@@ -1,15 +1,17 @@
 (() => {
   'use strict';
   const start = document.getElementById('pk-iyzico-start');
+  const cartStart = document.getElementById('pk-iyzico-cart');
   const result = document.getElementById('pk-iyzico-result');
   const paymentLink = document.getElementById('pk-iyzico-form');
   const status = document.getElementById('pk-iyzico-status');
   const base = 'https://rwylhxrtggsicieuyjrm.supabase.co';
   const key = 'sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA';
-  if (!start || !result || !paymentLink || !status || !window.supabase) return;
+  if (!start || !cartStart || !result || !paymentLink || !status || !window.supabase) return;
   const client = window.supabase.createClient(base, key);
   let reference;
   const errors = {
+    test_cart_quote_failed: 'Sepetteki ürün veya kargo tutarı sunucudan doğrulanamadı.',
     owner_required: 'Mağaza sahibi hesabıyla giriş yapın.',
     sandbox_credentials_missing: 'iyzico test anahtarları sunucuda bulunamadı.',
     invalid_sandbox_payment_url: 'Test ödeme adresi doğrulanamadı.',
@@ -27,35 +29,48 @@
     if (!response.ok) throw Error(errors[payload.error] || ('iyzico testi başlatılamadı. Kod: ' + (payload.providerCode || response.status)));
     return payload;
   }
-  start.addEventListener('click', async () => {
+  async function startTest(useCart) {
     start.disabled = true;
+    cartStart.disabled = true;
     result.disabled = true;
     paymentLink.hidden = true;
     paymentLink.removeAttribute('href');
     reference = undefined;
     status.textContent = 'Test oturumu hazırlanıyor…';
     try {
-      const data = await request('initialize', {});
+      let body = {};
+      if (useCart) {
+        const cart = JSON.parse(localStorage.getItem('perdeKonagiCartV1') || '[]');
+        if (!Array.isArray(cart) || !cart.length) throw Error('Önce Perde Konağı mağazasında sepete ürün ekleyin.');
+        body = {items: cart.map(item => ({type: item.type || 'zebra', quantity: item.quantity, options: item.options})),
+          coupon_code: localStorage.getItem('pkCouponCode') || ''};
+      }
+      const data = await request(useCart ? 'initialize_cart' : 'initialize', body);
       paymentLink.href = data.paymentPageUrl;
       paymentLink.hidden = false;
       reference = {token: data.token, conversationId: data.conversationId};
       result.disabled = false;
-      status.textContent = 'iyzico test sayfası hazır.';
+      status.textContent = 'iyzico test sayfası hazır. Test tutarı ' + money(Number(data.paidPrice)) + '.';
     } catch (error) {
       status.textContent = error.message;
     } finally {
       start.disabled = false;
+      cartStart.disabled = false;
     }
-  });
+  }
+  const money = value => new Intl.NumberFormat('tr-TR', {style: 'currency', currency: 'TRY'}).format(value);
+  start.addEventListener('click', () => startTest(false));
+  cartStart.addEventListener('click', () => startTest(true));
   result.addEventListener('click', async () => {
     if (!reference) return;
     start.disabled = true;
+    cartStart.disabled = true;
     result.disabled = true;
     status.textContent = 'Sonuç iyzico üzerinden doğrulanıyor…';
     try {
       const data = await request('retrieve', reference);
       status.textContent = ({
-        paid_sandbox: '650 TL test ödemesi doğrulandı.',
+        paid_sandbox: money(data.paidCents / 100) + ' test ödemesi doğrulandı.',
         mismatch: 'Test ödeme tutarı veya işlem bilgisi eşleşmedi.',
         failed: 'Test ödemesi başarısız.',
         pending: 'Test ödemesi bekliyor.',
@@ -65,6 +80,7 @@
       status.textContent = error.message;
     } finally {
       start.disabled = false;
+      cartStart.disabled = false;
       result.disabled = false;
     }
   });

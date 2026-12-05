@@ -74,14 +74,38 @@ function inCents(value) {
   return Math.round(Number(value) * 100);
 }
 
-function classify(result, conversationId) {
+function classify(result, conversationId, expected = fixture) {
   if (result.status !== 'success') return 'unverified';
-  if (result.conversationId !== conversationId || result.basketId !== fixture.basketId ||
-      result.currency !== fixture.currency || inCents(result.price) !== inCents(fixture.price) ||
-      inCents(result.paidPrice) !== inCents(fixture.paidPrice)) return 'mismatch';
+  if (result.conversationId !== conversationId || result.basketId !== expected.basketId ||
+      result.currency !== expected.currency || inCents(result.price) !== inCents(expected.price) ||
+      inCents(result.paidPrice) !== inCents(expected.paidPrice)) return 'mismatch';
   if (result.paymentStatus === 'FAILURE' || result.fraudStatus === -1) return 'failed';
   if (result.paymentStatus !== 'SUCCESS' || result.fraudStatus !== 1 || !result.paymentId) return 'pending';
   return 'paid_sandbox';
+}
+
+async function quoteTestCart(request, conversationId) {
+  const key = Deno.env.get('SUPABASE_ANON_KEY');
+  const payload = await request.json();
+  if (!Array.isArray(payload.items) || !payload.items.length || payload.items.length > 50) return null;
+  const response = await fetch(project + '/functions/v1/qnbpay-cart-quote', {
+    method: 'POST', signal: AbortSignal.timeout(10000),
+    headers: {apikey: key, authorization: request.headers.get('authorization'), 'content-type': 'application/json'},
+    body: JSON.stringify({items: payload.items, coupon_code: payload.coupon_code})
+  });
+  if (!response.ok) return null;
+  const quote = await response.json();
+  const subtotal = inCents(quote.items_total), shipping = inCents(quote.shipping_amount), total = inCents(quote.grand_total);
+  if (subtotal === null || subtotal < 1 || shipping === null || total !== subtotal + shipping ||
+      quote.currency !== 'TRY' || !Array.isArray(quote.items) || quote.items.length !== payload.items.length) return null;
+  const lines = quote.items.map((line, i) => ({
+    slug: line.slug, quantity: line.quantity, cents: inCents(line.line_amount), options: payload.items[i].options
+  }));
+  if (lines.some(line => line.cents === null || line.cents < 1) ||
+      lines.reduce((sum, line) => sum + line.cents, 0) !== subtotal) return null;
+  const money = cents => (cents / 100).toFixed(2);
+  return {basketId: conversationId, price: money(subtotal), paidPrice: money(total),
+    currency: 'TRY', shipping_cents: shipping, lines};
 }
 
 Deno.serve(async request => {
@@ -109,9 +133,21 @@ Deno.serve(async request => {
     const apiKey = Deno.env.get('PERDE_IYZICO_SANDBOX_API_KEY');
     const secret = Deno.env.get('PERDE_IYZICO_SANDBOX_SECRET_KEY');
     if (!apiKey || !secret) return reply(503, {error: 'sandbox_credentials_missing'});
-    if (action === 'initialize') {
+    if (action === 'initialize' || action === 'initialize_cart') {
       const conversationId = crypto.randomUUID();
-      const result = await callIyzico(initialize, sandboxRequest(conversationId), apiKey, secret);
+      const snapshot = action === 'initialize_cart' ? await quoteTestCart(request, conversationId) : null;
+      if (action === 'initialize_cart' && !snapshot) return reply(422, {error: 'test_cart_quote_failed'});
+      const payment = sandboxRequest(conversationId);
+      if (snapshot) {
+        payment.basketId = snapshot.basketId;
+        payment.price = snapshot.price;
+        payment.paidPrice = snapshot.paidPrice;
+        payment.basketItems = snapshot.lines.map((line, index) => ({
+          id: String(index + 1), name: line.slug, category1: 'Perde', itemType: 'PHYSICAL',
+          price: (line.cents / 100).toFixed(2)
+        }));
+      }
+      const result = await callIyzico(initialize, payment, apiKey, secret);
       if (result.status !== 'success' || result.conversationId !== conversationId ||
           typeof result.token !== 'string' || !result.token || !result.paymentPageUrl) {
         return reply(422, {error: 'sandbox_initialize_rejected', providerCode: String(result.errorCode || '').slice(0, 24)});
@@ -122,9 +158,9 @@ Deno.serve(async request => {
       }
       await sandboxStorage('shop_iyzico_sandbox_receipts', {
         conversation_id: conversationId, token_hash: await sign(secret, result.token),
-        paid_cents: inCents(fixture.paidPrice)
+        paid_cents: inCents(payment.paidPrice), order_snapshot: snapshot
       });
-      return reply(200, {environment: 'sandbox', conversationId, token: result.token, paymentPageUrl: url.href});
+      return reply(200, {environment: 'sandbox', conversationId, token: result.token, paidPrice: payment.paidPrice, paymentPageUrl: url.href});
     }
     if (action === 'retrieve') {
       const {token, conversationId} = await request.json();
@@ -133,12 +169,12 @@ Deno.serve(async request => {
         return reply(400, {error: 'invalid_test_reference'});
       }
       const tokenHash = await sign(secret, token);
-      const receipts = await sandboxStorage('shop_iyzico_sandbox_receipts?select=provider_payment_id' +
+      const receipts = await sandboxStorage('shop_iyzico_sandbox_receipts?select=provider_payment_id,order_snapshot,paid_cents' +
         '&conversation_id=eq.' + encodeURIComponent(conversationId) + '&token_hash=eq.' + tokenHash);
       if (!receipts.length) return reply(404, {error: 'unknown_test_session'});
-      if (receipts[0].provider_payment_id) return reply(200, {environment: 'sandbox', status: 'paid_sandbox'});
+      if (receipts[0].provider_payment_id) return reply(200, {environment: 'sandbox', status: 'paid_sandbox', paidCents: receipts[0].paid_cents});
       const result = await callIyzico(retrieve, {locale: 'tr', token, conversationId}, apiKey, secret);
-      const status = classify(result, conversationId);
+      const status = classify(result, conversationId, receipts[0].order_snapshot ?? fixture);
       if (status === 'paid_sandbox') {
         const saved = await sandboxStorage('rpc/shop_confirm_iyzico_sandbox_receipt', {
           p_conversation: conversationId, p_token_hash: tokenHash, p_payment: String(result.paymentId),
@@ -146,7 +182,7 @@ Deno.serve(async request => {
         });
         if (saved !== true) return reply(200, {environment: 'sandbox', status: 'mismatch'});
       }
-      return reply(200, {environment: 'sandbox', status});
+      return reply(200, {environment: 'sandbox', status, paidCents: receipts[0].paid_cents});
     }
     return reply(404, {error: 'unknown_action'});
   } catch {
