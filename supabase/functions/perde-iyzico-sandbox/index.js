@@ -1,0 +1,111 @@
+const sandbox = 'https://sandbox-api.iyzipay.com';
+const initialize = '/payment/iyzipos/checkoutform/initialize/auth/ecom';
+const retrieve = '/payment/iyzipos/checkoutform/auth/ecom/detail';
+const project = 'https://rwylhxrtggsicieuyjrm.supabase.co';
+const fixture = {basketId: 'perde-konagi-sandbox', price: '450.00', paidPrice: '650.00', currency: 'TRY'};
+const json = (status, body) => Response.json(body, {status, headers: {'cache-control': 'no-store'}});
+const bytes = value => new TextEncoder().encode(value);
+
+async function sign(secret, payload) {
+  const key = await crypto.subtle.importKey('raw', bytes(secret), {name: 'HMAC', hash: 'SHA-256'}, false, ['sign']);
+  const hash = new Uint8Array(await crypto.subtle.sign('HMAC', key, bytes(payload)));
+  return Array.from(hash, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function callIyzico(path, data, apiKey, secret) {
+  const body = JSON.stringify(data);
+  const nonce = crypto.randomUUID();
+  const signature = await sign(secret, nonce + path + body);
+  const credentials = btoa('apiKey:' + apiKey + '&randomKey:' + nonce + '&signature:' + signature);
+  const response = await fetch(sandbox + path, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+    headers: {'content-type': 'application/json', authorization: 'IYZWSv2 ' + credentials, 'x-iyzi-rnd': nonce},
+    body
+  });
+  if (!response.ok) throw Error('sandbox_request_failed');
+  return response.json();
+}
+
+async function isOwner(request) {
+  const token = request.headers.get('authorization') || '';
+  const key = Deno.env.get('SUPABASE_ANON_KEY');
+  if (!token.startsWith('Bearer ') || !key) return false;
+  const headers = {authorization: token, apikey: key};
+  const identity = await fetch(project + '/auth/v1/user', {headers, signal: AbortSignal.timeout(5000)});
+  if (!identity.ok) return false;
+  const user = await identity.json();
+  const roles = await fetch(project + '/rest/v1/admin_access?select=role&user_id=eq.' + encodeURIComponent(user.id), {
+    headers, signal: AbortSignal.timeout(5000)
+  });
+  return roles.ok && (await roles.json()).some(row => row.role === 'owner');
+}
+
+function sandboxRequest(conversationId) {
+  const address = {contactName: 'Sandbox Tester', city: 'Istanbul', country: 'Turkey', address: 'Test adresi', zipCode: '34000'};
+  return {
+    locale: 'tr', conversationId, ...fixture, paymentGroup: 'PRODUCT', enabledInstallments: [1],
+    callbackUrl: project + '/functions/v1/perde-iyzico-sandbox?action=callback',
+    buyer: {
+      id: 'sandbox-buyer', name: 'Sandbox', surname: 'Tester', identityNumber: '74300864791',
+      email: 'sandbox@example.com', gsmNumber: '+905350000000', ip: '85.34.78.112',
+      registrationAddress: address.address, city: address.city, country: address.country, zipCode: address.zipCode
+    },
+    shippingAddress: address, billingAddress: address,
+    basketItems: [{id: 'sandbox-perde', name: 'Test perdesi', category1: 'Perde', itemType: 'PHYSICAL', price: fixture.price}]
+  };
+}
+
+function inCents(value) {
+  if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(String(value))) return null;
+  return Math.round(Number(value) * 100);
+}
+
+function classify(result, conversationId) {
+  if (result.status !== 'success') return 'unverified';
+  if (result.conversationId !== conversationId || result.basketId !== fixture.basketId ||
+      result.currency !== fixture.currency || inCents(result.price) !== inCents(fixture.price) ||
+      inCents(result.paidPrice) !== inCents(fixture.paidPrice)) return 'mismatch';
+  if (result.paymentStatus === 'FAILURE' || result.fraudStatus === -1) return 'failed';
+  if (result.paymentStatus !== 'SUCCESS' || result.fraudStatus !== 1 || !result.paymentId) return 'pending';
+  return 'paid_sandbox';
+}
+
+Deno.serve(async request => {
+  const action = new URL(request.url).searchParams.get('action');
+  if (request.method !== 'POST') return json(405, {error: 'method_not_allowed'});
+  // The provider callback is an acknowledgement only. The owner reads the result through a signed server-side query.
+  if (action === 'callback') return new Response('Test dönüşü alındı. Sonucu yönetici doğrulaması belirler.', {
+    headers: {'content-type': 'text/plain;charset=utf-8', 'cache-control': 'no-store'}
+  });
+  try {
+    if (!await isOwner(request)) return json(403, {error: 'owner_required'});
+    const apiKey = Deno.env.get('PERDE_IYZICO_SANDBOX_API_KEY');
+    const secret = Deno.env.get('PERDE_IYZICO_SANDBOX_SECRET_KEY');
+    if (!apiKey || !secret) return json(503, {error: 'sandbox_credentials_missing'});
+    if (action === 'initialize') {
+      const conversationId = crypto.randomUUID();
+      const result = await callIyzico(initialize, sandboxRequest(conversationId), apiKey, secret);
+      if (result.status !== 'success' || result.conversationId !== conversationId ||
+          typeof result.token !== 'string' || !result.token || !result.paymentPageUrl) {
+        return json(422, {error: 'sandbox_initialize_rejected', providerCode: String(result.errorCode || '').slice(0, 24)});
+      }
+      const url = new URL(result.paymentPageUrl);
+      if (url.protocol !== 'https:' || !url.hostname.endsWith('.iyzipay.com')) {
+        return json(502, {error: 'invalid_sandbox_payment_url'});
+      }
+      return json(200, {environment: 'sandbox', conversationId, token: result.token, paymentPageUrl: url.href});
+    }
+    if (action === 'retrieve') {
+      const {token, conversationId} = await request.json();
+      if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{1,256}$/.test(token) ||
+          typeof conversationId !== 'string' || !/^[0-9a-f-]{36}$/.test(conversationId)) {
+        return json(400, {error: 'invalid_test_reference'});
+      }
+      const result = await callIyzico(retrieve, {locale: 'tr', token, conversationId}, apiKey, secret);
+      return json(200, {environment: 'sandbox', status: classify(result, conversationId)});
+    }
+    return json(404, {error: 'unknown_action'});
+  } catch {
+    return json(502, {error: 'sandbox_request_failed'});
+  }
+});
