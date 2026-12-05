@@ -44,9 +44,9 @@ async function storage(key, path, body) {
   return response.json();
 }
 
-async function sendOrderDocuments(key, orderId) {
+async function sendOrderDocuments(key, orderId, ownerPilot) {
   const apiKey = Deno.env.get('RESEND_API_KEY');
-  if (!apiKey || Deno.env.get('PERDE_IYZICO_ORDER_EMAIL_ENABLED') !== 'true') return;
+  if (!apiKey || (!ownerPilot && Deno.env.get('PERDE_IYZICO_ORDER_EMAIL_ENABLED') !== 'true')) return;
   const queuePath = 'shop_checkout_document_delivery_queue?order_id=eq.' + encodeURIComponent(orderId);
   const [job] = await storage(key, queuePath + '&select=sent_at,first_attempt_at');
   if (!job || job.sent_at) return;
@@ -93,7 +93,8 @@ Deno.serve(async request => {
   const apiKey = Deno.env.get('PERDE_IYZICO_LIVE_API_KEY');
   const secret = Deno.env.get('PERDE_IYZICO_LIVE_SECRET_KEY');
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (Deno.env.get('PERDE_IYZICO_LIVE_CALLBACK_ENABLED') !== 'true' || !apiKey || !secret || !serviceKey)
+  const productionEnabled = Deno.env.get('PERDE_IYZICO_LIVE_CALLBACK_ENABLED') === 'true';
+  if (!apiKey || !secret || !serviceKey)
     return plain(503, 'Ödeme doğrulaması şu anda kullanılamıyor.');
   if (!request.headers.get('content-type')?.includes('application/x-www-form-urlencoded') ||
       Number(request.headers.get('content-length')) > 4096) return plain(400, 'Geçersiz ödeme bildirimi.');
@@ -105,8 +106,9 @@ Deno.serve(async request => {
     const token = tokens[0];
     const hash = hex(await crypto.subtle.digest('SHA-256', encoder.encode(token)));
     const [binding] = await storage(serviceKey,
-      'shop_iyzico_checkout_sessions?select=transaction_id&token_hash=eq.' + hash);
+      'shop_iyzico_checkout_sessions?select=transaction_id,owner_pilot&token_hash=eq.' + hash);
     if (!binding) return plain(404, 'Ödeme kaydı bulunamadı.');
+    if (!productionEnabled && binding.owner_pilot !== true) return plain(503, 'Ödeme doğrulaması şu anda kullanılamıyor.');
     const [session] = await storage(serviceKey,
       'shop_payment_transactions?select=id,order_id,amount,currency,order:shop_orders(total_amount,checkout_shipping_amount)' +
       '&provider=eq.iyzico&id=eq.' + encodeURIComponent(binding.transaction_id));
@@ -129,7 +131,7 @@ Deno.serve(async request => {
       p_paid_cents: cents(result.paidPrice), p_currency: 'TRY'
     });
     if (!['paid', 'already_paid'].includes(status)) return plain(409, 'Ödeme kaydı inceleniyor. Lütfen tekrar ödeme yapmayın.');
-    const delivery = sendOrderDocuments(serviceKey, session.order_id).catch(() => {});
+    const delivery = sendOrderDocuments(serviceKey, session.order_id, binding.owner_pilot === true).catch(() => {});
     if (globalThis.EdgeRuntime?.waitUntil) globalThis.EdgeRuntime.waitUntil(delivery);
     else await delivery;
     return Response.redirect('https://www.perdekonagi.com/hesabim.html#my-orders', 303);

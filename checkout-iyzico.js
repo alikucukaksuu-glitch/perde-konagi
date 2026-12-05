@@ -3,7 +3,8 @@
   const field = id => document.getElementById(id);
   const root = field('iyzico-live-payment'), start = field('iyzico-live-start'), status = field('iyzico-live-status');
   const base = 'https://rwylhxrtggsicieuyjrm.supabase.co';
-  const url = base + '/functions/v1/perde-iyzico-live-start';
+  const ownerPilot = new URL(location.href).searchParams.get('iyzico-pilot') === '1';
+  const url = base + '/functions/v1/perde-iyzico-live-start' + (ownerPilot ? '?owner_pilot=1' : '');
   const key = 'sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA';
   if (!root || !start || !status || !window.supabase) return;
   let quote, attempt, termsVersion;
@@ -12,10 +13,23 @@
   for (const event of ['pk-quote-invalidated','pk-checkout-cart-changed']) {
     window.addEventListener(event, () => { quote = undefined; });
   }
-  fetch(url,{headers:{apikey:key}}).then(response=>response.json()).then(data=>{
+  async function availability() {
+    const headers = {apikey:key};
+    if (ownerPilot) {
+      const {data} = await client.auth.getSession();
+      if (!data.session) return {};
+      headers.authorization = 'Bearer ' + data.session.access_token;
+    }
+    return (await fetch(url,{headers})).json();
+  }
+  availability().then(data=>{
     if (data.enabled === true && data.termsVersion) {
       termsVersion = data.termsVersion;
       root.hidden = false;
+      if (data.pilot) {
+        start.textContent = 'Canlı test ödemesine geç';
+        field('storefront-payment-notice').textContent = 'Mağaza sahibi testi. Devam ederseniz iyzico ekranındaki ödeme gerçek kart tahsilatı oluşturur.';
+      }
     }
   }).catch(()=>{});
   const errors = {

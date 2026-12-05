@@ -57,28 +57,40 @@ Deno.serve(async request => {
   const secret = Deno.env.get('PERDE_IYZICO_LIVE_SECRET_KEY');
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const anon = Deno.env.get('SUPABASE_ANON_KEY');
-  if (Deno.env.get('PERDE_IYZICO_LIVE_START_ENABLED') !== 'true' ||
-      Deno.env.get('PERDE_IYZICO_LIVE_CALLBACK_ENABLED') !== 'true' || !apiKey || !secret || !serviceKey || !anon) {
+  const productionEnabled = Deno.env.get('PERDE_IYZICO_LIVE_START_ENABLED') === 'true' &&
+    Deno.env.get('PERDE_IYZICO_LIVE_CALLBACK_ENABLED') === 'true';
+  const pilotRequested = new URL(request.url).searchParams.get('owner_pilot') === '1';
+  if ((!productionEnabled && !pilotRequested) || !apiKey || !secret || !serviceKey || !anon)
     return request.method === 'GET' ? reply(200,{enabled:false}) : reply(503,{error:'checkout_disabled'});
-  }
   const backend = (path, options={}) => fetch(project + '/rest/v1/' + path,{
     ...options,signal:AbortSignal.timeout(7000),headers:{apikey:serviceKey,authorization:'Bearer '+serviceKey,
       'content-type':'application/json',...options.headers}
   });
   try {
-    const config = await backend('shop_checkout_config?select=checkout_enabled&id=eq.1');
-    const enabled = config.ok && (await config.json())[0]?.checkout_enabled === true;
-    if (request.method === 'GET') return reply(200,{enabled,termsVersion:enabled ? termsVersion : undefined});
-    if (!enabled) return reply(503,{error:'checkout_disabled'});
+    const configResponse = await backend('shop_checkout_config?select=checkout_enabled,iyzico_owner_pilot&id=eq.1');
+    const config = configResponse.ok ? (await configResponse.json())[0] : null;
+    const customerCheckout = productionEnabled && config?.checkout_enabled === true;
+    const pilot = pilotRequested && config?.iyzico_owner_pilot === true;
+    if (!customerCheckout && !pilot) return request.method === 'GET'
+      ? reply(200,{enabled:false}) : reply(503,{error:'checkout_disabled'});
+    if (request.method === 'GET' && !pilotRequested) return reply(200,{enabled:customerCheckout,termsVersion});
     if (!corsGuard(cors)) return reply(403,{error:'origin_not_allowed'});
     const auth = request.headers.get('authorization') || '';
-    if (!auth.startsWith('Bearer ')) return reply(401,{error:'login_required'});
+    if (!auth.startsWith('Bearer ')) return request.method === 'GET'
+      ? reply(200,{enabled:false}) : reply(401,{error:'login_required'});
     const identity = await fetch(project + '/auth/v1/user',{
       headers:{authorization:auth,apikey:anon},signal:AbortSignal.timeout(6000)
     });
     if (!identity.ok) return reply(401,{error:'login_required'});
     const user = await identity.json();
     if (!user.id || !user.email || !user.email_confirmed_at) return reply(403,{error:'confirmed_email_required'});
+    if (pilotRequested) {
+      if (!pilot) return reply(503,{error:'checkout_disabled'});
+      const roles = await backend('admin_access?select=role&role=eq.owner&user_id=eq.' + encodeURIComponent(user.id));
+      if (!roles.ok || !(await roles.json()).length) return request.method === 'GET'
+        ? reply(200,{enabled:false}) : reply(403,{error:'owner_required'});
+    }
+    if (request.method === 'GET') return reply(200,{enabled:true,termsVersion,pilot});
     const body = await request.text();
     if (body.length > 50000) return reply(413,{error:'request_too_large'});
     const data = JSON.parse(body);
@@ -120,7 +132,7 @@ Deno.serve(async request => {
 
     const claim = await backend('shop_iyzico_checkout_sessions?on_conflict=transaction_id',{
       method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},
-      body:JSON.stringify({transaction_id:order.transaction_id})
+      body:JSON.stringify({transaction_id:order.transaction_id,owner_pilot:pilot})
     });
     if (!claim.ok) return reply(502,{error:'payment_session_failed'});
     if (!(await claim.json()).length) {
