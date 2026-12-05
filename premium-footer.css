@@ -1,5 +1,5 @@
-/* Perde Konağı premium footer – isolated to the home page footer */
-.footer.pk-footer{position:relative;overflow:hidden;background:radial-gradient(ellipse at 96% 18%,rgba(147,95,54,.22),transparent 42%),linear-gradient(125deg,#382319 0%,#271910 49%,#382314 100%);padding:0;color:#f6e9d5}
+/* Perde Konağı premium footer – shared by customer-facing storefront pages */
+.pk-footer{position:relative;text-align:left;overflow:hidden;background:radial-gradient(ellipse at 96% 18%,rgba(147,95,54,.22),transparent 42%),linear-gradient(125deg,#382319 0%,#271910 49%,#382314 100%);padding:0;color:#f6e9d5}
 .pk-footer:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.07;background:repeating-radial-gradient(ellipse at 95% 14%,transparent 0,transparent 28px,#c6a37e 30px,transparent 32px);transform:rotate(-7deg);transform-origin:right top}
 .pk-footer a{color:#f0e0c8;text-decoration:none}.pk-footer a:hover{text-decoration:underline;color:#fff}
 .pk-footer .pk-ft-inner{position:relative;z-index:1;max-width:1410px;margin:0 auto;padding:0 28px}
