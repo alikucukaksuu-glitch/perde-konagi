@@ -25,7 +25,7 @@
     resetAcknowledgement();
   }
 
-  function formatItem(item) {
+  function formatItem(item, verifiedLine) {
     const options = item.options || {};
     const width = options.p_width_cm ?? options.width_cm;
     const height = options.p_height_cm ?? options.height_cm;
@@ -35,7 +35,9 @@
       .map(selection => typeof selection === 'string' ? selection : selection?.label)
       .filter(Boolean);
     return (item.quote?.title || 'Perde') + ' · ' + item.quantity + ' adet' +
-      dimensions + (selections.length ? ' · ' + selections.join(', ') : '');
+      dimensions + (selections.length ? ' · ' + selections.join(', ') : '') +
+      ' · Birim: ' + money.format(verifiedLine.unit_amount) +
+      ' · Satır toplamı: ' + money.format(verifiedLine.line_amount);
   }
 
   function render() {
@@ -54,7 +56,7 @@
       'Teslimat adresi: ' + (deliveryAddress || 'Teslimat formunda doldurulacak'),
       '',
       'Ürünler',
-      ...cart.map(formatItem),
+      ...cart.map((item, index) => formatItem(item, result.items[index])),
       '',
       'Ürün toplamı: ' + money.format(result.items_total),
       ...(coupon ? ['Girilen kupon: ' + coupon] : []),
@@ -82,7 +84,11 @@
   window.addEventListener('pk-quote-verified', event => {
     const {result, cart} = event.detail;
     const totals = [result.items_total, result.shipping_amount, result.grand_total];
-    if (!cart.length || !result.shipping_provider ||
+    const validLines = Array.isArray(result.items) && result.items.length === cart.length &&
+      result.items.every((line, index) => line.quantity === cart[index].quantity &&
+        line.slug === cart[index].options?.p_slug &&
+        [line.unit_amount, line.line_amount].every(value => Number.isFinite(value) && value >= 0));
+    if (!cart.length || !validLines || !result.shipping_provider ||
         !totals.every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0)) {
       invalidate();
       return;
