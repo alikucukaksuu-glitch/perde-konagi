@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const money=n=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(n);
 let lines=[],sum=0,serverVerified=false;
-let policy={free_shipping_threshold:2000,shipping_provider:'Yurtiçi Kargo',shipping_fee_under_threshold:null};
+let policy={free_shipping_threshold:2000,shipping_provider:'DHL eCommerce (MNG Kargo)',shipping_fee_under_threshold:null};
 function renderShipping(data){
   const threshold=Number(data.free_shipping_threshold),eligible=lines.length>0&&sum>=threshold;
   const fee=Number(data.shipping_fee_under_threshold);
