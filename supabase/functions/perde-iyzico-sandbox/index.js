@@ -71,41 +71,54 @@ function classify(result, conversationId) {
 }
 
 Deno.serve(async request => {
+  const origin = request.headers.get('origin');
+  const cors = new Headers({'vary': 'Origin'});
+  if (['https://www.perdekonagi.com', 'https://perdekonagi.com'].includes(origin)) {
+    cors.set('access-control-allow-origin', origin);
+    cors.set('access-control-allow-methods', 'POST, OPTIONS');
+    cors.set('access-control-allow-headers', 'authorization, apikey, content-type');
+  }
+  if (request.method === 'OPTIONS') return new Response(null, {status: cors.has('access-control-allow-origin') ? 204 : 403, headers: cors});
+  const reply = (status, body) => {
+    const response = json(status, body);
+    cors.forEach((value, key) => response.headers.set(key, value));
+    return response;
+  };
   const action = new URL(request.url).searchParams.get('action');
-  if (request.method !== 'POST') return json(405, {error: 'method_not_allowed'});
+  if (request.method !== 'POST') return reply(405, {error: 'method_not_allowed'});
   // The provider callback is an acknowledgement only. The owner reads the result through a signed server-side query.
   if (action === 'callback') return new Response('Test dönüşü alındı. Sonucu yönetici doğrulaması belirler.', {
     headers: {'content-type': 'text/plain;charset=utf-8', 'cache-control': 'no-store'}
   });
   try {
-    if (!await isOwner(request)) return json(403, {error: 'owner_required'});
+    if (!await isOwner(request)) return reply(403, {error: 'owner_required'});
     const apiKey = Deno.env.get('PERDE_IYZICO_SANDBOX_API_KEY');
     const secret = Deno.env.get('PERDE_IYZICO_SANDBOX_SECRET_KEY');
-    if (!apiKey || !secret) return json(503, {error: 'sandbox_credentials_missing'});
+    if (!apiKey || !secret) return reply(503, {error: 'sandbox_credentials_missing'});
     if (action === 'initialize') {
       const conversationId = crypto.randomUUID();
       const result = await callIyzico(initialize, sandboxRequest(conversationId), apiKey, secret);
       if (result.status !== 'success' || result.conversationId !== conversationId ||
           typeof result.token !== 'string' || !result.token || !result.paymentPageUrl) {
-        return json(422, {error: 'sandbox_initialize_rejected', providerCode: String(result.errorCode || '').slice(0, 24)});
+        return reply(422, {error: 'sandbox_initialize_rejected', providerCode: String(result.errorCode || '').slice(0, 24)});
       }
       const url = new URL(result.paymentPageUrl);
       if (url.protocol !== 'https:' || !url.hostname.endsWith('.iyzipay.com')) {
-        return json(502, {error: 'invalid_sandbox_payment_url'});
+        return reply(502, {error: 'invalid_sandbox_payment_url'});
       }
-      return json(200, {environment: 'sandbox', conversationId, token: result.token, paymentPageUrl: url.href});
+      return reply(200, {environment: 'sandbox', conversationId, token: result.token, paymentPageUrl: url.href});
     }
     if (action === 'retrieve') {
       const {token, conversationId} = await request.json();
       if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{1,256}$/.test(token) ||
           typeof conversationId !== 'string' || !/^[0-9a-f-]{36}$/.test(conversationId)) {
-        return json(400, {error: 'invalid_test_reference'});
+        return reply(400, {error: 'invalid_test_reference'});
       }
       const result = await callIyzico(retrieve, {locale: 'tr', token, conversationId}, apiKey, secret);
-      return json(200, {environment: 'sandbox', status: classify(result, conversationId)});
+      return reply(200, {environment: 'sandbox', status: classify(result, conversationId)});
     }
-    return json(404, {error: 'unknown_action'});
+    return reply(404, {error: 'unknown_action'});
   } catch {
-    return json(502, {error: 'sandbox_request_failed'});
+    return reply(502, {error: 'sandbox_request_failed'});
   }
 });
