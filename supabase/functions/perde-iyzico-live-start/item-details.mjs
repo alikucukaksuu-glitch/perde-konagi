@@ -28,20 +28,27 @@ export function checkoutLine(item) {
   return {type: item.type || 'zebra', quantity: item.quantity, options};
 }
 
-export function describeOptions(options = {}) {
-  const parts = [];
+export function describeMeasurement(options = {}) {
   const width = options.p_width_cm ?? options.width_cm;
   const height = options.p_height_cm ?? options.height_cm;
-  if (options.p_fabric_only === true && Number(options.p_fabric_m) > 0) {
-    parts.push('Dikimsiz kumaş · ' + options.p_fabric_m + ' metre');
-  } else if (Number(width) > 0 && Number(height) > 0) {
-    parts.push(width + ' × ' + height + ' cm');
-  }
+  if (options.p_fabric_only === true && Number(options.p_fabric_m) > 0)
+    return 'Dikimsiz kumaş · ' + options.p_fabric_m + ' metre';
+  return Number(width) > 0 && Number(height) > 0 ? width + ' × ' + height + ' cm' : '';
+}
+
+const legacyKeys = {p_kasa_tip:'kasaTip', p_kasa_renk:'kasaRenk', p_yon:'yon', p_zincir:'zincir', p_boru:'boru', p_ayak:'ayak'};
+
+export function describeSelections(options = {}) {
+  const parts = [];
   for (const [key, label, labels] of selectionFields) {
-    const value = text(options[key]);
+    const value = text(options[key] ?? options[legacyKeys[key]]);
     if (value) parts.push(label + ': ' + (labels && Object.hasOwn(labels, value) ? labels[value] : value));
   }
   for (const [key, value] of variants(options.variantSelections)) parts.push(key + ': ' + value);
   if (text(options.orderNote)) parts.push('Sipariş notu: ' + text(options.orderNote));
   return parts.join(' · ');
+}
+
+export function describeOptions(options = {}) {
+  return [describeMeasurement(options), describeSelections(options)].filter(Boolean).join(' · ');
 }
