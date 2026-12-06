@@ -7,12 +7,17 @@
   const url = base + '/functions/v1/perde-iyzico-live-start' + (ownerPilot ? '?owner_pilot=1' : '');
   const key = 'sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA';
   if (!root || !start || !status || !window.supabase) return;
-  let quote, attempt, termsVersion;
+  let quote, attempt, termsVersion, starting = false;
   const client = window.supabase.createClient(base, key);
   window.addEventListener('pk-quote-verified', event => { quote = event.detail; });
   for (const event of ['pk-quote-invalidated','pk-checkout-cart-changed']) {
     window.addEventListener(event, () => { quote = undefined; });
   }
+  window.addEventListener('storage', event => {
+    if (event.key === null || ['perdeKonagiCartV1', 'pkCouponCode'].includes(event.key)) {
+      window.dispatchEvent(new Event('pk-checkout-cart-changed'));
+    }
+  });
   async function availability() {
     const headers = {apikey:key};
     if (ownerPilot) {
@@ -26,9 +31,12 @@
     if (data.enabled === true && data.termsVersion) {
       termsVersion = data.termsVersion;
       root.hidden = false;
+      const notice = field('storefront-payment-notice');
       if (data.pilot) {
         start.textContent = 'Canlı test ödemesine geç';
-        field('storefront-payment-notice').textContent = 'Mağaza sahibi testi. Devam ederseniz iyzico ekranındaki ödeme gerçek kart tahsilatı oluşturur.';
+        if (notice) notice.textContent = 'Mağaza sahibi testi. İyzico ekranında ödeme onaylanırsa karttan gerçek tahsilat yapılır.';
+      } else if (notice) {
+        notice.textContent = 'Teslimat bilgilerinizi ve sipariş belgelerini kontrol edin. Kartlı ödeme iyzico sayfasında tamamlanır.';
       }
     }
   }).catch(()=>{});
@@ -42,7 +50,12 @@
     payment_initialization_pending:'Ödeme oturumu henüz hazır değil. Tekrar ödeme yapmadan sipariş durumunu kontrol edin.'
   };
   start.addEventListener('click',async()=>{
-    if (!termsVersion || !quote || !field('checkout-form').reportValidity()) return;
+    if (starting || !termsVersion) return;
+    if (!quote) {
+      status.textContent = 'Ödemeye geçmeden önce güncel sepet tutarını doğrulayın.';
+      return;
+    }
+    if (!field('checkout-form').reportValidity()) return;
     if (!field('checkout-acknowledgement').checked) {
       status.textContent = 'Ön bilgilendirme formunu ve mesafeli satış sözleşmesini inceleyip teyit edin.';
       return;
@@ -69,6 +82,8 @@
     };
     const fingerprint = JSON.stringify(body);
     if (attempt?.fingerprint !== fingerprint) attempt = {fingerprint,id:crypto.randomUUID()};
+    const verifiedQuote = quote;
+    starting = true;
     start.disabled = true;
     status.textContent = 'iyzico ödeme oturumu hazırlanıyor.';
     try {
@@ -76,6 +91,7 @@
       if (error || !data.session) throw Error('Ödeme için hesabınıza giriş yapın.');
       if (value('email').toLowerCase() !== data.session.user.email?.toLowerCase())
         throw Error('Teslimat e-postası olarak doğrulanmış hesap adresinizi kullanın.');
+      if (quote !== verifiedQuote) throw Error('Sepet değişti. Güncel tutarı yeniden doğrulayın.');
       const response = await fetch(url,{method:'POST',
         headers:{apikey:key,authorization:'Bearer '+data.session.access_token,'content-type':'application/json'},
         body:JSON.stringify({...body,requestId:attempt.id,identityNumber})
@@ -83,12 +99,12 @@
       const result = await response.json();
       if (!response.ok) throw Error(errors[result.error] || 'Ödeme oturumu açılamadı. Hesabım bölümünden sipariş durumunu kontrol edin.');
       const destination = new URL(result.paymentPageUrl);
-      if (destination.protocol !== 'https:' || destination.hostname !== 'cpp.iyzipay.com')
+      if (destination.protocol !== 'https:' || destination.host !== 'cpp.iyzipay.com' || destination.username || destination.password)
         throw Error('Ödeme sayfası doğrulanamadı.');
       location.assign(destination.href);
     } catch (error) {
       status.textContent = error.message;
-    } finally {
+      starting = false;
       start.disabled = false;
     }
   });
