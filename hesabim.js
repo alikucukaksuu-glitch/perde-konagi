@@ -1,3 +1,4 @@
+import {describeMeasurement} from './supabase/functions/perde-iyzico-live-start/item-details.mjs';
 (()=>{'use strict';
 const sb=window.supabase?.createClient('https://rwylhxrtggsicieuyjrm.supabase.co','sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA');
 const $=id=>document.getElementById(id);
@@ -32,7 +33,7 @@ function orderUI(){const target=$('ac-order-list');target.replaceChildren();
  const card=make('article','ac-order');
  const image=make('img');image.alt='Sipariş ürünü';image.loading='lazy';image.src=fallback(lines[0]?.product_slug);image.onerror=()=>{image.src='zebra-koleksiyon.png';image.onerror=null};
  const main=make('div');const top=make('div','ac-order-top'),title=make('h3','', 'Sipariş #PK-'+o.id.slice(0,8).toUpperCase()),badge=make('span','ac-status'+(idx===6?' done':''),titles[idx]);
- top.append(title,badge);main.append(top,make('p','',lines.map(i=>i.product_title+' · '+i.width_cm+' × '+i.height_cm+' cm · '+i.quantity+' adet').join(' | ')||'Sipariş kalemi bulunamadı.'),make('p','','Sipariş Tarihi: '+day(o.created_at)+'　·　 Toplam: '+money(o.total_amount)));
+ top.append(title,badge);main.append(top,make('p','',lines.map(i=>i.product_title+' · '+(describeMeasurement({...i.options,width_cm:i.width_cm,height_cm:i.height_cm}) || '—')+' · '+i.quantity+' adet').join(' | ')||'Sipariş kalemi bulunamadı.'),make('p','','Sipariş Tarihi: '+day(o.created_at)+'　·　 Toplam: '+money(o.total_amount)));
  const steps=make('div','ac-steps');titles.forEach((label,i)=>{const w=make('div','ac-step '+(i<idx?'passed':i===idx?'current':''));w.append(make('i','',i<idx?'✓':i+1),make('span','',label));steps.append(w)});
  main.append(steps);if(p.due_date)main.append(make('p','','Planlanan termin: '+day(p.due_date)));if(p.tracking_no)main.append(make('p','','Kargo takip numarası: '+p.tracking_no));
  card.append(image,main);target.append(card)}
@@ -49,7 +50,7 @@ async function loadData(){if(!user||busy)return;busy=true;const version=++reques
  if(version!==request)return;
  orders=a[0].data||[];addresses=a[1].data||[];favorites=a[2].data||[];products=a[3].data||[];
  const ids=orders.map(x=>x.id);
- if(ids.length){const b=await Promise.all([sb.from('shop_order_items').select('order_id,product_slug,product_title,width_cm,height_cm,quantity').in('order_id',ids),sb.from('shop_order_progress').select('order_id,stage,due_date,tracking_no').in('order_id',ids)]);for(const x of b)if(x.error)throw x.error;items=b[0].data||[];progress=b[1].data||[]}else{items=[];progress=[]}
+ if(ids.length){const b=await Promise.all([sb.from('shop_order_items').select('order_id,product_slug,product_title,width_cm,height_cm,quantity,options').in('order_id',ids),sb.from('shop_order_progress').select('order_id,stage,due_date,tracking_no').in('order_id',ids)]);for(const x of b)if(x.error)throw x.error;items=b[0].data||[];progress=b[1].data||[]}else{items=[];progress=[]}
  stats();orderUI();addressUI();favoriteUI();
  }catch(e){$('ac-order-list').replaceChildren(make('p','ac-empty','Veriler yüklenemedi: '+e.message))}finally{busy=false}}
 function openModal(title,kind,record){mode=kind;editing=record||null;$('ac-modal-title').textContent=title;$('ac-modal-message').textContent='';$('ac-modal-fields').replaceChildren();$('ac-modal').hidden=false;setTimeout(()=>$('ac-modal-fields').querySelector('input')?.focus(),30)}

@@ -1,3 +1,4 @@
+import {describeMeasurement, describeSelections} from './supabase/functions/perde-iyzico-live-start/item-details.mjs';
 (()=>{'use strict';
 const sb=window.supabase?.createClient('https://rwylhxrtggsicieuyjrm.supabase.co','sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA');
 const $=id=>document.getElementById(id);
@@ -19,10 +20,16 @@ function orderCard(o){const b=h('button','od-order'+(selected===o.id?' selected'
 function filtered(){return orders.filter(o=>(statusFilter==='all'||step(o)===statusFilter)&&(!query||[no(o),orderName(o),o.id].join(' ').toLocaleLowerCase('tr-TR').includes(query))).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))}
 function timeline(o){const w=h('div','od-timeline'),index=stages.indexOf(step(o));labels.forEach((label,i)=>{const c=h('div',i<index?'passed':i===index?'current':'');c.append(h('i','',i<index?'✓':String(i+1)),h('span','',label));w.append(c)});return w}
 function summaryField(title,lines){const div=h('div','od-field');div.append(h('b','',title));lines.forEach(t=>div.append(h('p','',t)));return div}
+function measurement(item) {
+ return describeMeasurement({...item.options, width_cm:item.width_cm, height_cm:item.height_cm}) || '—';
+}
 function detail(){const root=$('od-detail');if(!root)return;root.replaceChildren();const o=orders.find(z=>z.id===selected);if(!o){root.append(h('div','od-empty','Detaylarını görmek için listeden bir sipariş seçin.'));return}
 const p=prog(o)||{},list=own(o);root.append(h('h3','',no(o)),h('p','od-sub','Sipariş: '+date(o.created_at)+' · '+money(o.total_amount)+' · '+o.status));
-const grid=h('div','od-detail-grid');grid.append(summaryField('Sipariş Sahibi',['Üye kimliği: '+o.customer_id,'Müşterinin hesabına bağlı sipariş']),summaryField('Ürünler',list.length?list.map(i=>i.product_title+' · '+i.quantity+' adet · '+i.width_cm+' × '+i.height_cm+' cm'):['Henüz ürün kalemi bulunmuyor']));root.append(grid);
-for(const i of list){const opts=i.options||{};root.append(summaryField(i.product_title,[i.width_cm+' × '+i.height_cm+' cm · '+i.quantity+' adet','Kasa: '+(opts.kasaTip||'—')+' '+(opts.kasaRenk||''),'Zincir: '+(opts.zincir||'—')+' / yön: '+(opts.yon||'—'),'Boru: '+(opts.boru||'—')+' · Ayak: '+(opts.ayak||'—')]))}
+const grid=h('div','od-detail-grid');grid.append(summaryField('Sipariş Sahibi',['Üye kimliği: '+o.customer_id,'Müşterinin hesabına bağlı sipariş']),summaryField('Ürünler',list.length?list.map(i=>i.product_title+' · '+i.quantity+' adet · '+measurement(i)):['Henüz ürün kalemi bulunmuyor']));root.append(grid);
+for (const item of list) {
+ const rows=[measurement(item)+' · '+item.quantity+' adet', describeSelections(item.options)].filter(Boolean);
+ root.append(summaryField(item.product_title,rows));
+}
 if(o.customer_note)root.append(summaryField('Müşteri Notu',[o.customer_note]));
 root.append(h('h3','', 'Sipariş Aşaması · Üretimle Senkronize'),timeline(o));
 if(!allowed(o)){root.append(h('p','od-message','Ödeme onayı gelmeden üretime aktarılamaz. Mevcut durum: '+o.status));return}
@@ -43,12 +50,8 @@ function printOrder(o){
  const line=(label,value,cls='')=>{const row=h('div','od-print-field '+cls);row.append(h('span','od-print-label',label),h('strong','od-print-value',value==null||value===''?'—':String(value)));return row};
  const section=(title)=>{const wrap=h('section','od-print-section');wrap.append(h('h3','',title));return wrap};
  const title=(caption,sub)=>{const head=h('header','od-print-header');const brand=h('div','od-print-brand','PERDE KONAĞI');const t=h('div','od-print-document');t.append(h('strong','',caption),h('small','',sub));head.append(brand,t);return head};
- const opts=i=>{const op=i.options||{};return [
-  'Kasa: '+(op.kasaTip||'—')+(op.kasaRenk?' / '+op.kasaRenk:''),
-  'Zincir: '+(op.zincir||'—'),'Yön: '+(op.yon||'—'),
-  'Boru: '+(op.boru||'—'),'Ayak: '+(op.ayak||'—')].join(' · ')};
- const table=(customer)=>{const t=h('table','od-print-table');const thead=h('thead'),tr=h('tr');['Ürün','Ölçüler (En × Boy)','Adet',customer?'Ürün Seçenekleri':'Mekanizma / Seçenekler'].forEach(x=>tr.append(h('th','',x)));thead.append(tr);t.append(thead);const tbody=h('tbody');
-  list.forEach(i=>{const row=h('tr');[i.product_title,i.width_cm+' × '+i.height_cm+' cm',i.quantity,opts(i)].forEach(x=>row.append(h('td','',x)));tbody.append(row)});
+ const table=(customer)=>{const t=h('table','od-print-table');const thead=h('thead'),tr=h('tr');['Ürün','Ölçü veya metre','Adet',customer?'Ürün Seçenekleri':'Mekanizma / Seçenekler'].forEach(x=>tr.append(h('th','',x)));thead.append(tr);t.append(thead);const tbody=h('tbody');
+  list.forEach(i=>{const row=h('tr');[i.product_title,measurement(i),i.quantity,describeSelections(i.options) || '—'].forEach(x=>row.append(h('td','',x)));tbody.append(row)});
   t.append(tbody);return t};
  const stageLabel=labels[stages.indexOf(step(o))]||'Sipariş Alındı';
  // Page 1: internal workshop production sheet
