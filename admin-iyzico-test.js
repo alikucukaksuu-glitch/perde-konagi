@@ -1,3 +1,4 @@
+import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-details.mjs';
 (() => {
   'use strict';
   const start = document.getElementById('pk-iyzico-start');
@@ -61,7 +62,7 @@
       if (useCart) {
         const cart = JSON.parse(localStorage.getItem('perdeKonagiCartV1') || '[]');
         if (!Array.isArray(cart) || !cart.length) throw Error('Önce Perde Konağı mağazasında sepete ürün ekleyin.');
-        body = {items: cart.map(item => ({type: item.type || 'zebra', quantity: item.quantity, options: item.options})),
+        body = {items: cart.map(checkoutLine),
           coupon_code: localStorage.getItem('pkCouponCode') || ''};
       }
       const data = await request(useCart ? 'initialize_cart' : 'initialize', body);

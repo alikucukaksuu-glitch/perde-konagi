@@ -17,17 +17,20 @@ function renderCart(){
  let cart=[];
  try{cart=JSON.parse(localStorage.getItem('perdeKonagiCartV1')||'[]')}catch{}
  lines=Array.isArray(cart)?cart.filter(x=>x?.quote&&Number.isFinite(Number(x.quote.unit_total))&&Number.isInteger(x.quantity)&&x.quantity>0&&x.quantity<=20):[];
+ renderSummary();renderShipping(policy);
+}
+function renderSummary(verifiedLines) {
  const summary=$('summary');
  summary.replaceChildren();sum=0;
- for(const line of lines){
-  const amount=Number(line.quote.unit_total)*line.quantity;
+ for (const [index,line] of lines.entries()) {
+  const amount=verifiedLines ? verifiedLines[index].line_amount : Number(line.quote.unit_total)*line.quantity;
   sum+=amount;
   const row=document.createElement('div'),label=document.createElement('span'),price=document.createElement('strong');
   row.className='line';label.textContent=(line.quote.title||'Ürün')+' × '+line.quantity;
   price.textContent=money(amount);row.append(label,price);summary.append(row);
  }
  if(!lines.length)summary.textContent='Sepet boş. Önce ürün ekleyin.';
- $('total').textContent=money(sum);renderShipping(policy);
+ $('total').textContent=money(sum);
 }
 async function loadShippingPolicy(){
  try{
@@ -38,7 +41,14 @@ async function loadShippingPolicy(){
   policy=data;if(!serverVerified)renderShipping(policy);
  }catch{}
 }
-window.addEventListener('pk-quote-verified',()=>{serverVerified=true});
+window.addEventListener('pk-quote-verified',event=>{
+ serverVerified=true;
+ const verified=event.detail.result.items;
+ if (!Array.isArray(verified) || verified.length!==lines.length) return;
+ if (!verified.every((row,i)=>row.slug===lines[i].options?.p_slug && row.quantity===lines[i].quantity && Number.isFinite(row.line_amount))) return;
+ renderSummary(verified);
+ $('total').textContent=money(event.detail.result.items_total);
+});
 window.addEventListener('pk-quote-invalidated',()=>{serverVerified=false});
 window.addEventListener('storage',event=>{
  if(event.storageArea!==localStorage||!['perdeKonagiCartV1','pkCouponCode',null].includes(event.key))return;

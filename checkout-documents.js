@@ -1,3 +1,4 @@
+import {checkoutLine, describeOptions} from './supabase/functions/perde-iyzico-live-start/item-details.mjs';
 (() => {
   'use strict';
 
@@ -26,16 +27,9 @@
   }
 
   function formatItem(item, verifiedLine) {
-    const options = item.options || {};
-    const width = options.p_width_cm ?? options.width_cm;
-    const height = options.p_height_cm ?? options.height_cm;
-    const dimensions = [width, height].every(value => Number(value) > 0)
-      ? ' · ' + width + ' × ' + height + ' cm' : '';
-    const selections = Object.values(item.variantSelections || {})
-      .map(selection => typeof selection === 'string' ? selection : selection?.label)
-      .filter(Boolean);
-    return (item.quote?.title || 'Perde') + ' · ' + item.quantity + ' adet' +
-      dimensions + (selections.length ? ' · ' + selections.join(', ') : '') +
+    const description = describeOptions(checkoutLine(item).options);
+    return (item.quote?.title || verifiedLine.slug) + ' · ' + item.quantity + ' adet' +
+      (description ? ' · ' + description : '') +
       ' · Birim: ' + money.format(verifiedLine.unit_amount) +
       ' · Satır toplamı: ' + money.format(verifiedLine.line_amount);
   }

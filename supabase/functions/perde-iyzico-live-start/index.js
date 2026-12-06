@@ -1,3 +1,4 @@
+import {describeOptions} from './item-details.mjs';
 import {termsVersion, disclosure, agreement} from './terms.js';
 
 const project = 'https://rwylhxrtggsicieuyjrm.supabase.co';
@@ -34,7 +35,7 @@ function documents(delivery, items, subtotal, shipping, total) {
     'Satıcı: Erkam Çantal · Perde Konağı',
     'Alıcı: ' + delivery.name + ' · ' + delivery.email,
     'Teslimat: ' + delivery.address + ', ' + delivery.district + ', ' + delivery.city,
-    ...items.map(line => line.slug + ' · ' + line.width_cm + ' × ' + line.height_cm + ' cm · ' +
+    ...items.map(line => [line.slug, describeOptions(line.options)].filter(Boolean).join(' · ') + ' · ' +
       line.quantity + ' adet · birim ' + money(line.unit_cents) + ' TL'),
     'Ürünler: ' + money(subtotal) + ' TL · Kargo: ' + money(shipping) + ' TL · Toplam: ' + money(total) + ' TL',
     'Ödeme yöntemi: iyzico kartlı ödeme'

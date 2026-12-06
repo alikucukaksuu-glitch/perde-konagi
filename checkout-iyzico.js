@@ -1,3 +1,4 @@
+import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-details.mjs';
 (() => {
   'use strict';
   const field = id => document.getElementById(id);
@@ -76,7 +77,7 @@
     }
     const body = {
       acknowledged:true, termsVersion, expectedCents:Math.round(quote.result.grand_total*100),
-      items:quote.cart.map(item=>({type:item.type || 'zebra',quantity:item.quantity,options:item.options})),
+      items:quote.cart.map(checkoutLine),
       couponCode:quote.coupon || '',
       delivery:{name,surname,phone:'+90'+digits,city:value('city'),district:value('district'),postal:value('postal'),address:value('address')}
     };
