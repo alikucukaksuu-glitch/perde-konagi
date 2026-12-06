@@ -77,6 +77,17 @@
 <section class="view" id="view-products" hidden>
 <div id="product-index">
 <div class="section-heading ps-list-head"><div><h2>Ürün Yönetimi</h2><p>Ürünlerinizi görüntüleyin, düzenleyin veya yeni bir ürün oluşturun.</p></div><button id="ps-create" class="ps-gold-button" type="button">＋ &nbsp;Yeni Ürün Ekle</button></div>
+<details id="catalog-import" class="panel section-pad" hidden>
+<summary><strong>Excel ile ürün, fiyat ve stok aktarımı</strong></summary>
+<p id="import-help"></p>
+<label>İşlem <select id="import-mode"><option value="price">Baz fiyat güncelle</option><option value="stock">Stok güncelle</option><option value="draft">Yeni ürün taslakları ekle</option></select></label>
+<button type="button" class="ps-outline" id="import-template">Excel şablonunu indir</button>
+<label>Şablonu seç <input type="file" id="import-file" accept=".xlsx"></label>
+<button type="button" class="ps-outline" id="import-preview">Önizle</button>
+<p id="import-status" role="status" aria-live="polite"></p>
+<div class="table-wrap" id="import-table" hidden><table class="product-table"><thead><tr><th>Satır</th><th>Ürün kodu</th><th>Mevcut</th><th>Önerilen</th><th>Durum</th></tr></thead><tbody id="import-rows"></tbody></table></div>
+<button type="button" class="ps-gold-button" id="import-apply" hidden></button>
+</details>
 <div class="product-toolbar"><span id="product-summary" class="product-summary">Ürünler yükleniyor…</span><label class="product-filter"><span class="sr-only">Ürünlerde ara</span><input id="product-search" type="search" placeholder="Ürün adına göre ara"></label></div>
 <div class="panel"><div class="table-wrap"><table class="product-table"><thead><tr><th>Ürün</th><th>Koleksiyon</th><th>m² Fiyat</th><th>Durum</th><th>İşlem</th></tr></thead><tbody id="product-list"></tbody></table></div></div>
 </div>
@@ -325,4 +336,4 @@
 </div></section>
 </main></div></div>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/dist/umd/supabase.js"></script>
-<script defer src="product-page-url.js?v=1"></script><script defer src="admin.js?v=store-audit-20261118"></script><script defer src="description-format.js?v=20261108-markdown-fix-1"></script><script defer src="product-studio.js?v=production-20261111-1"></script><script defer src="campaign-manager.js?v=20261108-final-4"></script><script defer src="admin-orders.js?v=20261108-two-page-1"></script><script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script><script defer src="admin-reports.js?v=20261108-r1"></script><script defer src="admin-messages.js?v=contact-feedback-20261118"></script><script defer src="admin-settings.js?v=maintenance-only-20261109-3"></script><script defer src="admin-qnbpay.js?v=records-20261206"></script><script defer src="admin-fulfillment.js?v=money-fields-20261118"></script><script defer src="admin-fulfillment-readiness.js?v=20261118-1"></script><script defer src="admin-fulfillment-jobs.js?v=20261118-1"></script><script defer src="admin-integration-hub.js?v=iyzico-20261206"></script><script defer src="admin-iyzico-test.js?v=5"></script></body></html>
+<script defer src="product-page-url.js?v=1"></script><script defer src="admin.js?v=excel-20261206"></script><script defer src="description-format.js?v=20261108-markdown-fix-1"></script><script defer src="product-studio.js?v=draft-image-20261206"></script><script defer src="campaign-manager.js?v=20261108-final-4"></script><script defer src="admin-orders.js?v=20261108-two-page-1"></script><script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script><script defer src="admin-reports.js?v=20261108-r1"></script><script defer src="admin-messages.js?v=contact-feedback-20261118"></script><script defer src="admin-settings.js?v=maintenance-only-20261109-3"></script><script defer src="admin-qnbpay.js?v=records-20261206"></script><script defer src="admin-fulfillment.js?v=money-fields-20261118"></script><script defer src="admin-fulfillment-readiness.js?v=20261118-1"></script><script defer src="admin-fulfillment-jobs.js?v=20261118-1"></script><script defer src="admin-integration-hub.js?v=iyzico-20261206"></script><script defer src="admin-iyzico-test.js?v=5"></script></body></html>

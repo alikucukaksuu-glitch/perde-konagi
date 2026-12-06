@@ -258,7 +258,7 @@ async function save(force){
  if(current&&data.title!==current.title){feedback('Mevcut ürünün adını değiştirerek yeni ürün oluşturamazsınız. “Bu Bilgilerle Ayrı Yeni Ürün Oluştur” butonunu kullanın.');return}
  if(current&&$('ps-category').value!==current.collection){feedback('Mevcut ürünün kategorisi değiştirilemez. Farklı kategori için ayrı yeni ürün oluşturun.');return}
  let status=force||$('ps-active').value;
- if(status==='published'&&!current&&!images.length){feedback('Yeni ürünü yayınlamak için en az bir fotoğraf yükleyin.');return}
+ if(status==='published'&&(!current||current.visibility==='draft')&&!images.length){feedback('Yeni ürünü yayınlamak için en az bir fotoğraf yükleyin.');return}
  if(status==='published'&&data.stock===0&&$('ps-sale-enabled').checked){feedback('Stok sıfırsa önce Satışa açık seçeneğini kapatın veya Taslak kaydedin.');return}
  busy=true;['ps-publish','ps-save-draft'].forEach(id=>$(id).disabled=true);
  feedback('Ürün ve fotoğraflar kaydediliyor…');

@@ -133,12 +133,21 @@ el('global-search').addEventListener('input',event=>{
  field.value=term;
  field.dispatchEvent(new Event('input',{bubbles:true}));
 });
+async function renderImportedProducts(){
+ const {data,error}=await client.from('shop_products').select('slug,title,collection,price_per_sqm,is_active,visibility').order('title');
+ if(error)throw error;
+ products=data;renderProducts();
+}
 async function boot(){
 if(!client){setText('login-status','Giriş servisine bağlanılamadı.');return}
 try{const {data,error}=await client.auth.getUser();if(error||!data?.user){el('login-screen').hidden=false;return}
 sessionUser=data.user;const {data:allowed,error:roleError}=await client.from('admin_access').select('role').eq('user_id',sessionUser.id).maybeSingle();
 if(roleError||!allowed){el('login-screen').hidden=false;setText('login-status','Bu hesap için yönetim paneli yetkisi tanımlanmamış. Yönetici erişimi açılmadan panel görüntülenemez.');return}
 role=allowed.role;setText('account-label',sessionUser.email?.split('@')[0]||'Yönetici');setText('account-role',role==='owner'?'Kurucu':role==='admin'?'Admin':'Personel');setText('admin-email',sessionUser.email||'');
+if (['owner','admin'].includes(role)) {
+  import('./admin-product-import.mjs?v=1').then(module => module.mount(client, renderImportedProducts))
+    .catch(() => message('Excel aktarım ekranı yüklenemedi.'));
+}
 el('login-screen').hidden=true;el('admin-app').hidden=false;sidebarGo(location.hash.slice(1)||'dashboard');await loadData();
 }catch(e){el('login-screen').hidden=false;setText('login-status','Yönetici oturumu kontrol edilemedi. Lütfen yeniden deneyin.')}
 }
