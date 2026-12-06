@@ -242,7 +242,7 @@ async function checkAccess(){
 function validate(){
  const title=cleanText($('ps-name').value),price=Number($('ps-price').value),m=measurements(),stock=$('ps-stock').value;
  if(title.length<5||title.length>160)throw Error('Ürün adı 5–160 karakter arasında olmalıdır.');
- if(!Number.isFinite(price)||price<1||price>100000)throw Error('Geçerli bir m² fiyatı girin.');
+ if(!Number.isFinite(price)||price<1||price>100000)throw Error('Geçerli bir birim fiyat girin.');
  if(!['zebra','mat-stor','plise','ahsap-jaluzi','tul'].includes($('ps-category').value))throw Error('Kategori seçin.');
  if(!Object.values(m).every(Number.isFinite)||m.min_width<(isWood()?30:isPlise()?20:50)||m.max_width>(isWood()?300:isPlise()?200:isTul()?500:280)||m.min_height<(isWood()?30:isPlise()?20:50)||m.max_height>(isWood()?300:isPlise()?200:isTul()?300:280)||m.min_width>m.max_width||m.min_height>m.max_height)throw Error(isTul()?'Tül en 50–500 cm, boy 50–300 cm arasında olmalıdır.':isWood()?'Ahşap jaluzi en ve boy 30–300 cm arasında olmalıdır.':isPlise()?'Plise en 20–200 cm, boy 20–200 cm arasında olmalıdır.':'Ölçü sınırları 50–280 cm aralığında olmalıdır.');if(isWood()){woodConfig();if([m.min_width,m.max_width,m.min_height,m.max_height].some(v=>!Number.isInteger(v*2)))throw Error('Ahşap jaluzi ölçü sınırları 0,5 cm adımlarla olmalıdır.')}if(isPlise())pliseConfig();if(isTul()){tulConfig();if([m.min_width,m.max_width,m.min_height,m.max_height].some(x=>!Number.isInteger(x)))throw Error('Tül ölçüleri tam santimetre olmalı.');}
  const productionMin=$('ps-production-min').value.trim(),productionMax=$('ps-production-max').value.trim();

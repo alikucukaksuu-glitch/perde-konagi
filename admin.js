@@ -83,7 +83,7 @@ function renderProducts(){
  const list=products.filter(p=>p.title.toLocaleLowerCase('tr-TR').includes(term)||p.slug.toLocaleLowerCase('tr-TR').includes(term));
  const rows=list.map(p=>{
   const tr=document.createElement('tr'),td=document.createElement('td'),a=document.createElement('a');
-  a.href=window.pkProductPageUrl(p.slug,p.collection);a.target='_blank';a.rel='noopener';a.className='order-link';a.textContent=p.title;td.append(a);tr.append(td,node('td',p.collection==='tul'?'Tül Perde':p.collection==='ahsap-jaluzi'?'Ahşap Jaluzi Perde':p.collection==='plise'?'Plise Perde':p.collection==='zebra'?'Zebra Perde':'Mat Stor'),node('td',money(p.price_per_sqm)));
+  a.href=window.pkProductPageUrl(p.slug,p.collection);a.target='_blank';a.rel='noopener';a.className='order-link';a.textContent=p.title;td.append(a);tr.append(td,node('td',p.collection==='tul'?'Tül Perde':p.collection==='ahsap-jaluzi'?'Ahşap Jaluzi Perde':p.collection==='plise'?'Plise Perde':p.collection==='zebra'?'Zebra Perde':'Mat Stor'),node('td',money(p.price_per_sqm)+' / '+(p.collection==='tul'?'metre':'m²')));
   const state=document.createElement('td'),status=node('span',p.visibility==='draft'?'Taslak':(p.is_active?'Satışta':'Satışa Kapalı'),'catalog-status '+(p.is_active?'yes':'no'));state.append(status);tr.append(state);
   const actions=document.createElement('td'),edit=node('button','Düzenle','catalog-edit');edit.type='button';edit.disabled=!['owner','admin'].includes(role);edit.addEventListener('click',()=>{if(['plise','ahsap-jaluzi','tul'].includes(p.collection)&&window.pkStudio?.open)window.pkStudio.open(p.slug);else openProductEditor(p)});actions.append(edit);tr.append(actions);
   return tr;
@@ -100,7 +100,7 @@ el('product-edit-form').addEventListener('submit',async event=>{
  event.preventDefault();
  if(!editingProductSlug||!['owner','admin'].includes(role))return;
  const title=el('product-edit-title').value.trim(),price=Number(el('product-edit-price').value),active=el('product-edit-active').checked;
- if(title.length<5||title.length>160||!Number.isFinite(price)||price<1||price>100000){setText('product-save-feedback','Geçerli ürün adı ve m² fiyatı giriniz.');return}
+ if(title.length<5||title.length>160||!Number.isFinite(price)||price<1||price>100000){setText('product-save-feedback','Geçerli ürün adı ve birim fiyat giriniz.');return}
  const button=el('product-editor-save');button.disabled=true;setText('product-save-feedback','Kaydediliyor…');
  try{
   const {data,error}=await client.from('shop_products').update({title,price_per_sqm:price,is_active:active}).eq('slug',editingProductSlug).select('slug,title,collection,price_per_sqm,is_active').single();
