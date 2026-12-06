@@ -19,7 +19,7 @@ async function verifyQuote(){
   if(!cart.length||cart.length>50)throw Error('Sepetinizde doğrulanabilir ürün bulunamadı.');
   const items=cart.map(x=>({type:x.type||'zebra',quantity:x.quantity,options:x.options}));
   const coupon=localStorage.getItem('pkCouponCode')||'';
-  const response=await fetch(endpoint,{method:'POST',headers:{authorization:'Bearer '+session.access_token,apikey:key,'content-type':'application/json'},body:JSON.stringify({items,coupon_code:coupon})});
+  const response=await fetch(endpoint,{method:'POST',signal:AbortSignal.timeout(15000),headers:{authorization:'Bearer '+session.access_token,apikey:key,'content-type':'application/json'},body:JSON.stringify({items,coupon_code:coupon})});
   const result=await response.json();
   if(!response.ok)throw Error(result.error==='product_quote_failed'?'Ürün fiyatlarından biri doğrulanamadı. Sepete dönüp ürünleri güncelleyin.':result.error==='invalid_item'?'Sepet ürün seçenekleri eksik. Sepete dönüp fiyatları yenileyin.':'Sunucu fiyat doğrulaması başarısız ('+(result.error||response.status)+').');
   const cartAfter=safeCart();
@@ -31,8 +31,10 @@ async function verifyQuote(){
   $('grand-row').hidden=result.grand_total===null;
   if(result.grand_total!==null)$('grand-total').textContent=money(result.grand_total);
   window.dispatchEvent(new CustomEvent('pk-quote-verified',{detail:{result,cart,coupon}}));
-  message.textContent=result.grand_total===null?'Ürün fiyatları sunucudan doğrulandı; kargo tutarı henüz belirlenmedi. Ödeme kapalıdır.':'Ürün ve kargo toplamı sunucudan doğrulandı: '+money(result.grand_total)+'. Ödeme altyapısı hazırlık aşamasındadır; ödeme alınmaz.';
- }catch(e){if(run!==generation)return;$('grand-row').hidden=true;message.textContent=e.message||'Fiyat kontrolü yapılamadı.'}
+  message.textContent=result.grand_total===null
+    ? 'Ürün fiyatları doğrulandı. Kargo bedeli henüz belirlenmedi.'
+    : 'Kargo dahil toplam '+money(result.grand_total)+' olarak doğrulandı.';
+ }catch(e){if(run!==generation)return;$('grand-row').hidden=true;message.textContent=e.name==='TimeoutError'?'Fiyat sorgusu zaman aşımına uğradı. Güncel fiyatı tekrar kontrol edin.':e.message||'Fiyat kontrolü yapılamadı.'}
  finally{if(run===generation)button.disabled=false}
 }
 window.addEventListener('pk-checkout-cart-changed',()=>{
