@@ -2,6 +2,8 @@ name: Perde Konagi - Publish GitHub Pages
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '23 2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -30,6 +32,13 @@ jobs:
           done < <(find . -type f -name '*.js' -not -path './node_modules/*' -print0)
       - name: Validate product import
         run: node --test .github/tests/catalog-import.test.mjs
+      - name: Generate sitemap from the public catalog
+        run: |
+          if ! node .github/scripts/build-sitemap.cjs; then
+            if [ "${{ github.event_name }}" = "schedule" ]; then exit 1; fi
+            test -s sitemap.xml
+            echo "::warning::Katalog okunamadı. Depodaki son site haritası kullanılacak."
+          fi
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload GitHub Pages artifact
