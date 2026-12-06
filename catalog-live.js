@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const BASE='https://rwylhxrtggsicieuyjrm.supabase.co';
 const KEY='sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA';
-const pageSlug=location.pathname.split('/').pop().replace(/\.html$/,'');
+const pageSlug=location.pathname.split('/').pop().replace(/\.html$/,'') || 'index';
 const slug=pageSlug==='urun'?(new URLSearchParams(location.search).get('slug')||''):pageSlug;
 const productPage=Boolean(document.querySelector('#en')&&document.querySelector('#boy')&&document.querySelector('.customizer'));
 const fmt=value=>new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value));
@@ -11,7 +11,7 @@ const publicPhoto=path=>path.startsWith('legacy:')?path.slice(7):'https://rwylhx
 const allowedTags=new Set(['P','BR','STRONG','B','EM','I','U','UL','OL','LI','H2','H3','H4','BLOCKQUOTE']);
 function cleanHTML(html){const p=new DOMParser().parseFromString('<div>'+html+'</div>','text/html');const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));function walk(n){if(n.nodeType===3)return esc(n.textContent);if(n.nodeType!==1)return '';const inner=[...n.childNodes].map(walk).join('');if(n.tagName==='DIV')return inner;if(!allowedTags.has(n.tagName))return inner;const t=n.tagName.toLowerCase();return '<'+t+'>'+inner+'</'+t+'>'}return [...(p.body.firstElementChild?.childNodes||[])].map(walk).join('')}
 async function request(path){
- const r=await fetch(BASE+'/rest/v1/'+path,{headers:{apikey:KEY,Accept:'application/json'},cache:'no-store'});
+ const r=await fetch(BASE+'/rest/v1/'+path,{headers:{apikey:KEY,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(10000)});
  if(!r.ok)throw Error('Katalog yanıtı alınamadı');return r.json()
 }
 function notice(parent,kind,text){
@@ -119,7 +119,12 @@ function adjustStatic(cards,bySlug,byDetails){
   if(!name)continue;
   const p=bySlug.get(name),card=a.closest('.product-card,.product');if(!card)continue;
   const price=card.querySelector('.product-price'),desc=card.querySelector('.desc');
-  if(!p){if(price)price.textContent='Fiyat doğrulanamıyor';notice(card,'off','Güncel ürün bilgisi alınamadı. Ürün ayrıntılarını inceleyebilirsiniz.');continue}
+  if(!p||!Number.isFinite(Number(p.price_per_sqm))||Number(p.price_per_sqm)<=0){
+   if(price)price.textContent='Fiyat doğrulanamadı';
+   if(desc)desc.textContent=desc.textContent.replace('Fiyat yükleniyor…','Fiyat doğrulanamadı');
+   notice(card,'off','Güncel ürün bilgisi alınamadı. Ürün ayrıntılarını inceleyebilirsiniz.');
+   continue;
+  }
   const h=card.querySelector('h3');if(h)h.textContent=p.title;
   if(price){price.textContent=fmt(p.price_per_sqm)+' TL ';let small=document.createElement('small');small.textContent='/ m²';price.append(small)}
   if(desc&&/Fiyat yükleniyor/.test(desc.textContent))desc.textContent=desc.textContent.replace('Fiyat yükleniyor…',fmt(p.price_per_sqm)+' TL/m²');
@@ -168,6 +173,11 @@ Promise.all([request('shop_products?select=slug,title,collection,price_per_sqm,i
   blockPurchase('Güncel ürün bilgileri doğrulanamadı. Lütfen sayfayı yenileyin.');
   if(pageSlug==='urun'){const loader=document.getElementById('pk-loading');if(loader)loader.textContent='Ürün bilgileri doğrulanamadı. Lütfen sayfayı yenileyin.'}
  }
- else document.querySelectorAll('.product-price').forEach(x=>x.textContent='Fiyat doğrulanamadı');
+ else {
+  document.querySelectorAll('.product-price').forEach(x=>x.textContent='Fiyat doğrulanamadı');
+  document.querySelectorAll('.cards .product .desc').forEach(x=>{
+   x.textContent=x.textContent.replace('Fiyat yükleniyor…','Fiyat doğrulanamadı');
+  });
+ }
 });
 })();
