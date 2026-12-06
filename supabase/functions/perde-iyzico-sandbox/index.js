@@ -1,3 +1,4 @@
+import {classify, inCents} from './result.mjs';
 const sandbox = 'https://sandbox-api.iyzipay.com';
 const initialize = '/payment/iyzipos/checkoutform/initialize/auth/ecom';
 const retrieve = '/payment/iyzipos/checkoutform/auth/ecom/detail';
@@ -67,21 +68,6 @@ function sandboxRequest(conversationId) {
     shippingAddress: address, billingAddress: address,
     basketItems: [{id: 'sandbox-perde', name: 'Test perdesi', category1: 'Perde', itemType: 'PHYSICAL', price: fixture.price}]
   };
-}
-
-function inCents(value) {
-  if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(String(value))) return null;
-  return Math.round(Number(value) * 100);
-}
-
-function classify(result, conversationId, expected = fixture) {
-  if (result.status !== 'success') return 'unverified';
-  if (result.conversationId !== conversationId || result.basketId !== expected.basketId ||
-      result.currency !== expected.currency || inCents(result.price) !== inCents(expected.price) ||
-      inCents(result.paidPrice) !== inCents(expected.paidPrice)) return 'mismatch';
-  if (result.paymentStatus === 'FAILURE' || result.fraudStatus === -1) return 'failed';
-  if (result.paymentStatus !== 'SUCCESS' || result.fraudStatus !== 1 || !result.paymentId) return 'pending';
-  return 'paid_sandbox';
 }
 
 async function quoteTestCart(request, conversationId) {
@@ -197,7 +183,8 @@ Deno.serve(async request => {
         });
         if (saved !== true) return reply(200, {environment: 'sandbox', status: 'mismatch'});
       }
-      return reply(200, {environment: 'sandbox', status, paidCents: receipts[0].paid_cents});
+      const providerCode = /^\d{1,8}$/.test(String(result.errorCode)) ? String(result.errorCode) : undefined;
+      return reply(200, {environment: 'sandbox', status, paidCents: receipts[0].paid_cents, providerCode});
     }
     return reply(404, {error: 'unknown_action'});
   } catch {

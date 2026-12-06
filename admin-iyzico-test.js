@@ -92,9 +92,9 @@ import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-de
       status.textContent = ({
         paid_sandbox: money(data.paidCents / 100) + ' test ödemesi doğrulandı.',
         mismatch: 'Test ödeme tutarı veya işlem bilgisi eşleşmedi.',
-        failed: 'Test ödemesi başarısız.',
+        failed: data.providerCode === '10051' ? 'Test ödemesi reddedildi. Kart limiti yetersiz.' : 'Test ödemesi başarısız.',
         pending: 'Test ödemesi bekliyor.',
-        unverified: 'iyzico test ödemesini henüz doğrulamadı.'
+        unverified: 'iyzico test ödemesini henüz doğrulamadı.' + (data.providerCode ? ' Sağlayıcı kodu: ' + data.providerCode : '')
       })[data.status] || 'Test sonucu alınamadı.';
     } catch (error) {
       status.textContent = error.message;
