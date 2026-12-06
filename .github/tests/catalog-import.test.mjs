@@ -36,6 +36,7 @@ test('takipsiz stok desteklenir ve aktif satışa sıfır stok aktarılmaz',()=>
 });
 test('taslak satırı mevcut ürünü ezmez ve satışı kapalı oluşturulur',()=>{
   const row={line:2,values:['yeni-perde','Yeni Perde','zebra',500]};
+  assert.equal(preview('draft',[{line:3,values:['aday','İncelenecek ürün','','']}],catalog)[0].status,'Atlandı');
   const planned=preview('draft',[row],catalog)[0];
   assert.equal(planned.record.is_active,false);
   assert.equal(planned.record.visibility,'draft');

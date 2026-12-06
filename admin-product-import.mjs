@@ -11,7 +11,7 @@ const definitions = {
   },
   draft: {
     sheet: 'Taslak', headers: ['Ürün kodu','Ürün adı','Koleksiyon','Baz fiyat (TL)'],
-    help: 'Kod, ad, koleksiyon ve baz fiyat girin. Taslakları Ürünler bölümünden tamamlayabilirsiniz. Koleksiyon kodları: zebra, mat-stor, plise, ahsap-jaluzi, tul.',
+    help: 'Aktarılacak satırlara kod, ad, koleksiyon ve baz fiyat girin. Fiyatı boş olan satırlar atlanır. Taslakları Ürünler bölümünden tamamlayabilirsiniz. Koleksiyon kodları: zebra, mat-stor, plise, ahsap-jaluzi, tul.',
     button: 'yeni taslak oluştur'
   }
 };
@@ -58,7 +58,7 @@ export function preview(mode, rows, catalog) {
     const slug=text(rawSlug);
     const row={line,slug,old:undefined,next:undefined,status:'Atlandı',action:false};
     try {
-      if (mode!=='draft' && text(next)==='') return row;
+      if (text(next)==='') return row;
       if (!slug) throw Error('Ürün kodu eksik.');
       if (seen.has(slug)) throw Error('Ürün kodu birden fazla satırda var.');
       seen.add(slug);
