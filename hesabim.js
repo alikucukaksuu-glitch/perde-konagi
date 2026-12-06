@@ -1,10 +1,9 @@
 import {describeMeasurement} from './supabase/functions/perde-iyzico-live-start/item-details.mjs';
+import {productionStage, orderStatusLabel, stages, stageLabels as titles} from './order-status.mjs';
 (()=>{'use strict';
 const sb=window.supabase?.createClient('https://rwylhxrtggsicieuyjrm.supabase.co','sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA');
 const $=id=>document.getElementById(id);
 const make=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=String(value);return e};
-const stages=['received','measure_approved','preparing','production','ready','shipped','delivered'];
-const titles=['Sipariş Alındı','Ölçü Onayı','Hazırlanıyor','Üretimde','Kargoya Hazır','Kargoda','Teslim Edildi'];
 const money=v=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(Number(v)||0);
 const day=v=>v?new Date(v).toLocaleDateString('tr-TR'):'—';
 const images={};
@@ -20,29 +19,40 @@ function accountInfo(){
  $('ac-date').textContent=day(user.created_at);$('ac-member-date').textContent='Üyelik: '+day(user.created_at)
 }
 function stats(){
- const stage=o=>progress.find(p=>p.order_id===o.id)?.stage||(o.status==='completed'?'delivered':o.status==='shipped'?'shipped':o.status==='processing'?'production':'received');
+ const stage=o=>productionStage(o.status,progress.find(p=>p.order_id===o.id)?.stage);
  $('ac-count-all').textContent=orders.length;
- $('ac-count-prep').textContent=orders.filter(o=>['received','measure_approved','preparing','production','ready'].includes(stage(o))&&!['draft','pending_payment','cancelled','refunded'].includes(o.status)).length;
+ $('ac-count-prep').textContent=orders.filter(o=>['received','measure_approved','preparing','production','ready'].includes(stage(o))).length;
  $('ac-count-ship').textContent=orders.filter(o=>stage(o)==='shipped').length;
  $('ac-count-done').textContent=orders.filter(o=>stage(o)==='delivered').length;
 }
 function orderUI(){const target=$('ac-order-list');target.replaceChildren();
  if(!orders.length){target.append(make('p','ac-empty','Henüz bu üyelik hesabına ait sipariş bulunmuyor. Siparişler oluştuğunda burada takip edebileceksiniz.'));return}
  for(const o of orders){const lines=items.filter(i=>i.order_id===o.id);const p=progress.find(x=>x.order_id===o.id)||{};
- const stage=p.stage||(o.status==='completed'?'delivered':o.status==='shipped'?'shipped':o.status==='processing'?'production':'received'),idx=Math.max(0,stages.indexOf(stage));
+ const stage=productionStage(o.status,p.stage),idx=stages.indexOf(stage);
  const card=make('article','ac-order');
  const image=make('img');image.alt='Sipariş ürünü';image.loading='lazy';image.src=fallback(lines[0]?.product_slug);image.onerror=()=>{image.src='zebra-koleksiyon.png';image.onerror=null};
- const main=make('div');const top=make('div','ac-order-top'),title=make('h3','', 'Sipariş #PK-'+o.id.slice(0,8).toUpperCase()),badge=make('span','ac-status'+(idx===6?' done':''),titles[idx]);
+ const main=make('div');const top=make('div','ac-order-top'),title=make('h3','', 'Sipariş #PK-'+o.id.slice(0,8).toUpperCase()),badge=make('span','ac-status'+(idx===6?' done':''),titles[idx] ?? orderStatusLabel(o.status));
  top.append(title,badge);main.append(top,make('p','',lines.map(i=>i.product_title+' · '+(describeMeasurement({...i.options,width_cm:i.width_cm,height_cm:i.height_cm}) || '—')+' · '+i.quantity+' adet').join(' | ')||'Sipariş kalemi bulunamadı.'),make('p','','Sipariş Tarihi: '+day(o.created_at)+'　·　 Toplam: '+money(o.total_amount)));
- const steps=make('div','ac-steps');titles.forEach((label,i)=>{const w=make('div','ac-step '+(i<idx?'passed':i===idx?'current':''));w.append(make('i','',i<idx?'✓':i+1),make('span','',label));steps.append(w)});
- main.append(steps);if(p.due_date)main.append(make('p','','Planlanan termin: '+day(p.due_date)));if(p.tracking_no)main.append(make('p','','Kargo takip numarası: '+p.tracking_no));
+ if(stage){
+  const steps=make('div','ac-steps');
+  titles.forEach((label,i)=>{
+   const w=make('div','ac-step '+(i<idx?'passed':i===idx?'current':''));
+   w.append(make('i','',i<idx?'✓':i+1),make('span','',label));
+   steps.append(w);
+  });
+  main.append(steps);
+  if(p.due_date)main.append(make('p','','Planlanan termin: '+day(p.due_date)));
+ }
+ if(p.tracking_no && (stage || ['cancelled','refunded'].includes(o.status))){
+  main.append(make('p','','Kargo takip numarası: '+p.tracking_no));
+ }
  card.append(image,main);target.append(card)}
 }
 function addressUI(){const box=$('ac-address-list');box.replaceChildren();if(!addresses.length){box.append(make('p','ac-empty','Henüz adres kaydetmediniz. Teslimat ve fatura adreslerinizi ekleyebilirsiniz.'));return}
  addresses.forEach(a=>{const w=make('article','ac-address'),line=make('div'),title=make('strong','',(a.address_type==='billing'?'Fatura: ':'Teslimat: ')+a.label);line.append(title);if(a.is_default)line.append(make('span','ac-default','Varsayılan'));w.append(line,make('p','',a.recipient_name+' · '+a.phone),make('p','',a.address_line+' · '+a.district+' / '+a.city+(a.postal_code?' '+a.postal_code:'')));
  const controls=make('div','ac-address-actions'),edit=make('button','','Düzenle'),remove=make('button','','Sil');edit.type=remove.type='button';edit.onclick=()=>openAddress(a);remove.onclick=async()=>{if(!confirm('Bu adres silinsin mi?'))return;const res=await sb.from('customer_addresses').delete().eq('id',a.id).eq('user_id',user.id);if(res.error)alert(res.error.message);else await loadData()};controls.append(edit,remove);w.append(controls);box.append(w)})}
 function favoriteUI(){const box=$('ac-fav-list');box.replaceChildren();if(!favorites.length){const p=make('p','ac-empty','Henüz favori ürün eklemediniz. Beğendiğiniz perdeleri buradan takip edebilirsiniz.'),a=make('a','ac-text-button','Ürünleri İncele →');a.href='zebra-perde.html';box.append(p,a);return}
- for(const f of favorites){const p=products.find(x=>x.slug===f.product_slug),card=make('div','ac-fav'),img=make('img');img.alt=p?.title||'Perde';img.src=fallback(f.product_slug);img.onerror=()=>{img.src='zebra-koleksiyon.png';img.onerror=null};const details=make('div'),link=make('a','',p?.title||f.product_slug);link.href=window.pkProductPageUrl(f.product_slug,p?.collection);details.append(link,make('small','',p?.price_per_sqm?money(p.price_per_sqm)+' / m²':''));const del=make('button','','♥');del.title='Favorilerden çıkar';del.onclick=async()=>{const q=await sb.from('customer_favorites').delete().eq('user_id',user.id).eq('product_slug',f.product_slug);if(q.error)alert(q.error.message);else{favorites=favorites.filter(x=>x.product_slug!==f.product_slug);favoriteUI()}};card.append(img,details,del);box.append(card)}
+ for(const f of favorites){const p=products.find(x=>x.slug===f.product_slug),card=make('div','ac-fav'),img=make('img');img.alt=p?.title||'Perde';img.src=fallback(f.product_slug);img.onerror=()=>{img.src='zebra-koleksiyon.png';img.onerror=null};const details=make('div'),link=make('a','',p?.title||f.product_slug);link.href=window.pkProductPageUrl(f.product_slug,p?.collection);details.append(link,make('small','',Number(p?.price_per_sqm)>0?money(p.price_per_sqm)+(p.collection==='tul'?' / metre':' / m²'):''));const del=make('button','','♥');del.title='Favorilerden çıkar';del.onclick=async()=>{const q=await sb.from('customer_favorites').delete().eq('user_id',user.id).eq('product_slug',f.product_slug);if(q.error)alert(q.error.message);else{favorites=favorites.filter(x=>x.product_slug!==f.product_slug);favoriteUI()}};card.append(img,details,del);box.append(card)}
 }
 async function loadData(){if(!user||busy)return;busy=true;const version=++request;try{
  const a=await Promise.all([sb.from('shop_orders').select('id,customer_id,status,total_amount,created_at').eq('customer_id',user.id).order('created_at',{ascending:false}).limit(100),sb.from('customer_addresses').select('*').eq('user_id',user.id).order('is_default',{ascending:false}),sb.from('customer_favorites').select('product_slug,created_at').eq('user_id',user.id).order('created_at',{ascending:false}),sb.from('shop_products').select('slug,title,collection,price_per_sqm').eq('is_active',true)]);
@@ -82,7 +92,7 @@ function init(){if(!sb){$('login-message').textContent='Giriş servisine bağlan
  const callbackError=callbackParams.get('error_description');
  if(callbackError)$('login-message').textContent='Şifre yenileme bağlantısı geçersiz veya süresi dolmuş olabilir. Yeni bağlantı isteyin.';
  const authMessage=(id,message)=>{$(id).textContent=message};
- const cleanError=error=>{const x=String(error?.message||'');if(/invalid login credentials/i.test(x))return 'E-posta veya şifre hatalı.';if(/email not confirmed/i.test(x))return 'E-posta doğrulaması hâlâ açık. Yönetici tarafından Supabase e-posta onayı kapatılmalıdır.';if(/already registered|user already registered/i.test(x))return 'Bu e-posta ile üyelik mevcut. Giriş yapın veya şifrenizi yenileyin.';if(/password/i.test(x)&&/weak|short|least/i.test(x))return 'Daha güçlü, en az 8 karakterli bir şifre seçiniz.';return x||'İşlem gerçekleştirilemedi.'};
+ const cleanError=error=>{const x=String(error?.message||'');if(/invalid login credentials/i.test(x))return 'E-posta veya şifre hatalı.';if(/email not confirmed/i.test(x))return 'E-posta adresinizi doğrulamak için gelen kutunuzdaki bağlantıyı açın ve yeniden giriş yapın.';if(/already registered|user already registered/i.test(x))return 'Bu e-posta ile üyelik mevcut. Giriş yapın veya şifrenizi yenileyin.';if(/password/i.test(x)&&/weak|short|least/i.test(x))return 'Daha güçlü, en az 8 karakterli bir şifre seçiniz.';return x||'İşlem gerçekleştirilemedi.'};
  $('login-form').onsubmit=async e=>{
   e.preventDefault();const button=e.currentTarget.querySelector('button[type=submit]');button.disabled=true;authMessage('login-message','Giriş yapılıyor…');
   try{
@@ -105,7 +115,7 @@ function init(){if(!sb){$('login-message').textContent='Giriş servisine bağlan
     authMessage('ac-signup-message','Üyeliğiniz oluşturuldu. Hesabınız açılıyor…');
     await refreshAuth();
    }else{
-    authMessage('ac-signup-message','Hesabınız henüz oturum açamadı. Supabase e-posta doğrulaması açık olabilir; anında üyelik için bu ayarın kapatılması gerekir.');
+    authMessage('ac-signup-message','Kayıt işlemini tamamlamak için e-posta kutunuzu ve istenmeyen postalar klasörünü kontrol edin.');
    }
   }catch(err){authMessage('ac-signup-message',cleanError(err))}finally{button.disabled=false}
  };
