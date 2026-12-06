@@ -30,8 +30,8 @@ jobs:
             echo "Checking $file"
             node --check "$file"
           done < <(find . -type f -name '*.js' -not -path './node_modules/*' -print0)
-      - name: Validate product import
-        run: node --test .github/tests/catalog-import.test.mjs
+      - name: Validate catalog and cart
+        run: node --test .github/tests/*.test.mjs
       - name: Generate sitemap from the public catalog
         run: |
           if ! node .github/scripts/build-sitemap.cjs; then
