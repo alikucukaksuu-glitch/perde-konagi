@@ -4,13 +4,10 @@ const oldHeading=view.querySelector('.section-heading');if(oldHeading){oldHeadin
 const hub=document.createElement('div');hub.className='pk-hub';
 hub.innerHTML=`<div class="pk-hub-heading"><span class="pk-hub-gear" aria-hidden="true">⚙</span><div><h2>Ayarlar</h2><p>Ödeme, fatura ve kargo entegrasyonlarınızı buradan yönetin.</p></div></div>
 <div class="pk-hub-cards">
-<article class="pk-hub-card pk-hub-qnb"><header class="pk-hub-card-top"><div class="pk-hub-big-icon">▤</div><div class="pk-hub-card-heading"><h3>QNB Pay ve Kasa</h3><p>Online ödeme, sanal POS ve kasa işlemleri</p></div><div class="pk-hub-symbol">✳ QNB<br>PAY</div></header><div class="pk-hub-card-content"><div class="pk-hub-status"><span>◷ Bağlantı Bekleniyor</span><small>Canlı ödeme kapalı</small></div>
-<button class="pk-hub-link" data-hub-open="qnb"><span class="pk-hub-list-icon">◇</span><span><b>QNB Pay Entegrasyon Bilgileri</b><small>Merchant ID, API anahtarı, güvenlik ayarları</small></span><i>›</i></button>
-<button class="pk-hub-link" data-hub-open="qnb"><span class="pk-hub-list-icon">▤</span><span><b>Ödeme Ayarları</b><small>3D Secure, taksit, işlem limiti, para birimi</small></span><i>›</i></button>
-<button class="pk-hub-link" data-hub-open="qnb"><span class="pk-hub-list-icon">▦</span><span><b>Kasa ve Tahsilat Ayarları</b><small>Mağaza kasa işlemleri ve ödeme yöntemleri</small></span><i>›</i></button>
-<button class="pk-hub-link" data-hub-open="qnb"><span class="pk-hub-list-icon">♧</span><span><b>Ödeme Bildirimleri</b><small>Başarılı/başarısız ödeme, e-posta ve SMS</small></span><i>›</i></button>
-<button class="pk-hub-link" data-hub-open="qnb"><span class="pk-hub-list-icon">↶</span><span><b>İade ve İptal Ayarları</b><small>Ödeme iadesi, iptal politikası ve süreler</small></span><i>›</i></button>
-<button class="pk-hub-cta" data-hub-open="qnb">⚙ &nbsp; QNB Pay ve Kasa Ayarlarını Yönet <span>›</span></button></div></article>
+<article class="pk-hub-card pk-hub-qnb"><header class="pk-hub-card-top"><div class="pk-hub-big-icon">▤</div><div class="pk-hub-card-heading"><h3>iyzico ve Tahsilat</h3><p>Kartlı ödeme, 3D Secure ve işlem kayıtları</p></div></header><div class="pk-hub-card-content">
+<button class="pk-hub-link" data-hub-open="payment"><span class="pk-hub-list-icon">◇</span><span><b>iyzico Bağlantısı ve Test Ödemesi</b><small>Canlı bağlantı sorgusu ve sandbox testi</small></span><i>›</i></button>
+<button class="pk-hub-link" data-hub-open="payment"><span class="pk-hub-list-icon">▦</span><span><b>Tahsilat Kayıtları</b><small>Son ödeme hareketlerini görüntüle</small></span><i>›</i></button>
+<button class="pk-hub-link" data-hub-open="payment"><span class="pk-hub-list-icon">↶</span><span><b>İade Kayıtları</b><small>İade durumlarını görüntüle</small></span><i>›</i></button></div></article>
 <article class="pk-hub-card pk-hub-invoice"><header class="pk-hub-card-top"><div class="pk-hub-big-icon">▤</div><div class="pk-hub-card-heading"><h3>Fatura Bölümü</h3><p>e-Fatura / e-Arşiv ve faturalama ayarları</p></div><div class="pk-hub-symbol">₺<br>▤</div></header><div class="pk-hub-card-content"><div class="pk-hub-status"><span>◷ Kurulum Bekleniyor</span><small>Otomatik fatura kapalı</small></div>
 <button class="pk-hub-link" data-hub-open="invoice"><span class="pk-hub-list-icon">▱</span><span><b>Fatura Entegrasyon Ayarları</b><small>Entegratör seçimi, API bilgileri ve bağlantı</small></span><i>›</i></button>
 <button class="pk-hub-link" data-hub-open="invoice"><span class="pk-hub-list-icon">▤</span><span><b>Fatura Türleri</b><small>e-Fatura, e-Arşiv, e-İrsaliye ayarları</small></span><i>›</i></button>
@@ -32,12 +29,10 @@ grid.classList.add('pk-hub-legacy');
 const detail=hub.querySelector('#pk-hub-detail'),target=hub.querySelector('#pk-hub-detail-content');
 const nodes=Array.from(grid.children);
 const sections={
- qnb:[
- ['QNB Pay Entegrasyon Bilgileri','Bağlantı kontrolü ve güvenli API yapılandırması','qnb-check'],
- ['Ödeme Ayarları','3D Secure, para birimi ve işlem kuralları','qnb-payment'],
- ['Kasa ve Tahsilat Ayarları','Ödeme hareketleri ve tahsilat geçmişi','qnb-transactions'],
- ['Ödeme Bildirimleri','Ödeme durumlarına bağlı bildirim hazırlığı','qnb-notifications'],
- ['İade ve İptal Ayarları','İade hareketleri ve iptal süreci','qnb-refunds']],
+ payment:[
+ ['iyzico Bağlantısı ve Test Ödemesi','3D Secure durumunu sorgula ve test ödemesini doğrula','iyzico-test'],
+ ['Tahsilat Kayıtları','Son ödeme hareketleri','transactions'],
+ ['İade Kayıtları','İade tutarları ve durumları','refunds']],
  invoice:[
  ['Fatura Entegrasyon Ayarları','e-Fatura / e-Arşiv sağlayıcısı seçimi','invoice-provider'],
  ['Fatura Türleri','e-Fatura alıcı doğrulaması ve e-Arşiv ayrımı','invoice-kinds'],
@@ -51,14 +46,14 @@ const sections={
  ['Kargo Etiketi ve Gönderi','Gönderi etiketi ve hazırlık kayıtları','shipping-label'],
  ['Kargo Takip ve Bildirimler','Takip numarası, teslimat ve bildirimler','shipping-tracking']]
 };
-const titles={qnb:['QNB Pay ve Kasa','Ödeme, tahsilat ve iade kayıtları'],invoice:['Fatura Bölümü','Fatura sağlayıcısı ve e-belge hazırlık kayıtları'],shipping:['Kargo Bölümü','Kargo firması, ücretler ve gönderi kayıtları'],general:['Genel Site Ayarları','Bakım modu ve yönetici hesabı']};
+const titles={payment:['iyzico ve Tahsilat','Bağlantı, test ve işlem kayıtları'],invoice:['Fatura Bölümü','Fatura sağlayıcısı ve e-belge hazırlık kayıtları'],shipping:['Kargo Bölümü','Kargo firması, ücretler ve gönderi kayıtları'],general:['Genel Site Ayarları','Bakım modu ve yönetici hesabı']};
 const owned=new Map();
 function findById(id){return nodes.find(n=>n.id===id||n.querySelector('#'+id))}
 function findByTitle(t){return nodes.find(n=>(n.querySelector('h3')?.textContent||'').toLocaleLowerCase('tr-TR').includes(t))}
 const assigned={
- 'qnb-check':[findById('pk-qnb-check')],
- 'qnb-transactions':[findById('pk-qnb-transactions-refresh')],
- 'qnb-refunds':[findById('pk-qnb-refunds-refresh')],
+ 'iyzico-test':[findById('pk-iyzico-live-check')],
+ 'transactions':[findById('pk-qnb-transactions-refresh')],
+ 'refunds':[findById('pk-qnb-refunds-refresh')],
  'invoice-rules':[findById('pk-fulfillment-readiness-refresh'),findById('pk-fulfillment-jobs-refresh')],
  'shipping-label':[findById('pk-fulfillment-records-refresh')]
 };
@@ -66,8 +61,6 @@ for(const [key,list] of Object.entries(assigned))for(const node of list)if(node)
 const shared=findById('pk-fulfillment-settings');
 if(shared)owned.set(shared,'invoice-provider');
 const defaultNotes={
- 'qnb-payment':'3D Secure ve ödeme kuralları QNB Pay sözleşmesi doğrulanınca yapılandırılacaktır. Canlı ödeme kapalıdır.',
- 'qnb-notifications':'Ödeme başarılı/başarısız bildirimleri, doğrulanmış ödeme sonucu geldikten sonra etkinleştirilecektir.',
  'invoice-kinds':'e-Fatura mükellef sorgusu olmadan belge türü otomatik seçilmez. Alıcı doğrulaması zorunludur.',
  'invoice-company':'Firma vergi bilgileri henüz bu ekrandan kaydedilmiyor. Entegratör bağlantısı ve güvenli firma kartı tamamlanmalıdır.',
  'invoice-templates':'Belge şablonu sağlayıcı özelliklerine bağlıdır. Henüz canlı belge veya PDF üretilmez.',
