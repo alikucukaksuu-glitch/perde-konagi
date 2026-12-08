@@ -1,5 +1,6 @@
 import {describeOptions} from './item-details.mjs';
 import {termsVersion, disclosure, agreement} from './terms.js';
+import {sampleQuote, sampleTerms, sampleTermsVersion} from './pickup-sample.mjs';
 
 const project = 'https://rwylhxrtggsicieuyjrm.supabase.co';
 const storefront = 'https://www.perdekonagi.com';
@@ -30,17 +31,18 @@ function providerAddress(delivery) {
     address:delivery.address + ', ' + delivery.district, ...(delivery.postal ? {zipCode: delivery.postal} : {})};
 }
 
-function documents(delivery, items, subtotal, shipping, total) {
+function documents(delivery, items, subtotal, shipping, total, offer) {
   const receipt = [
     'Satıcı: Erkam Çantal · Perde Konağı',
     'Alıcı: ' + delivery.name + ' · ' + delivery.email,
-    'Teslimat: ' + delivery.address + ', ' + delivery.district + ', ' + delivery.city,
-    ...items.map(line => [line.slug, describeOptions(line.options)].filter(Boolean).join(' · ') + ' · ' +
+    offer ? 'Mağazadan teslim: ' + offer.pickup_address : 'Teslimat: ' + delivery.address + ', ' + delivery.district + ', ' + delivery.city,
+    ...items.map(line => [offer?.title || line.slug, describeOptions(line.options)].filter(Boolean).join(' · ') + ' · ' +
       line.quantity + ' adet · birim ' + money(line.unit_cents) + ' TL'),
     'Ürünler: ' + money(subtotal) + ' TL · Kargo: ' + money(shipping) + ' TL · Toplam: ' + money(total) + ' TL',
     'Ödeme yöntemi: iyzico kartlı ödeme'
   ].join('\n');
-  return {p_disclosure:receipt + '\n\n' + disclosure, p_agreement:receipt + '\n\n' + agreement};
+  const terms = offer ? sampleTerms(offer) : {disclosure, agreement};
+  return {p_disclosure:receipt + '\n\n' + terms.disclosure, p_agreement:receipt + '\n\n' + terms.agreement};
 }
 
 Deno.serve(async request => {
@@ -60,7 +62,9 @@ Deno.serve(async request => {
   const anon = Deno.env.get('SUPABASE_ANON_KEY');
   const productionEnabled = Deno.env.get('PERDE_IYZICO_LIVE_START_ENABLED') === 'true' &&
     Deno.env.get('PERDE_IYZICO_LIVE_CALLBACK_ENABLED') === 'true';
-  const pilotRequested = new URL(request.url).searchParams.get('owner_pilot') === '1';
+  const params = new URL(request.url).searchParams;
+  const pickupRequested = params.get('owner_pickup') === '1';
+  const pilotRequested = pickupRequested || params.get('owner_pilot') === '1';
   if ((!productionEnabled && !pilotRequested) || !apiKey || !secret || !serviceKey || !anon)
     return request.method === 'GET' ? reply(200,{enabled:false}) : reply(503,{error:'checkout_disabled'});
   const backend = (path, options={}) => fetch(project + '/rest/v1/' + path,{
@@ -72,7 +76,7 @@ Deno.serve(async request => {
     const config = configResponse.ok ? (await configResponse.json())[0] : null;
     const customerCheckout = productionEnabled && config?.checkout_enabled === true;
     const pilot = pilotRequested && config?.iyzico_owner_pilot === true;
-    if (!customerCheckout && !pilot) return request.method === 'GET'
+    if (!customerCheckout && !pilot && !pickupRequested) return request.method === 'GET'
       ? reply(200,{enabled:false}) : reply(503,{error:'checkout_disabled'});
     if (request.method === 'GET' && !pilotRequested) return reply(200,{enabled:customerCheckout,termsVersion});
     if (!corsGuard(cors)) return reply(403,{error:'origin_not_allowed'});
@@ -86,10 +90,36 @@ Deno.serve(async request => {
     const user = await identity.json();
     if (!user.id || !user.email || !user.email_confirmed_at) return reply(403,{error:'confirmed_email_required'});
     if (pilotRequested) {
-      if (!pilot) return reply(503,{error:'checkout_disabled'});
+      if (!pilot && !pickupRequested) return reply(503,{error:'checkout_disabled'});
       const roles = await backend('admin_access?select=role&role=eq.owner&user_id=eq.' + encodeURIComponent(user.id));
       if (!roles.ok || !(await roles.json()).length) return request.method === 'GET'
         ? reply(200,{enabled:false}) : reply(403,{error:'owner_required'});
+    }
+    let offer;
+    if (pickupRequested) {
+      if (!config) return reply(503,{error:'offer_unavailable'});
+      const offerResponse = await backend('shop_owner_pickup_offers?select=request_id,product_slug,title,unit_cents,pickup_address' +
+        '&enabled=eq.true&owner_id=eq.' + encodeURIComponent(user.id));
+      if (!offerResponse.ok) return reply(503,{error:'offer_unavailable'});
+      [offer] = await offerResponse.json();
+      if (!offer || offer.unit_cents !== 2000) return reply(403,{error:'offer_unavailable'});
+      const invoice = 'iyzico-' + user.id + '-' + offer.request_id;
+      const prior = await backend('shop_payment_transactions?select=id,status&provider=eq.iyzico&invoice_id=eq.' + encodeURIComponent(invoice));
+      if (!prior.ok) return reply(503,{error:'offer_unavailable'});
+      const [payment] = await prior.json();
+      if (payment && !['created','pending_3ds','pending_confirmation'].includes(payment.status))
+        return reply(409,{error:'offer_already_used'});
+      if (request.method === 'GET') {
+        let paymentPageUrl;
+        if (payment) {
+          const sessions = await backend('shop_iyzico_checkout_sessions?select=payment_page_url&owner_pilot=eq.true&transaction_id=eq.' + encodeURIComponent(payment.id));
+          if (!sessions.ok) return reply(503,{error:'offer_unavailable'});
+          const [session] = await sessions.json();
+          paymentPageUrl = session?.payment_page_url || undefined;
+        }
+        return reply(200,{enabled:true,termsVersion:sampleTermsVersion,terms:sampleTerms(offer),quote:sampleQuote(offer),
+          title:offer.title,pickupAddress:offer.pickup_address,email:user.email,paymentPageUrl});
+      }
     }
     if (request.method === 'GET') return reply(200,{enabled:true,termsVersion,pilot});
     const body = await request.text();
@@ -98,17 +128,27 @@ Deno.serve(async request => {
     const delivery = readDelivery(data.delivery);
     const idNumber = clean(data.identityNumber,20);
     if (!delivery || !/^\d{11}$/.test(idNumber)) return reply(400,{error:'invalid_delivery'});
-    if (data.acknowledged !== true || data.termsVersion !== termsVersion) return reply(409,{error:'terms_confirmation_required'});
+    const documentVersion = offer ? sampleTermsVersion : termsVersion;
+    if (data.acknowledged !== true || data.termsVersion !== documentVersion) return reply(409,{error:'terms_confirmation_required'});
+    if (offer) {
+      data.requestId = offer.request_id;
+      data.items = [{quantity:1,options:{p_slug:offer.product_slug,p_width_cm:10,p_height_cm:10,store_pickup_sample:true}}];
+    }
     if (!/^[0-9a-f-]{36}$/.test(data.requestId || '') || !Array.isArray(data.items) ||
         data.items.length < 1 || data.items.length > 50) return reply(400,{error:'invalid_cart'});
     delivery.email = user.email;
-    const quoteResponse = await fetch(project + '/functions/v1/qnbpay-cart-quote',{
-      method:'POST',signal:AbortSignal.timeout(12000),
-      headers:{apikey:anon,authorization:auth,'content-type':'application/json'},
-      body:JSON.stringify({items:data.items,coupon_code:data.couponCode})
-    });
-    if (!quoteResponse.ok) return reply(422,{error:'quote_failed'});
-    const quote = await quoteResponse.json();
+    let quote;
+    if (offer) {
+      quote = sampleQuote(offer);
+    } else {
+      const quoteResponse = await fetch(project + '/functions/v1/qnbpay-cart-quote',{
+        method:'POST',signal:AbortSignal.timeout(12000),
+        headers:{apikey:anon,authorization:auth,'content-type':'application/json'},
+        body:JSON.stringify({items:data.items,coupon_code:data.couponCode})
+      });
+      if (!quoteResponse.ok) return reply(422,{error:'quote_failed'});
+      quote = await quoteResponse.json();
+    }
     if (!Array.isArray(quote.items) || quote.items.length !== data.items.length || quote.currency !== 'TRY')
       return reply(422,{error:'quote_failed'});
     const subtotal = cents(quote.items_total), shipping = cents(quote.shipping_amount), total = cents(quote.grand_total);
@@ -137,9 +177,11 @@ Deno.serve(async request => {
     if (installments?.status !== 'success' || !Array.isArray(details) || !details.length ||
         !details.every(detail => [0, 1].includes(detail?.force3ds))) return reply(503,{error:'three_ds_policy_unavailable'});
 
+    const orderDelivery = offer ? {...delivery,fulfillment:'store_pickup',billing_address:providerAddress(delivery),
+      address:offer.pickup_address,city:'İstanbul',district:'Gaziosmanpaşa',postal:''} : delivery;
     const orderResponse = await backend('rpc/shop_place_verified_iyzico_order',{
       method:'POST',body:JSON.stringify({p_customer_id:user.id,p_request_id:data.requestId,
-        p_items:items,p_delivery:delivery,p_terms_version:termsVersion,...documents(delivery,items,subtotal,shipping,total)})
+        p_items:items,p_delivery:orderDelivery,p_terms_version:documentVersion,...documents(orderDelivery,items,subtotal,shipping,total,offer)})
     });
     if (!orderResponse.ok) return reply(502,{error:'order_creation_failed'});
     const order = await orderResponse.json();
@@ -148,7 +190,7 @@ Deno.serve(async request => {
 
     const claim = await backend('shop_iyzico_checkout_sessions?on_conflict=transaction_id',{
       method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},
-      body:JSON.stringify({transaction_id:order.transaction_id,owner_pilot:pilot})
+      body:JSON.stringify({transaction_id:order.transaction_id,owner_pilot:pilot || pickupRequested})
     });
     if (!claim.ok) return reply(502,{error:'payment_session_failed'});
     if (!(await claim.json()).length) {
@@ -164,8 +206,8 @@ Deno.serve(async request => {
       callbackUrl:project+'/functions/v1/perde-iyzico-live-callback',
       buyer:{id:user.id,name:delivery.first_name,surname:delivery.surname,identityNumber:idNumber,
         gsmNumber:delivery.phone,email:user.email,registrationAddress:address.address,city:delivery.city,country:'Turkey'},
-      shippingAddress:address,billingAddress:address,
-      basketItems:items.map((item,i)=>({id:String(i+1),name:item.slug,category1:'Perde',
+      shippingAddress:offer ? {contactName:delivery.name,city:'İstanbul',country:'Turkey',address:offer.pickup_address} : address,billingAddress:address,
+      basketItems:items.map((item,i)=>({id:String(i+1),name:offer?.title || item.slug,category1:'Perde',
         itemType:'PHYSICAL',price:money(item.unit_cents*item.quantity)}))
     });
     const nonce = crypto.randomUUID();
