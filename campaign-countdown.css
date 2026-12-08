@@ -13,7 +13,18 @@ body.pk-countdown-active:not(.pk-countdown-home):has(#pk-admin-maintenance-previ
 .pk-countdown-promo > span {color:#f3c573;font-size:17px}
 .pk-countdown-messages {display:grid;min-width:0}
 .pk-countdown-messages strong {grid-area:1 / 1;align-self:center;min-width:0;overflow-wrap:anywhere;visibility:hidden}
-.pk-countdown-messages .is-current {visibility:visible}
+.pk-countdown-messages .is-current {
+  visibility:visible;
+  animation:pk-countdown-message-reveal 900ms cubic-bezier(.22,.68,.25,1) both;
+}
+@keyframes pk-countdown-message-reveal {
+  0% {opacity:0;transform:translateY(9px);color:#f5bf70;text-shadow:0 0 9px #e8a64b85}
+  42% {opacity:1;text-shadow:0 0 12px #e8a64b75}
+  100% {opacity:1;transform:translateY(0);color:inherit;text-shadow:none}
+}
+@media (prefers-reduced-motion:reduce) {
+  .pk-countdown-messages .is-current {animation:none}
+}
 .pk-countdown-clock {display:flex;align-items:center;gap:8px}
 .pk-countdown-label {max-width:84px;color:#ffdb9f;font-size:11px;font-weight:700}
 .pk-countdown-units {display:grid;grid-template-columns:repeat(4,minmax(36px,auto));gap:4px;text-align:center}
