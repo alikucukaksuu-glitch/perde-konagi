@@ -130,9 +130,80 @@ function renderMembers(){
  });
  if(!members.length)area.append(el('p','fine','Henüz kullanıcı bulunmuyor.'));
 }
+const whatsappAccess=$('whatsapp-staff-access');
+const whatsappRead=$('whatsapp-staff-read');
+const whatsappSave=$('whatsapp-staff-save');
+let whatsappSelection=null;
+
+async function requestWhatsAppRead(selection,canRead){
+ const {data}=await sb.auth.getSession();
+ if(!data?.session?.access_token)throw new Error('ERP oturumu sona erdi.');
+ const url=new URL(API+'/functions/v1/konak-whatsapp-erp/staff-access');
+ url.searchParams.set('org',selection.org);
+ url.searchParams.set('member',selection.member);
+ const options={
+  headers:{Authorization:'Bearer '+data.session.access_token},
+  signal:AbortSignal.timeout(10000),
+  redirect:'error',
+ };
+ if(canRead!==undefined){
+  options.method='PUT';
+  options.headers['Content-Type']='application/json';
+  options.body=JSON.stringify({can_read:canRead});
+ }
+ const response=await fetch(url,options);
+ if(!response.ok)throw new Error('WhatsApp yetkisi alınamadı.');
+ return (await response.json()).can_read;
+}
+
+async function openWhatsAppRead(member){
+ const selection={org:current.id,member:member.user_id,loaded:false};
+ whatsappSelection=selection;
+ whatsappAccess.hidden=selection.org!=='8efe5730-8513-45a3-8e9a-aabec93add6f';
+ if(whatsappAccess.hidden)return;
+ whatsappRead.checked=false;
+ whatsappRead.disabled=true;
+ whatsappSave.disabled=true;
+ message('whatsapp-staff-message','WhatsApp yetkisi yükleniyor…');
+ try{
+  const canRead=await requestWhatsAppRead(selection);
+  if(whatsappSelection!==selection)return;
+  whatsappRead.checked=canRead;
+  whatsappRead.disabled=false;
+  whatsappSave.disabled=false;
+  selection.loaded=true;
+  message('whatsapp-staff-message','');
+ }catch(error){
+  if(whatsappSelection===selection)message('whatsapp-staff-message',error.message);
+ }
+}
+
+whatsappSave.onclick=async()=>{
+ const selection=whatsappSelection;
+ if(!selection?.loaded||!editingMember||role!=='owner'||selection.org!==current?.id||
+    selection.member!==editingMember.user_id)return;
+ whatsappRead.disabled=true;
+ whatsappSave.disabled=true;
+ message('whatsapp-staff-message','Kaydediliyor…');
+ try{
+  const canRead=await requestWhatsAppRead(selection,whatsappRead.checked);
+  if(whatsappSelection!==selection)return;
+  whatsappRead.checked=canRead;
+  message('whatsapp-staff-message','WhatsApp okuma yetkisi kaydedildi.');
+ }catch{
+  if(whatsappSelection===selection)message('whatsapp-staff-message','Sonuç doğrulanamadı. Paneli yeniden açıp yetkiyi kontrol edin.');
+ }finally{
+  if(whatsappSelection===selection){
+   whatsappRead.disabled=false;
+   whatsappSave.disabled=false;
+  }
+ }
+};
+
 function openStaffPermissions(member){
  if(role!=='owner'||member.role!=='staff')return;
  editingMember=member;
+ openWhatsAppRead(member);
  $('staff-permission-target').textContent=member.email||'Personel';
  const area=$('staff-permission-rows');area.replaceChildren();
  for(const [group,items] of staffMenuGroups){
@@ -183,7 +254,7 @@ $('staff-permission-template').onchange=e=>{
  }
  message('staff-permission-message','Hazır şablon uygulandı. Kaydetmeden önce izinleri kontrol edebilirsiniz.');
 };
-$('staff-permission-close').onclick=()=>{$('staff-permission-panel').hidden=true;editingMember=null};
+$('staff-permission-close').onclick=()=>{$('staff-permission-panel').hidden=true;editingMember=null;whatsappSelection=null};
 $('staff-permission-save').onclick=async()=>{
  if(!current||role!=='owner'||!editingMember)return;
  const permissions={};
