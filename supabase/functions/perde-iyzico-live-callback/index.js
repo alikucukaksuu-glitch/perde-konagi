@@ -1,3 +1,4 @@
+import {cents, verifiedPayment, receiptText} from './verified-payment.mjs';
 const project = 'https://rwylhxrtggsicieuyjrm.supabase.co';
 const endpoint = '/payment/iyzipos/checkoutform/auth/ecom/detail';
 const encoder = new TextEncoder();
@@ -11,29 +12,6 @@ async function hmac(secret, data) {
   return {key, signature: hex(await crypto.subtle.sign('HMAC', key, encoder.encode(data)))};
 }
 
-function cents(value) {
-  if (!['string', 'number'].includes(typeof value) || !/^\d{1,10}(?:\.\d{1,2}0*)?$/.test(String(value))) return null;
-  return Math.round(Number(value) * 100);
-}
-
-async function verifiedPayment(result, session, token, secret) {
-  const paid = cents(result.paidPrice);
-  const price = cents(result.price);
-  const expectedPaid = cents(session.amount);
-  const shipping = cents(session.order.checkout_shipping_amount);
-  if (result.status !== 'success' || result.paymentStatus !== 'SUCCESS' || result.fraudStatus !== 1 ||
-      result.conversationId !== session.id || result.basketId !== session.order_id ||
-      result.token !== token || result.currency !== 'TRY' || session.currency !== 'TRY' ||
-      paid === null || paid <= 0 || shipping === null || paid !== expectedPaid ||
-      paid !== cents(session.order.total_amount) || price !== paid - shipping ||
-      !/^[0-9]{1,40}$/.test(String(result.paymentId)) || !/^[a-f0-9]{64}$/i.test(result.signature || '')) return false;
-  const data = [result.paymentStatus, result.paymentId, result.currency, result.basketId,
-    result.conversationId, String(paid / 100), String(price / 100), result.token].join(':');
-  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), {name: 'HMAC', hash: 'SHA-256'}, false, ['verify']);
-  const signature = Uint8Array.from(result.signature.match(/../g), part => parseInt(part, 16));
-  return crypto.subtle.verify('HMAC', key, signature, encoder.encode(data));
-}
-
 async function storage(key, path, body) {
   const response = await fetch(project + '/rest/v1/' + path, {
     method: body ? 'POST' : 'GET', signal: AbortSignal.timeout(8000),
@@ -44,7 +22,7 @@ async function storage(key, path, body) {
   return response.json();
 }
 
-async function sendOrderDocuments(key, orderId, ownerPilot) {
+async function sendOrderDocuments(key, orderId, ownerPilot, terms) {
   const apiKey = Deno.env.get('RESEND_API_KEY');
   if (!apiKey || (!ownerPilot && Deno.env.get('PERDE_IYZICO_ORDER_EMAIL_ENABLED') !== 'true')) return;
   const queuePath = 'shop_checkout_document_delivery_queue?order_id=eq.' + encodeURIComponent(orderId);
@@ -74,12 +52,13 @@ async function sendOrderDocuments(key, orderId, ownerPilot) {
     for (const byte of data) binary += String.fromCharCode(byte);
     return {filename,content:btoa(binary)};
   };
+  const receipt = receiptText(terms);
   const response = await fetch('https://api.resend.com/emails',{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
     headers:{authorization:'Bearer '+apiKey,'content-type':'application/json','idempotency-key':'perde-order-docs/'+orderId},
     body:JSON.stringify({from:'Perde Konağı <info@perdekonagi.com>',to:[email],
       subject:'Perde Konağı | Sipariş belgeleriniz',
-      text:'Ödemeniz doğrulandı. Ön bilgilendirme formu ve mesafeli satış sözleşmesi ektedir. Sipariş numaranız: '+orderId,
+      text:'Ödemeniz doğrulandı. Ön bilgilendirme formu ve mesafeli satış sözleşmesi ektedir. Sipariş numaranız: '+orderId+'\n\n'+receipt,
       attachments:[attachment('On-Bilgilendirme-Formu.txt',docs.disclosure),attachment('Mesafeli-Satis-Sozlesmesi.txt',docs.agreement)]})
   });
   if (!response.ok) return;
@@ -106,7 +85,7 @@ Deno.serve(async request => {
     const token = tokens[0];
     const hash = hex(await crypto.subtle.digest('SHA-256', encoder.encode(token)));
     const [binding] = await storage(serviceKey,
-      'shop_iyzico_checkout_sessions?select=transaction_id,owner_pilot&token_hash=eq.' + hash);
+      'shop_iyzico_checkout_sessions?select=transaction_id,owner_pilot,installment_totals_cents&token_hash=eq.' + hash);
     if (!binding) return plain(404, 'Ödeme kaydı bulunamadı.');
     if (!productionEnabled && binding.owner_pilot !== true) return plain(503, 'Ödeme doğrulaması şu anda kullanılamıyor.');
     const [session] = await storage(serviceKey,
@@ -124,14 +103,17 @@ Deno.serve(async request => {
     });
     if (!provider.ok) return plain(502, 'Ödeme sonucu henüz alınamadı.');
     const result = await provider.json();
-    if (!await verifiedPayment(result, session, token, secret))
+    if (!await verifiedPayment(result, session, token, secret, binding.installment_totals_cents))
       return plain(200, 'Ödeme henüz doğrulanmadı. Sipariş durumunu Hesabım bölümünden takip edebilirsiniz.');
-    const status = await storage(serviceKey, 'rpc/shop_settle_verified_iyzico_payment', {
+    const count = result.installment ?? 1;
+    const status = await storage(serviceKey, 'rpc/shop_settle_iyzico_card_plan', {
       p_transaction_id: session.id, p_order_id: session.order_id, p_provider_payment_id: String(result.paymentId),
-      p_paid_cents: cents(result.paidPrice), p_currency: 'TRY'
+      p_paid_cents: cents(result.paidPrice), p_currency: 'TRY', p_installments: count
     });
     if (!['paid', 'already_paid'].includes(status)) return plain(409, 'Ödeme kaydı inceleniyor. Lütfen tekrar ödeme yapmayın.');
-    const delivery = sendOrderDocuments(serviceKey, session.order_id, binding.owner_pilot === true).catch(() => {});
+    const delivery = sendOrderDocuments(serviceKey, session.order_id, binding.owner_pilot === true, {
+      count, base:cents(session.amount), paid:cents(result.paidPrice)
+    }).catch(() => {});
     if (globalThis.EdgeRuntime?.waitUntil) globalThis.EdgeRuntime.waitUntil(delivery);
     else await delivery;
     return Response.redirect('https://www.perdekonagi.com/hesabim.html#my-orders', 303);

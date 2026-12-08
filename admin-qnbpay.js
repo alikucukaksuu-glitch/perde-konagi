@@ -14,9 +14,9 @@ button.addEventListener('click',async()=>{
   const auth=await sb.auth.getUser();if(auth.error||!auth.data.user)throw Error('Yönetici girişi gerekli.');
   const role=await sb.from('admin_access').select('role').eq('user_id',auth.data.user.id).maybeSingle();
   if(role.error||!['owner','admin'].includes(role.data?.role))throw Error('Bu alan yalnızca yöneticilere açıktır.');
-  const result=await sb.from('shop_payment_transactions').select('invoice_id,amount,currency,status,created_at').order('created_at',{ascending:false}).limit(30);
+  const result=await sb.from('shop_payment_transactions').select('invoice_id,amount,currency,status,created_at,card_paid:provider_response->>card_paid_amount').order('created_at',{ascending:false}).limit(30);
   if(result.error)throw result.error;
-  for(const tx of result.data||[]){const tr=document.createElement('tr');cell(tr,date(tx.created_at));cell(tr,tx.invoice_id);cell(tr,money(tx.amount));cell(tr,status[tx.status]||tx.status);body.appendChild(tr)}
+  for(const tx of result.data||[]){const tr=document.createElement('tr');cell(tr,date(tx.created_at));cell(tr,tx.invoice_id);cell(tr,money(tx.card_paid ?? tx.amount));cell(tr,status[tx.status]||tx.status);body.appendChild(tr)}
   message.textContent=(result.data?.length||0)+' ödeme kaydı listelendi. Liste yalnızca görüntüleme amaçlıdır.';
  }catch(e){message.textContent='İşlemler alınamadı: '+e.message}finally{button.disabled=false}
 });

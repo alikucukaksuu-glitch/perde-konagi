@@ -50,6 +50,7 @@ import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-de
     }
   }).catch(showUnavailable);
   const errors = {
+    installment_quote_unavailable:'Kartlı ödeme tutarı iyzico tarafından doğrulanamadı. Daha sonra tekrar deneyin.',
     three_ds_policy_unavailable:'iyzico 3D Secure ayarını bildiremedi. Lütfen daha sonra tekrar deneyin.',
     checkout_disabled:'Çevrimiçi ödeme şu anda kapalı.',
     confirmed_email_required:'Ödeme için hesap e-postanızı doğrulayın.',
