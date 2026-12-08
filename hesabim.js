@@ -3,6 +3,7 @@ import {productionStage, orderStatusLabel, stages, stageLabels as titles} from '
 (()=>{'use strict';
 const sb=window.supabase?.createClient('https://rwylhxrtggsicieuyjrm.supabase.co','sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA');
 const $=id=>document.getElementById(id);
+const linkedOrder = /^#siparis-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.exec(location.hash)?.[1]?.toLowerCase();
 const make=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=String(value);return e};
 const money=v=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(Number(v)||0);
 const day=v=>v?new Date(v).toLocaleDateString('tr-TR'):'—';
@@ -30,6 +31,7 @@ function orderUI(){const target=$('ac-order-list');target.replaceChildren();
  for(const o of orders){const lines=items.filter(i=>i.order_id===o.id);const p=progress.find(x=>x.order_id===o.id)||{};
  const stage=productionStage(o.status,p.stage),idx=stages.indexOf(stage);
  const card=make('article','ac-order');
+ card.id='siparis-'+o.id;
  const image=make('img');image.alt='Sipariş ürünü';image.loading='lazy';image.src=fallback(lines[0]?.product_slug);image.onerror=()=>{image.src='zebra-koleksiyon.png';image.onerror=null};
  const main=make('div');const top=make('div','ac-order-top'),title=make('h3','', 'Sipariş #PK-'+o.id.slice(0,8).toUpperCase()),badge=make('span','ac-status'+(idx===6?' done':''),titles[idx] ?? orderStatusLabel(o.status));
  top.append(title,badge);main.append(top,make('p','',lines.map(i=>i.product_title+' · '+(describeMeasurement({...i.options,width_cm:i.width_cm,height_cm:i.height_cm}) || '—')+' · '+i.quantity+' adet').join(' | ')||'Sipariş kalemi bulunamadı.'),make('p','','Sipariş Tarihi: '+day(o.created_at)+'　·　 Toplam: '+money(o.total_amount)));
@@ -48,6 +50,10 @@ function orderUI(){const target=$('ac-order-list');target.replaceChildren();
   main.append(make('p','','Kargo takip numarası: '+p.tracking_no));
  }
  card.append(image,main);target.append(card)}
+ if(linkedOrder){
+   const selected=$('siparis-'+linkedOrder);
+   if(selected){selected.tabIndex=-1;selected.style.scrollMarginTop='72px';selected.focus({preventScroll:true});selected.scrollIntoView({block:'center'});}
+ }
 }
 function addressUI(){const box=$('ac-address-list');box.replaceChildren();if(!addresses.length){box.append(make('p','ac-empty','Henüz adres kaydetmediniz. Teslimat ve fatura adreslerinizi ekleyebilirsiniz.'));return}
  addresses.forEach(a=>{const w=make('article','ac-address'),line=make('div'),title=make('strong','',(a.address_type==='billing'?'Fatura: ':'Teslimat: ')+a.label);line.append(title);if(a.is_default)line.append(make('span','ac-default','Varsayılan'));w.append(line,make('p','',a.recipient_name+' · '+a.phone),make('p','',a.address_line+' · '+a.district+' / '+a.city+(a.postal_code?' '+a.postal_code:'')));
@@ -60,6 +66,21 @@ async function loadData(){if(!user||busy)return;busy=true;const version=++reques
  for(const x of a)if(x.error)throw x.error;
  if(version!==request)return;
  orders=a[0].data||[];addresses=a[1].data||[];favorites=a[2].data||[];products=a[3].data||[];
+ // Some bank challenges return the entire tab to the existing account callback.
+ if(window.top===window && location.hash==='#my-orders' && (!document.referrer || new URL(document.referrer).origin!==location.origin)){
+   try{
+     const pending=JSON.parse(sessionStorage.getItem('pkLivePaymentReturn'));
+     if(pending && pending.customer===user.id && Date.now()-pending.time<60*60*1000){
+       const settled=orders.find(o=>o.id===pending.id && productionStage(o.status) && Number(o.card_paid_amount)>0);
+       if(settled){sessionStorage.removeItem('pkLivePaymentReturn');location.replace('siparis-onayi.html?siparis='+encodeURIComponent(settled.id));return}
+     }
+   }catch{ /* An ordinary account visit works without session storage. */ }
+ }
+ if(linkedOrder && !orders.some(order=>order.id===linkedOrder)){
+   const specific=await sb.from('shop_orders').select('id,customer_id,status,total_amount,card_installments,card_paid_amount,card_financing_fee,created_at')
+     .eq('customer_id',user.id).eq('id',linkedOrder).maybeSingle();
+   if(specific.data)orders.push(specific.data);
+ }
  const ids=orders.map(x=>x.id);
  if(ids.length){const b=await Promise.all([sb.from('shop_order_items').select('order_id,product_slug,product_title,width_cm,height_cm,quantity,options').in('order_id',ids),sb.from('shop_order_progress').select('order_id,stage,due_date,tracking_no').in('order_id',ids)]);for(const x of b)if(x.error)throw x.error;items=b[0].data||[];progress=b[1].data||[]}else{items=[];progress=[]}
  stats();orderUI();addressUI();favoriteUI();

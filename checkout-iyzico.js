@@ -1,6 +1,6 @@
 import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-details.mjs';
 import {termsVersion as testTerms} from './supabase/functions/perde-iyzico-live-start/terms.js';
-import {checkoutSummary, preparePaymentScreen, sandboxReceipt} from './site-ici-odeme.mjs';
+import {checkoutSummary, preparePaymentScreen, sandboxReceipt} from './site-ici-odeme.mjs?v=siparis-onayi-1';
 import {maintenanceCheckoutMode} from './checkout-maintenance.mjs';
 (() => {
   'use strict';
@@ -152,12 +152,17 @@ import {maintenanceCheckoutMode} from './checkout-maintenance.mjs';
           .eq('id',result.orderId).eq('customer_id',data.session.user.id).single();
         if (error || !order) throw Error('Sipariş durumu alınamadı.');
         if (['paid','processing','shipped','completed'].includes(order.status) && Number(order.card_paid_amount) > 0)
-          return {settled:true,paidCents:Math.round(Number(order.card_paid_amount)*100),message:'Ödemeniz doğrulandı. Siparişinizi Hesabım bölümünden takip edebilirsiniz.'};
+          return {settled:true,orderId:result.orderId,paidCents:Math.round(Number(order.card_paid_amount)*100),message:'Ödemeniz doğrulandı. Siparişinizi Hesabım bölümünden takip edebilirsiniz.'};
         if (['cancelled','refunded'].includes(order.status)) return {settled:true,message:'Sipariş iptal veya iade edilmiş. Ayrıntıları Hesabım bölümünde görebilirsiniz.'};
         return {message:'Ödeme henüz doğrulanmadı. Tekrar ödeme yapmadan önce sipariş durumunu kontrol edin.'};
       } : undefined;
       openScreen({url:result.paymentPageUrl,sandbox,installments:result.installments,verify,
         onClose:()=>{ starting=false; start.disabled=false; status.textContent='Ödeme ekranı kapatıldı.'; }});
+      if (!sandbox && result.orderId) {
+        try {
+          sessionStorage.setItem('pkLivePaymentReturn', JSON.stringify({id:result.orderId, customer:data.session.user.id, time:Date.now()}));
+        } catch { /* In-frame confirmation uses the verified order directly. */ }
+      }
       status.textContent = 'Güvenli ödeme ekranı açık.';
     } catch (error) {
       status.textContent = error.message;

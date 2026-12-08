@@ -107,7 +107,13 @@ export async function preparePaymentScreen(summary) {
         if (!dialog.open) return;
         status.textContent = receipt.message;
         if (receipt.settled) {
-          settled = true; frame.remove(); pay.hidden = true; resultButton.hidden = true;
+          settled = true;
+          if (!sandbox && receipt.orderId && receipt.paidCents > 0) {
+            try { sessionStorage.removeItem('pkLivePaymentReturn'); } catch { /* Storage is optional. */ }
+            location.replace('siparis-onayi.html?siparis=' + encodeURIComponent(receipt.orderId));
+            return;
+          }
+          frame.remove(); pay.hidden = true; resultButton.hidden = true;
           if (receipt.paidCents != null) {
             find('total-label').textContent = 'Doğrulanan ödeme';
             find('total').textContent = tl(receipt.paidCents);

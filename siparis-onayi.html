@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' https://www.perdekonagi.com https://rwylhxrtggsicieuyjrm.supabase.co; connect-src 'self' https://rwylhxrtggsicieuyjrm.supabase.co wss://rwylhxrtggsicieuyjrm.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Sipariş sonucu | Perde Konağı</title>
+  <link rel="stylesheet" href="./siparis-onayi.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/dist/umd/supabase.js"></script>
+  <script type="module" src="./siparis-onayi.mjs"></script>
+</head>
+<body>
+  <header class="brand"><a href="./">PERDE KONAĞI</a><p>Ölçünüze özel, evinize özel.</p></header>
+  <main>
+    <section id="notice" class="notice" role="status">
+      <h1 id="notice-title">Sipariş bilgileri kontrol ediliyor…</h1>
+      <p id="notice-text"></p>
+      <a id="notice-action" hidden></a>
+      <noscript>Sipariş durumunuzu görmek için JavaScript’i etkinleştirin.</noscript>
+    </section>
+    <article id="receipt" hidden>
+      <header class="hero">
+        <span class="seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg></span>
+        <p id="mode-label" class="mode" hidden></p>
+        <h1 tabindex="-1">Siparişiniz<br>başarıyla alındı.</h1>
+        <p>Perde Konağı’nı tercih ettiğiniz için<br class="mobile"> teşekkür ederiz.</p>
+      </header>
+      <section class="summary" aria-labelledby="summary-title">
+        <h2 id="summary-title">Sipariş özeti</h2>
+        <div class="order-number"><span id="number-label">Sipariş numarası</span><strong id="number"></strong></div>
+        <ul id="products" class="products" hidden></ul>
+        <dl class="payment"><div id="method-row"><dt>Ödeme şekli</dt><dd id="method"></dd></div><div><dt>Ödenen toplam</dt><dd id="paid"></dd></div></dl>
+      </section>
+      <ol class="progress" aria-label="Sipariş durumu">
+        <li><i aria-hidden="true"></i>Sipariş alındı</li><li><i aria-hidden="true"></i>Hazırlanıyor</li><li><i aria-hidden="true"></i>Kargoya verildi</li>
+      </ol>
+      <div class="actions">
+        <a class="primary" id="order-link" hidden>Siparişimi Görüntüle</a>
+        <details id="test-detail" hidden><summary class="primary">Siparişimi Görüntüle</summary><div class="detail-body"><h2>İşlem ayrıntıları</h2><p id="test-explanation"></p><dl id="breakdown"></dl></div></details>
+        <a class="continue" href="./">Alışverişe devam et</a>
+      </div>
+    </article>
+  </main>
+</body>
+</html>
