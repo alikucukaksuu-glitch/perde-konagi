@@ -166,6 +166,19 @@ Deno.serve(async request => {
     if (items.some((item,i) => item.slug !== data.items[i].options?.p_slug || item.quantity !== data.items[i].quantity ||
         !item.unit_cents || item.unit_cents * item.quantity !== cents(quote.items[i].line_amount)) ||
         items.reduce((n,item)=>n+item.unit_cents*item.quantity,0) !== subtotal) return reply(422,{error:'quote_failed'});
+    let maximumInstallments = 1;
+    if (!offer) {
+      const slugs = [...new Set(items.map(item => item.slug))];
+      const filter = new URLSearchParams({
+        select:'slug,iyzico_installment_limit',
+        slug:'in.(' + slugs.map(slug => JSON.stringify(slug)).join(',') + ')'
+      });
+      const policyResponse = await backend('shop_products?' + filter);
+      if (!policyResponse.ok) return reply(503,{error:'installment_quote_unavailable'});
+      const policies = new Map((await policyResponse.json()).map(row => [row.slug,row.iyzico_installment_limit]));
+      if (slugs.some(slug => !policies.has(slug))) return reply(503,{error:'installment_quote_unavailable'});
+      maximumInstallments = Math.min(...slugs.map(slug => policies.get(slug) ?? 12));
+    }
     const installmentPath = '/payment/iyzipos/installment';
     const installmentBody = JSON.stringify({locale:'tr', conversationId:crypto.randomUUID(), price:total / 100});
     const installmentNonce = crypto.randomUUID();
@@ -181,7 +194,7 @@ Deno.serve(async request => {
     if (installments?.status !== 'success' || !Array.isArray(details) || !details.length ||
         !details.every(detail => [0, 1].includes(detail?.force3ds))) return reply(503,{error:'three_ds_policy_unavailable'});
 
-    const plans = offer ? {1:total} : installmentTotals(details, total);
+    const plans = offer ? {1:total} : installmentTotals(details, total, maximumInstallments);
     if (plans[1] !== total) return reply(503,{error:'installment_quote_unavailable'});
     const orderDelivery = offer ? {...delivery,fulfillment:'store_pickup',billing_address:providerAddress(delivery),
       address:offer.pickup_address,city:'İstanbul',district:'Gaziosmanpaşa',postal:''} : delivery;
