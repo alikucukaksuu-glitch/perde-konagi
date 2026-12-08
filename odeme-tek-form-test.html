@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="tr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' https://www.perdekonagi.com https://rwylhxrtggsicieuyjrm.supabase.co data:; connect-src 'self' https://rwylhxrtggsicieuyjrm.supabase.co wss://rwylhxrtggsicieuyjrm.supabase.co; form-action https://sandbox-api.iyzipay.com; object-src 'none'; frame-src 'none'; base-uri 'none'">
+<title>Kart ile ödeme · Test | Perde Konağı</title>
+<style id="single-style">
+body {margin:0;color:#41392e;font:15px/1.45 "Segoe UI",Arial,sans-serif;background:#fffdf9}
+.pk-screen .pk-field label,.pk-screen .pk-field input,.pk-screen .pk-field select {display:block;width:100%}
+.pk-field input,.pk-field select {box-sizing:border-box;min-width:0;min-height:44px;margin-top:5px;padding:10px 11px;background:white;color:#29251f;border:1px solid #d9d3ca;border-radius:6px;font:inherit;font-size:16px}
+.pk-field input:focus,.pk-field select:focus {outline:2px solid #876343;outline-offset:1px}
+.pk-screen .pk-fields {gap:10px}.pk-screen .pk-card {width:100%;max-height:164px}
+.pk-screen .pk-tools {display:block}.pk-screen .pk-tools .pk-link {margin-inline:4px}
+.pk-test-note {font-size:12px;text-align:center;color:#5d5147;padding:8px}
+.pk-test-note button {margin-left:6px}.pk-screen .pk-note {line-height:1.5}.pk-screen .pk-note a {color:#624630}
+.pk-screen .pk-total strong {margin-top:5px}.pk-screen .pk-field [aria-invalid="true"] {border-color:#a5382e}
+.pk-screen .pk-receipt {max-width:440px;background:white;border-radius:12px;padding:24px;margin:24px auto;text-align:center}
+.pk-receipt h2 {font-size:21px;color:#543a27}.pk-receipt p {font-size:15px}.pk-receipt a {color:#624630}
+@media(max-width:620px){.pk-screen .pk-card {max-height:115px;aspect-ratio:auto;height:115px;padding:12px 17px}
+.pk-card .pk-chip {width:23px;height:17px}.pk-card .pk-dots {font-size:13px}.pk-card .pk-card-brand {font-size:11px}
+.pk-screen .pk-head {padding:12px 0}.pk-screen .pk-head p {margin-top:3px}.pk-screen .pk-steps {padding:10px 0}}
+</style></head><body>
+<div id="mount"><p role="status">Ödeme ekranı açılıyor…</p></div>
+<template id="card-fields">
+ <form class="pk-fields" id="card-form" autocomplete="off">
+  <label class="pk-field">Kart üzerindeki isim<input id="holder" required maxlength="70" placeholder="Ad Soyad" autocomplete="off"></label>
+  <label class="pk-field">Kart numarası<input id="number" required inputmode="numeric" maxlength="19" placeholder="0000 0000 0000 0000" autocomplete="off"></label>
+  <div class="pk-pair">
+   <label class="pk-field">Son kullanma tarihi<input id="expiry" required inputmode="numeric" maxlength="7" placeholder="AA / YY" autocomplete="off"></label>
+   <label class="pk-field">CVV<input id="cvv" required type="password" inputmode="numeric" minlength="3" maxlength="3" pattern="[0-9]{3}" placeholder="•••" autocomplete="off"></label>
+  </div>
+  <label class="pk-field" id="plans-label" hidden>Taksit seçimi<select id="plans"></select></label>
+ </form>
+</template>
+<template id="test-note"><div class="pk-test-note">Test ortamı · Yalnızca örnek kart kullanın.
+ <button class="pk-link" type="button" data-fixture="axess">Test kartını doldur</button><button class="pk-link" type="button" data-fixture="limit">Limit hatasını dene</button></div></template>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/dist/umd/supabase.js"></script>
+<script type="module" src="./odeme-tek-form-test.mjs"></script>
+</body></html>
