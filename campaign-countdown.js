@@ -7,7 +7,8 @@
   bar.className = 'pk-countdown-bar';
   bar.setAttribute('aria-label', 'Kampanya sayacı');
   bar.innerHTML = `
-    <div class="pk-countdown-promo"><span aria-hidden="true">✦</span><strong></strong></div>
+    <div class="pk-countdown-inner">
+    <div class="pk-countdown-promo"><span aria-hidden="true">✦</span><div class="pk-countdown-messages"></div></div>
     <div class="pk-countdown-clock">
       <span class="pk-countdown-label">Kampanya bitimine</span>
       <div class="pk-countdown-units" role="timer" aria-label="Kalan süre" aria-live="off">
@@ -19,9 +20,10 @@
     </div>
     <div class="pk-countdown-actions">
       <a href="index.html#koleksiyonlar">Koleksiyonları İncele <span aria-hidden="true">→</span></a>
-      <button type="button" aria-label="Sayaç gösterimini duraklat"><span aria-hidden="true">Ⅱ</span></button>
+      <button type="button" aria-label="Sayaç ve metinleri duraklat"><span aria-hidden="true">Ⅱ</span></button>
+    </div>
     </div>`;
-  const text = bar.querySelector('.pk-countdown-promo strong');
+  const messageList = bar.querySelector('.pk-countdown-messages');
   const label = bar.querySelector('.pk-countdown-label');
   const units = [...bar.querySelectorAll('.pk-countdown-units strong')];
   const button = bar.querySelector('button');
@@ -31,6 +33,10 @@
   let interval;
   let loading = false;
   let lastRead = 0;
+  let messages = [];
+  let messageIndex = 0;
+  let nextMessageAt = 0;
+  const rotationMs = 5000;
 
   const resize = new ResizeObserver(() => {
     if (homepage && bar.isConnected) {
@@ -46,12 +52,20 @@
     document.body.style.removeProperty('--pk-countdown-offset');
   }
   function render() {
-    const remaining = Math.ceil((end - Date.now()) / 1000);
+    const now = Date.now();
+    const remaining = Math.ceil((end - now) / 1000);
     if (remaining <= 0) {
       hide();
       return;
     }
     if (paused) return;
+    if (messages.length > 1 && now >= nextMessageAt) {
+      const steps = Math.floor((now - nextMessageAt) / rotationMs) + 1;
+      messageList.children[messageIndex].classList.remove('is-current');
+      messageIndex = (messageIndex + steps) % messages.length;
+      messageList.children[messageIndex].classList.add('is-current');
+      nextMessageAt += steps * rotationMs;
+    }
     const values = [
       Math.floor(remaining / 86400),
       Math.floor(remaining / 3600) % 24,
@@ -63,10 +77,20 @@
       if (units[index].textContent !== digits) units[index].textContent = digits;
     });
   }
-  function show(message, deadline) {
+  function show(nextMessages, deadline) {
     if (end !== deadline) setPaused(false);
     end = deadline;
-    text.textContent = message;
+    if (!bar.isConnected || messages.length !== nextMessages.length || messages.some((message, i) => message !== nextMessages[i])) {
+      messages = nextMessages;
+      messageIndex = 0;
+      nextMessageAt = Date.now() + rotationMs;
+      messageList.replaceChildren(...messages.map((message, i) => {
+        const item = document.createElement('strong');
+        item.textContent = message;
+        if (i === 0) item.className = 'is-current';
+        return item;
+      }));
+    }
     if (!bar.isConnected) {
       const topLine = homepage ? document.body.querySelector(':scope > .top-line') : null;
       if (topLine) topLine.after(bar);
@@ -83,8 +107,9 @@
   }
   function setPaused(value) {
     paused = value;
+    if (!paused) nextMessageAt = Date.now() + rotationMs;
     label.textContent = paused ? 'Sayaç duraklatıldı' : 'Kampanya bitimine';
-    button.setAttribute('aria-label', paused ? 'Sayaç gösterimini sürdür' : 'Sayaç gösterimini duraklat');
+    button.setAttribute('aria-label', paused ? 'Sayaç ve metinleri sürdür' : 'Sayaç ve metinleri duraklat');
     icon.textContent = paused ? '▶' : 'Ⅱ';
   }
   button.addEventListener('click', () => {
@@ -96,7 +121,7 @@
     if (loading || now - lastRead < 15000) return;
     loading = true;
     try {
-      const response = await fetch(api + '?id=eq.1&select=enabled,message,ends_at', {
+      const response = await fetch(api + '?id=eq.1&select=enabled,message,additional_messages,ends_at', {
         headers: {apikey:key, Accept:'application/json'},
         cache: 'no-store',
         signal: AbortSignal.timeout(7000)
@@ -105,7 +130,9 @@
       const [config] = await response.json();
       lastRead = Date.now();
       const deadline = Date.parse(config?.ends_at);
-      if (config?.enabled === true && config.message?.trim() && deadline > lastRead) show(config.message, deadline);
+      const messages = [config?.message, ...(config?.additional_messages ?? [])]
+        .filter(message => typeof message === 'string' && message.trim()).slice(0, 5);
+      if (config?.enabled === true && messages.length && deadline > lastRead) show(messages, deadline);
       else hide();
     } catch {
       // The storefront remains usable when campaign settings cannot be loaded.

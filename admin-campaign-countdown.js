@@ -9,19 +9,21 @@
   const fields = form.querySelector('fieldset');
   const enabled = form.elements.enabled;
   const message = form.elements.message;
+  const additional = [...form.querySelectorAll('[name="additional_message"]')];
   const ends = form.elements.ends_at;
   const status = form.querySelector('[role="status"]');
   const zone = new Intl.DateTimeFormat('sv-SE', {
     timeZone:'Europe/Istanbul', year:'numeric', month:'2-digit', day:'2-digit',
     hour:'2-digit', minute:'2-digit', hourCycle:'h23'
   });
-  const selection = 'enabled,message,ends_at,updated_at';
+  const selection = 'enabled,message,additional_messages,ends_at,updated_at';
   let revision;
   let loading = false;
   function paint(row) {
     revision = row.updated_at;
     enabled.checked = row.enabled;
     message.value = row.message;
+    additional.forEach((input, i) => { input.value = row.additional_messages?.[i] ?? ''; });
     ends.value = row.ends_at ? zone.format(new Date(row.ends_at)).replace(' ', 'T') : '';
   }
   async function load() {
@@ -66,6 +68,7 @@
     const patch = {
       enabled:enabled.checked,
       message:value,
+      additional_messages:additional.map(input => input.value.trim()).filter(Boolean),
       ends_at:deadline?.toISOString() ?? null,
       updated_at:new Date().toISOString()
     };
