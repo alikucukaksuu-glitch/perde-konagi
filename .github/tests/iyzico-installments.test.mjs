@@ -71,7 +71,8 @@ test('checkout freezes provider prices, includes delivery, and completes one fin
     if(p.endsWith('/shop_checkout_config'))return json([{checkout_enabled:true,iyzico_owner_pilot:false}]);
     if(p.endsWith('/site_maintenance'))return json([{enabled:maintenance}]);
     if(p.endsWith('/auth/v1/user'))return json({id:'test-buyer',email:'test@example.invalid',email_confirmed_at:'2026-01-01'});
-    if(p.endsWith('/qnbpay-cart-quote'))return json({items:[{slug:'fixture',quantity:1,unit_amount:5800,line_amount:5800}],items_total:5800,shipping_amount:200,grand_total:6000,currency:'TRY'});
+    if(p.endsWith('/qnbpay-cart-quote'))return json({items:[{slug:'fixture',quantity:1,unit_amount:4000,line_amount:4000},{slug:'second',quantity:1,unit_amount:1800,line_amount:1800}],items_total:5800,shipping_amount:200,grand_total:6000,currency:'TRY'});
+    if(p.endsWith('/shop_products')){assert.equal(u.searchParams.get('slug'),'in.("fixture","second")');return json([{slug:'fixture',iyzico_installment_limit:null},{slug:'second',iyzico_installment_limit:6}])}
     if(p.endsWith('/installment')){assert.equal(b.price,6000);return json({status:'success',installmentDetails:[group()]})}
     if(p.endsWith('/shop_place_verified_iyzico_order'))return json({status:'created',transaction_id:session.id,order_id:session.order_id,amount:6000});
     if(p.endsWith('/shop_iyzico_checkout_sessions')){
@@ -98,16 +99,16 @@ test('checkout freezes provider prices, includes delivery, and completes one fin
   };
   const url='https://example.invalid/functions/v1/perde-iyzico-live-start';
   const body={acknowledged:true,termsVersion,requestId:'12345678-1234-1234-1234-123456789abc',identityNumber:'00000000000',
-    expectedCents:base,items:[{quantity:1,options:{p_slug:'fixture'}}],
+    expectedCents:base,items:[{quantity:1,options:{p_slug:'fixture'}},{quantity:1,options:{p_slug:'second'}}],
     delivery:{name:'Test',surname:'Fixture',phone:'+900000000000',city:'Test',district:'Test',address:'Test',postal:'00000'}};
   const req=()=>new Request(url,{method:'POST',headers:{origin:'https://www.perdekonagi.com',authorization:'Bearer fixture'},body:JSON.stringify(body)});
   assert.equal((await start(req())).status,503);
   assert.equal(checkout,undefined);
   maintenance=false;
   assert.equal((await start(req())).status,200);
-  assert.deepEqual(frozen,expected);
-  assert.deepEqual(checkout.enabledInstallments,[1,2,3,6,9,12]);
-  assert.deepEqual(checkout.basketItems.map(x=>x.price),['5800.00','200.00']);
+  assert.deepEqual(frozen,{1:base,2:base,3:base,6:687292});
+  assert.deepEqual(checkout.enabledInstallments,[1,2,3,6]);
+  assert.deepEqual(checkout.basketItems.map(x=>x.price),['4000.00','1800.00','200.00']);
   assert.equal(checkout.price,checkout.paidPrice);
   const cb=await callback(new Request(url,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'token='+token}));
   assert.equal(cb.status,303);
