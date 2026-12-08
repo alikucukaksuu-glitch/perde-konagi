@@ -122,7 +122,7 @@ Deno.serve(async request => {
       if (!liveApiKey || !liveSecret) return reply(503, {error: 'live_credentials_missing'});
       if (liveApiKey.startsWith('sandbox-')) return reply(422, {error: 'sandbox_key_in_live_slot'});
       const check = await callIyzico('/payment/iyzipos/installment',
-        {locale:'tr', conversationId:crypto.randomUUID(), price:650},
+        {locale:'tr', conversationId:crypto.randomUUID(), price:6000},
         liveApiKey, liveSecret, 'https://api.iyzipay.com');
       if (check.status !== 'success')
         return reply(422, {error: 'live_connection_rejected', providerCode: String(check.errorCode || '').slice(0, 24)});
@@ -131,7 +131,10 @@ Deno.serve(async request => {
       const required = rows.filter(row => row?.force3ds === 1).length;
       const optional = rows.filter(row => row?.force3ds === 0).length;
       return reply(200, {
-        environment: 'live', connectionVerified: true,
+        environment: 'live', connectionVerified: true, referenceAmount: 6000,
+        installmentQuotes: rows.map(row => ({family:row.cardFamilyName, plans:(row.installmentPrices || []).map(plan => ({
+          count:plan.installmentNumber, total:plan.totalPrice
+        }))})),
         threeDsRequired: rows.length > 0 && required === rows.length,
         installmentRows: rows.length, required, optional, unconfirmed: rows.length - required - optional
       });
