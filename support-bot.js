@@ -1,7 +1,7 @@
 (()=>{'use strict';
 if(document.getElementById('pk-ai-widget'))return;
 const endpoint='https://rwylhxrtggsicieuyjrm.supabase.co/functions/v1/perde-support';
-const wa='https://wa.me/905019415045';
+const wa='https://wa.me/908508403881';
 const origin=location.origin;
 const icon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8 9 9 0 0 1-3-.55L4 20l1.5-4.4A8 8 0 1 1 20 11Z"/></svg>';
 const root=document.createElement('div');root.id='pk-ai-widget';
@@ -15,7 +15,7 @@ launch.addEventListener('click',()=>show(panel.hidden));close.addEventListener('
 const msg=(role,text)=>{const p=document.createElement('p');p.className='pkai-msg '+role;p.textContent=text;body.insertBefore(p,$('pkai-wa'));body.scrollTop=body.scrollHeight};
 function fallback(q){
  const t=q.toLocaleLowerCase('tr-TR');
- if(/whatsapp|canlı destek|müşteri temsilcisi|personel|telefon|ara/.test(t))return 'Size mağaza ekibimiz yardımcı olabilir. WhatsApp üzerinden +90 501 941 50 45 numarasına yazabilirsiniz. Her gün 10:00–20:00 saatleri arasında mağazalarımız açıktır.';
+ if(/whatsapp|canlı destek|müşteri temsilcisi|personel|telefon|ara/.test(t))return 'Size mağaza ekibimiz yardımcı olabilir. WhatsApp üzerinden +90 850 840 38 81 numarasına yazabilirsiniz. Her gün 10:00–20:00 saatleri arasında mağazalarımız açıktır.';
  if(/sipari|kargo|teslim|nerede|hangi aşama/.test(t))return 'Sipariş durumunuzu Hesabım → Siparişlerim bölümünden güvenli giriş yaparak takip edebilirsiniz. Gizliliğiniz için burada sipariş verilerini gösteremiyorum.';
  if(/ölçü|en boy|nasıl ölç/.test(t))return 'Perde ölçüsünde önce pencere veya montaj alanının genişliğini ve yüksekliğini santimetre olarak ölçün. Montaj şekline göre ölçü değişebilir; kesin kesim payı için ürünün ölçü rehberine bakın. İsterseniz ölçünüzü WhatsApp’tan ekibimize danışabilirsiniz.';
  if(/fiyat|kaç para|tutar|indirim|kampanya/.test(t))return 'Güncel fiyatlar perde modeline ve girdiğiniz en-boy ölçülerine göre ürün sayfasında hesaplanır. Kesin fiyat için ürününüzü seçip ölçüleri girin. Buradan doğrulanmamış tutar söylemiyorum.';
