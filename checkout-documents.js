@@ -42,7 +42,7 @@ import {checkoutLine, describeOptions} from './supabase/functions/perde-iyzico-l
     const deliveryAddress = ['address', 'district', 'city', 'postal'].map(value).filter(Boolean).join(', ');
     const customer = ['name', 'phone', 'email'].map(value).filter(Boolean).join(' · ');
     const text = [
-      'Hazırlık belgesi · Bu önizleme sipariş veya ödeme oluşturmaz.',
+      'Ödeme öncesi sipariş bilgileri',
       'Satıcı: Erkam Çantal · Perde Konağı',
       'Bağlarbaşı Mah., Bağlarbaşı Cd., Vatan Sever Apt. No: 80–82A, Gaziosmanpaşa / İstanbul',
       'info@perdekonagi.com · 0501 941 50 45',
@@ -97,7 +97,7 @@ import {checkoutLine, describeOptions} from './supabase/functions/perde-iyzico-l
   });
   acknowledgement.addEventListener('change', () => {
     field('checkout-ack-status').textContent = acknowledgement.checked
-      ? 'İnceleme işareti yalnızca bu ekranda geçerli.' : '';
+      ? 'Onayınız, iyzico ödeme sayfasına geçerken siparişinizle birlikte kaydedilir.' : '';
   });
   const download = field('checkout-download');
   const downloadStatus = field('checkout-download-status');
@@ -124,7 +124,7 @@ import {checkoutLine, describeOptions} from './supabase/functions/perde-iyzico-l
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'Perde_Konagi_Siparis_Belgeleri_Taslak.txt';
+      link.download = 'Perde_Konagi_Siparis_Belgeleri.txt';
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       downloadStatus.textContent = 'Belge kopyası indirilmeye hazırlandı.';

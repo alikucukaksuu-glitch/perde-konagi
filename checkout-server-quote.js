@@ -14,7 +14,9 @@ async function verifyQuote(){
  button.disabled=true;message.textContent='Sunucu üzerinden güncel ürün ve kargo tutarları kontrol ediliyor…';
  try{
   const {data:{session},error}=await sb.auth.getSession();
-  if(error||!session?.access_token)throw Error('Fiyat kontrolü için önce müşteri hesabınıza giriş yapmalısınız.');
+  const signIn=$('checkout-sign-in');
+  if(signIn)signIn.hidden=Boolean(session?.access_token);
+  if(error||!session?.access_token)throw Error('Kartlı ödeme için e-postası doğrulanmış müşteri hesabınıza giriş yapın.');
   const cart=safeCart();
   if(!cart.length||cart.length>50)throw Error('Sepetinizde doğrulanabilir ürün bulunamadı.');
   const items=cart.map(x=>({type:x.type||'zebra',quantity:x.quantity,options:x.options}));

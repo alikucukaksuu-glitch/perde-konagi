@@ -37,6 +37,6 @@ window.addCart=async function(){
 const btn=document.getElementById('add-cart');
 if(btn){btn.removeAttribute('onclick');btn.addEventListener('click',()=>window.addCart());
 const link=document.createElement('a');link.href='sepet.html';link.textContent='🛒 Sepetim';link.style.cssText='display:inline-flex;margin:12px 0;color:#8c6427;font-size:14px;font-weight:600;text-decoration:underline';btn.insertAdjacentElement('afterend',link);
-const note=document.querySelector('.cart-disclaimer');if(note)note.textContent='Sepet ürün fiyatlarını güvenli sunucuda doğrular. Gerçek ödeme ve sipariş alımı henüz açılmadı.';
+const note=document.querySelector('.cart-disclaimer');if(note)note.textContent='Seçtiğiniz ürünün güncel fiyatını sepetinizde kontrol edebilirsiniz.';
 }
 })();
