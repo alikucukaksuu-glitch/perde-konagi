@@ -211,6 +211,15 @@
   font-size:clamp(12px,1vw,16px);
   line-height:1.45;
 }
+@media(max-width:590px) {
+  .home-showcase {
+    display:grid;
+    grid-template-columns:minmax(0,35fr) minmax(0,65fr);
+    grid-template-areas:"campaign curtain";
+  }
+  .home-showcase > .home-campaign {grid-area:campaign; align-content:center}
+  .home-showcase > .hero {grid-area:curtain; min-width:0}
+}
 @media(min-width:961px) {
   .home-showcase {
     display:grid;
