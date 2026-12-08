@@ -299,10 +299,11 @@ async function save(force){
   $('ps-mode-banner').className='ps-mode-banner editing';
   images.forEach(i=>{if(i.objectURL){URL.revokeObjectURL(i.objectURL);i.objectURL=null;i.file=null}});
   renderImages();$('ps-summary-date').textContent=new Date().toLocaleDateString('tr-TR');
-  feedback('✓ Ürün başarıyla '+(status==='published'?'yayınlandı.':'kaydedildi.')+' Mağaza bağlantısı: '+(product.collection==='tul'?'tul-perde.html?slug=':product.collection==='ahsap-jaluzi'?'ahsap-jaluzi.html?slug=':product.collection==='plise'?'plise-perde.html?slug=':'urun.html?slug=')+slug);
+  const storeUrl=window.pkProductPageUrl(slug,product.collection);
+  feedback('✓ Ürün başarıyla '+(status==='published'?'yayınlandı.':'kaydedildi.')+' Mağaza bağlantısı: '+storeUrl);
   // Keep the admin view visible to allow further photo/description changes.
   $('ps-crumb').textContent=data.title;$('ps-page-title').textContent='Ürünü Düzenle';setStatus(status);
-  const link=document.createElement('a');link.href=(product.collection==='tul'?'tul-perde.html?slug=':product.collection==='ahsap-jaluzi'?'ahsap-jaluzi.html?slug=':product.collection==='plise'?'plise-perde.html?slug=':'urun.html?slug=')+encodeURIComponent(slug);link.target='_blank';link.rel='noopener';link.textContent='Ürünü Mağazada Aç →';link.style.cssText='display:block;color:#865326;font-weight:700;margin-top:8px';$('ps-feedback').append(link);
+  const link=document.createElement('a');link.href=storeUrl;link.target='_blank';link.rel='noopener';link.textContent='Ürünü Mağazada Aç →';link.style.cssText='display:block;color:#865326;font-weight:700;margin-top:8px';$('ps-feedback').append(link);
  }catch(e){feedback('Kaydedilemedi: '+(e?.message||'Beklenmeyen hata')+(justCreated?' Yeni ürün taslak kaydı oluşturulmuş olabilir; aynı ürünü listeden açıp işlemi yeniden deneyin.':''))}
  finally{busy=false;['ps-publish','ps-save-draft'].forEach(id=>$(id).disabled=false)}
 }
