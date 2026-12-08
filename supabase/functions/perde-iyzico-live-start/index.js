@@ -160,7 +160,7 @@ Deno.serve(async request => {
     const address = providerAddress(delivery);
     const payload = JSON.stringify({
       locale:'tr',conversationId:order.transaction_id,basketId:order.order_id,currency:'TRY',price:money(subtotal),
-      paidPrice:money(total),paymentGroup:'PRODUCT',enabledInstallments:[1],
+      paidPrice:money(total),paymentGroup:'PRODUCT',enabledInstallments:[1],forceThreeDS:1,
       callbackUrl:project+'/functions/v1/perde-iyzico-live-callback',
       buyer:{id:user.id,name:delivery.first_name,surname:delivery.surname,identityNumber:idNumber,
         gsmNumber:delivery.phone,email:user.email,registrationAddress:address.address,city:delivery.city,country:'Turkey'},
