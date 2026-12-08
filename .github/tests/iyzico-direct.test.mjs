@@ -31,6 +31,13 @@ test('a missing or ambiguous signature cannot advance the checkout',async()=>{
   const duplicated=callback('');duplicated.append('mdStatus','1');
   assert.equal(await bankReturn(duplicated,id,paymentId,key),null);
 });
+test('bank rejection can omit its payment ID only with another matching signed reference',async()=>{
+  const form=callback('', 'failure', '0');
+  form.delete('paymentId');
+  form.set('signature',sign(key,['',id,'0','','failure'].join(':')));
+  assert.deepEqual(await bankReturn(form,id,paymentId,key),{approved:false,conversationData:''});
+  assert.equal(await bankReturn(form,'other-attempt',paymentId,key),null);
+});
 
 const snap = {basketId,paymentId,paid:78555,base:70000,count:6};
 const response = {status:'success',fraudStatus:1,currency:'TRY',basketId,conversationId:id,paymentId,

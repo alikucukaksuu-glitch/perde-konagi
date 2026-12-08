@@ -109,6 +109,10 @@ async function testReceipt(client, id) {
     return;
   }
   if (result.stage !== 'paid') {
+    if (new URLSearchParams(location.search).get('donus') === 'eksik' && result.stage === 'awaiting') {
+      notice('3D Secure doğrulaması tamamlanmadı', 'Bu test işlemi için bankadan ödeme onayı alınmadı.', 'Test ödeme ekranına dön', checkout + '?yeni=1');
+      return;
+    }
     notice('Ödeme sonucu bekleniyor', 'Bankanın yanıtı henüz kesinleşmedi.', 'Sonucu yeniden kontrol et', location.href);
     return;
   }

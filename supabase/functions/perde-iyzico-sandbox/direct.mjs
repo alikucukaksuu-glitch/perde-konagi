@@ -26,13 +26,17 @@ export async function bankReturn(form, id, paymentId, secret) {
   if (fields.some(name => form.getAll(name).length > 1)) return null;
   const data = form.get('conversationData') ?? '';
   const mdStatus = form.get('mdStatus'), status = form.get('status'), signature = form.get('signature');
-  if (typeof data !== 'string' || form.get('conversationId') !== id || form.get('paymentId') !== paymentId ||
+  const conversation = form.get('conversationId') ?? '', payment = form.get('paymentId') ?? '';
+  const approved = mdStatus === '1' && status === 'success';
+  // Some banks omit one reference on a rejected challenge. At least one signed identifier must still match this attempt.
+  if (typeof data !== 'string' || (!conversation && !payment) || (conversation && conversation !== id) ||
+      (payment && payment !== paymentId) || (approved && (!conversation || !payment)) ||
       !['success','failure'].includes(status) || !/^[0-8]$/.test(mdStatus ?? '') || !/^[a-f0-9]{64}$/i.test(signature ?? '')) return null;
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey('raw', encoder.encode(secret), {name:'HMAC',hash:'SHA-256'}, false, ['verify']);
   const bytes = Uint8Array.from(signature.match(/../g), pair => parseInt(pair,16));
-  const valid = await crypto.subtle.verify('HMAC', key, bytes, encoder.encode([data,id,mdStatus,paymentId,status].join(':')));
-  return valid ? {approved:mdStatus === '1' && status === 'success', conversationData:data} : null;
+  const valid = await crypto.subtle.verify('HMAC', key, bytes, encoder.encode([data,conversation,mdStatus,payment,status].join(':')));
+  return valid ? {approved, conversationData:data} : null;
 }
 
 export function signedPayment(result, snapshot, id, sign, secret, fromDetail = false) {
@@ -67,10 +71,12 @@ export async function directSandbox({request,action,reply,sign,callIyzico,sandbo
     const url = new URL(request.url), id = url.searchParams.get('attempt');
     if (!uuid.test(id || '') || await sign(secret,'bank-return:'+id) !== url.searchParams.get('proof')) return reply(400,{error:'invalid_reference'});
     const form = await request.formData(), snap = await receipt(id);
-    if (!snap || form.get('conversationId') !== id || form.get('paymentId') !== snap.paymentId) return reply(400,{error:'invalid_reference'});
+    if (!snap) return reply(400,{error:'invalid_reference'});
+    const back = (incomplete=false)=>new Response(null,{status:303,headers:{
+      location:incomplete ? 'https://www.perdekonagi.com/siparis-onayi.html?test='+id+'&donus=eksik' : returnPage+'?sonuc='+id,
+      'cache-control':'no-store','referrer-policy':'no-referrer'}});
     const returned = await bankReturn(form,id,snap.paymentId,secret);
-    if (!returned) return reply(400,{error:'unverified_response'});
-    const back = ()=>new Response(null,{status:303,headers:{location:returnPage+'?sonuc='+id,'cache-control':'no-store','referrer-policy':'no-referrer'}});
+    if (!returned) return back(true);
     if (snap.stage !== 'awaiting') return back();
     if (!returned.approved) {
       await update(id,'awaiting',{...snap,stage:'failed',code:'bank_declined'});
