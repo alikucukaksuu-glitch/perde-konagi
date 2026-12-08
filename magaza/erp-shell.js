@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const API='https://rwylhxrtggsicieuyjrm.supabase.co',KEY='sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA';
-const menus={orders:'orders.html?v=sewing-pile-20261201c',quotes:'quotes.html?v=sewing-pile-20261201c',appointments:'appointments.html?v=whatsapp-popup-fix-20261118',missing:'missing.html?v=accessory-pdf-whatsapp-20261125',products:'hub.html?tab=products&v=product-actions-20261125',workshop:'hub.html?tab=workshop',customers:'hub.html?tab=customers',cash:'cash-approval.html?v=cash-review-ui-20261201',reports:'reports.html?v=finance-reconciliation-20261127',activity:'staff-activity.html?v=activity-tr-details-20261201',calendar:'calendar.html',notifications:'notifications.html?v=notify-client-v2-20261120',company:'company.html#account'};
-const defaults={orders:true,quotes:true,appointments:true,missing:true,products:true,workshop:true,customers:true,cash:false,reports:false,activity:false,calendar:true,notifications:true,company:true};
+const menus={orders:'orders.html?v=sewing-pile-20261201c',quotes:'quotes.html?v=sewing-pile-20261201c',appointments:'appointments.html?v=whatsapp-popup-fix-20261118',missing:'missing.html?v=accessory-pdf-whatsapp-20261125',products:'hub.html?tab=products&v=product-actions-20261125',workshop:'hub.html?tab=workshop',customers:'hub.html?tab=customers',cash:'cash-approval.html?v=cash-review-ui-20261201',reports:'reports.html?v=finance-reconciliation-20261127',activity:'staff-activity.html?v=activity-tr-details-20261201',calendar:'calendar.html',whatsapp:'whatsapp-inbox.html?v=1',notifications:'notifications.html?v=notify-client-v2-20261120',company:'company.html#account'};
+const defaults={orders:true,quotes:true,appointments:true,missing:true,products:true,workshop:true,customers:true,cash:false,reports:false,activity:false,calendar:true,whatsapp:false,notifications:true,company:true};
 const stage=document.getElementById('erp-shell-stage'),notice=document.getElementById('erp-shell-notice'),navigation=document.querySelector('.erp-shell-nav');
 const frames=new Map(),allowed={...defaults};let selected='',orgId='',authenticated=false;
 const mobileToggle=document.querySelector('.erp-mobile-toggle');
@@ -40,6 +40,7 @@ function routeFromUrl(raw){
  if(path.endsWith('/reports.html'))return 'reports';
  if(path.endsWith('/staff-activity.html'))return 'activity';
  if(path.endsWith('/calendar.html'))return 'calendar';
+ if(path.endsWith('/whatsapp-inbox.html'))return 'whatsapp';
  if(path.endsWith('/notifications.html'))return 'notifications';
  if(path.endsWith('/company.html'))return 'company';
  if(path.endsWith('/hub.html'))return ['products','workshop','customers'].includes(url.searchParams.get('tab'))?url.searchParams.get('tab'):'products';
@@ -98,10 +99,10 @@ function navigate(view,push){
   }
  }
  const record=ensureFrame(view);
- if(record.loaded){showFrame(view);notice.hidden=true;if(view==='orders')record.frame.contentWindow.postMessage({type:'konak-erp-refresh-orders'},location.origin)}
+ if(record.loaded){showFrame(view);notice.hidden=true;if(view==='orders')record.frame.contentWindow.postMessage({type:'konak-erp-refresh-orders'},location.origin);if(view==='whatsapp')record.frame.contentWindow.postMessage({type:'konak-erp-refresh-whatsapp'},location.origin)}
  else{notice.textContent='Bölüm açılıyor...';notice.hidden=false}
  if(push){const url=new URL(location.href);url.searchParams.set('view',view);history.pushState({view},'',url.pathname+url.search+url.hash)}
- document.title='KONAK ERP | '+({orders:'Siparişler',quotes:'Teklif Siparişleri',appointments:'Montaj Randevu',missing:'Eksik Ürünler',products:'Ürünler',workshop:'Atölye',customers:'Müşteriler',cash:'Kasa',reports:'Raporlar',activity:'Personel Hareketleri',calendar:'Takvim',notifications:'Bildirim Merkezi',company:'Hesabım'}[view]||'Mağaza');
+ document.title='KONAK ERP | '+({orders:'Siparişler',quotes:'Teklif Siparişleri',appointments:'Montaj Randevu',missing:'Eksik Ürünler',products:'Ürünler',workshop:'Atölye',customers:'Müşteriler',cash:'Kasa',reports:'Raporlar',activity:'Personel Hareketleri',calendar:'Takvim',whatsapp:'WhatsApp Gelen Kutusu',notifications:'Bildirim Merkezi',company:'Hesabım'}[view]||'Mağaza');
 }
 async function initialize(){
  let initializationError=null;
@@ -116,7 +117,9 @@ async function initialize(){
    if(error)throw error;
    const chosen=(members||[]).find(m=>m.organization_id===new URLSearchParams(location.search).get('org'))||(members||[])[0];
    if(chosen){
+    const previousOrg=orgId;
     orgId=chosen.organization_id;
+    if(previousOrg!==orgId&&frames.has('whatsapp')){frames.get('whatsapp').frame.remove();frames.delete('whatsapp')}
     if(chosen.role!=='staff')Object.keys(allowed).forEach(key=>allowed[key]=true);
     else{
      const {data:rows,error:permissionError}=await waitFor(client.from('erp_member_permissions').select('menu_key,can_view').eq('organization_id',orgId).eq('user_id',session.user.id),10000,'Yetki');
@@ -130,6 +133,7 @@ async function initialize(){
      if(!savedKeys.has('notifications'))allowed.notifications=allowed.orders;
      allowed.company=true;
     }
+    allowed.whatsapp=orgId==='8efe5730-8513-45a3-8e9a-aabec93add6f';
    }else Object.keys(allowed).forEach(key=>allowed[key]=(key==='orders'||key==='company'));
   }else {Object.keys(allowed).forEach(key=>allowed[key]=(key==='orders'||key==='company'));for(const record of frames.values())record.frame.remove();frames.clear()}
  }catch(error){

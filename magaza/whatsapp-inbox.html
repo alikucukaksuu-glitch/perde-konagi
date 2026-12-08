@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>KONAK ERP | WhatsApp Gelen Kutusu</title>
+<link rel="stylesheet" href="./style.css?v=mobile-1">
+<style>
+.wa-inbox{max-width:920px;margin:0 auto;padding:24px 16px;color:#203a30}
+.wa-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.wa-heading h1{margin:0;font-size:clamp(24px,4vw,32px)}
+.wa-inbox button{font:inherit;font-weight:600;color:#1e3c2f;background:white;border:1px solid #bdcec2;border-radius:8px;padding:9px 14px;cursor:pointer}
+.wa-inbox button:disabled{opacity:.55;cursor:wait}
+.wa-inbox ol{display:grid;gap:10px;padding:0;list-style:none}
+.wa-inbox li{padding:15px;background:#fff;border:1px solid #dce5de;border-radius:10px;overflow-wrap:anywhere}
+.wa-message-meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#4a6256}
+.wa-inbox li p{margin:8px 0 0;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main class="wa-inbox">
+<div class="wa-heading"><h1>WhatsApp Gelen Kutusu</h1><button id="refresh" type="button">Yenile</button></div>
+<p id="status" role="status">Mesajlar yükleniyor…</p>
+<ol id="messages" aria-label="Gelen WhatsApp mesajları"></ol>
+<button id="more" type="button" hidden>Daha eski mesajlar</button>
+</main>
+<script src="./whatsapp-inbox.js?v=1" defer></script>
+</body>
+</html>
