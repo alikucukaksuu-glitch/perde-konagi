@@ -25,19 +25,19 @@
     font-size: 12px;
     box-sizing: border-box;
     max-width: calc(100vw - 165px);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    text-align: center;
   }
 
   #pk-ai-widget {
+    left: 9px;
     right: 9px;
     bottom: var(--pk-above-badge);
   }
 
   #pk-ai-widget .pkai-panel {
-    width: calc(100vw - 18px);
-    height: min(650px, calc(100dvh - var(--pk-above-badge) - 65px));
+    width: 100%;
+    /* Leave room for the provider’s top banner on narrow screens. */
+    height: min(650px, calc(100dvh - var(--pk-above-badge) - 105px));
   }
 
   #pk-ai-widget .pkai-launch {
