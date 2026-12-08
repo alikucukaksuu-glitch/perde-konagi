@@ -1,3 +1,5 @@
+import {installmentTotals} from '../perde-iyzico-live-start/installments.mjs';
+import {verifiedPayment, cents as verifiedCents} from '../perde-iyzico-live-callback/verified-payment.mjs';
 import {classify, inCents} from './result.mjs';
 const sandbox = 'https://sandbox-api.iyzipay.com';
 const initialize = '/payment/iyzipos/checkoutform/initialize/auth/ecom';
@@ -159,10 +161,11 @@ Deno.serve(async request => {
     const apiKey = Deno.env.get('PERDE_IYZICO_SANDBOX_API_KEY');
     const secret = Deno.env.get('PERDE_IYZICO_SANDBOX_SECRET_KEY');
     if (!apiKey || !secret) return reply(503, {error: 'sandbox_credentials_missing'});
-    if (action === 'initialize' || action === 'initialize_cart') {
+    const embedded = action === 'initialize_cart_embedded';
+    if (action === 'initialize' || action === 'initialize_cart' || embedded) {
       const conversationId = crypto.randomUUID();
-      const snapshot = action === 'initialize_cart' ? await quoteTestCart(request, conversationId) : null;
-      if (action === 'initialize_cart' && !snapshot) return reply(422, {error: 'test_cart_quote_failed'});
+      const snapshot = action !== 'initialize' ? await quoteTestCart(request, conversationId) : null;
+      if (action !== 'initialize' && !snapshot) return reply(422, {error: 'test_cart_quote_failed'});
       const payment = sandboxRequest(conversationId);
       if (snapshot) {
         payment.basketId = snapshot.basketId;
@@ -173,20 +176,31 @@ Deno.serve(async request => {
           price: (line.cents / 100).toFixed(2)
         }));
       }
+      if (embedded) {
+        const response = await callIyzico('/payment/iyzipos/installment',{locale:'tr',conversationId,price:payment.paidPrice},apiKey,secret);
+        const baseCents = inCents(payment.paidPrice);
+        const plans = response.status === 'success' ? installmentTotals(response.installmentDetails,baseCents) : {};
+        if (plans[1] !== baseCents) return reply(422,{error:'installment_quote_unavailable'});
+        snapshot.installmentPlans = plans;
+        snapshot.price = payment.price = payment.paidPrice;
+        payment.enabledInstallments = Object.keys(plans).map(Number);
+        if (snapshot.shipping_cents) payment.basketItems.push({id:'shipping',name:'Kargo',category1:'Teslimat',itemType:'VIRTUAL',
+          price:(snapshot.shipping_cents/100).toFixed(2)});
+      }
       const result = await callIyzico(initialize, payment, apiKey, secret);
       if (result.status !== 'success' || result.conversationId !== conversationId ||
           typeof result.token !== 'string' || !result.token || !result.paymentPageUrl) {
         return reply(422, {error: 'sandbox_initialize_rejected', providerCode: String(result.errorCode || '').slice(0, 24)});
       }
       const url = new URL(result.paymentPageUrl);
-      if (url.protocol !== 'https:' || !url.hostname.endsWith('.iyzipay.com')) {
+      if (url.protocol !== 'https:' || !url.hostname.endsWith('.iyzipay.com') || (embedded && url.origin !== 'https://sandbox-cpp.iyzipay.com') || url.username || url.password) {
         return reply(502, {error: 'invalid_sandbox_payment_url'});
       }
       await sandboxStorage('shop_iyzico_sandbox_receipts', {
         conversation_id: conversationId, token_hash: await sign(secret, result.token),
         paid_cents: inCents(payment.paidPrice), order_snapshot: snapshot
       });
-      return reply(200, {environment: 'sandbox', conversationId, token: result.token, paidPrice: payment.paidPrice, paymentPageUrl: url.href});
+      return reply(200, {environment: 'sandbox', conversationId, token: result.token, paidPrice: payment.paidPrice, paymentPageUrl: url.href, installments:payment.enabledInstallments});
     }
     if (action === 'retrieve') {
       const {token, conversationId} = await request.json();
@@ -198,18 +212,24 @@ Deno.serve(async request => {
       const receipts = await sandboxStorage('shop_iyzico_sandbox_receipts?select=provider_payment_id,order_snapshot,paid_cents' +
         '&conversation_id=eq.' + encodeURIComponent(conversationId) + '&token_hash=eq.' + tokenHash);
       if (!receipts.length) return reply(404, {error: 'unknown_test_session'});
-      if (receipts[0].provider_payment_id) return reply(200, {environment: 'sandbox', status: 'paid_sandbox', paidCents: receipts[0].paid_cents});
+      const snapshot = receipts[0].order_snapshot;
+      if (receipts[0].provider_payment_id && !snapshot?.installmentPlans) return reply(200, {environment: 'sandbox', status: 'paid_sandbox', paidCents: receipts[0].paid_cents});
       const result = await callIyzico(retrieve, {locale: 'tr', token, conversationId}, apiKey, secret);
-      const status = classify(result, conversationId, receipts[0].order_snapshot ?? fixture);
+      let status = classify(result, conversationId, snapshot ?? fixture);
+      if (snapshot?.installmentPlans && result.status === 'success' && result.paymentStatus === 'SUCCESS') {
+        const session = {id:conversationId, order_id:snapshot.basketId, currency:'TRY', amount:snapshot.paidPrice,
+          order:{total_amount:snapshot.paidPrice,checkout_shipping_amount:snapshot.shipping_cents/100}};
+        status = await verifiedPayment(result,session,token,secret,snapshot.installmentPlans) ? 'paid_sandbox' : 'mismatch';
+      }
       if (status === 'paid_sandbox') {
         const saved = await sandboxStorage('rpc/shop_confirm_iyzico_sandbox_receipt', {
           p_conversation: conversationId, p_token_hash: tokenHash, p_payment: String(result.paymentId),
-          p_paid_cents: inCents(result.paidPrice)
+          p_paid_cents: snapshot?.installmentPlans ? receipts[0].paid_cents : inCents(result.paidPrice)
         });
         if (saved !== true) return reply(200, {environment: 'sandbox', status: 'mismatch'});
       }
       const providerCode = /^\d{1,8}$/.test(String(result.errorCode)) ? String(result.errorCode) : undefined;
-      return reply(200, {environment: 'sandbox', status, paidCents: receipts[0].paid_cents, providerCode});
+      return reply(200, {environment: 'sandbox', status, baseCents:receipts[0].paid_cents, paidCents:status === 'paid_sandbox' ? verifiedCents(result.paidPrice) : receipts[0].paid_cents, providerCode});
     }
     return reply(404, {error: 'unknown_action'});
   } catch {

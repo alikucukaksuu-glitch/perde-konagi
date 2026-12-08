@@ -200,10 +200,11 @@ Deno.serve(async request => {
     });
     if (!claim.ok) return reply(502,{error:'payment_session_failed'});
     if (!(await claim.json()).length) {
-      const previous = await backend('shop_iyzico_checkout_sessions?select=payment_page_url&transaction_id=eq.'+encodeURIComponent(order.transaction_id));
+      const previous = await backend('shop_iyzico_checkout_sessions?select=payment_page_url,installment_totals_cents&transaction_id=eq.'+encodeURIComponent(order.transaction_id));
       if (!previous.ok) return reply(502,{error:'payment_session_failed'});
-      const url = (await previous.json())[0]?.payment_page_url;
-      return url ? reply(200,{paymentPageUrl:url}) : reply(409,{error:'payment_initialization_pending'});
+      const session = (await previous.json())[0];
+      return session?.payment_page_url ? reply(200,{paymentPageUrl:session.payment_page_url,orderId:order.order_id,
+        installments:Object.keys(session.installment_totals_cents || {}).map(Number)}) : reply(409,{error:'payment_initialization_pending'});
     }
     const address = providerAddress(delivery);
     const payload = JSON.stringify({
@@ -242,7 +243,7 @@ Deno.serve(async request => {
       body:JSON.stringify({token_hash:hashToken,payment_page_url:url.href})
     });
     if (!write.ok || (await write.json()).length !== 1) return reply(502,{error:'payment_session_failed'});
-    return reply(200,{paymentPageUrl:url.href});
+    return reply(200,{paymentPageUrl:url.href,orderId:order.order_id,installments:Object.keys(plans).map(Number)});
   } catch {
     return reply(502,{error:'payment_session_failed'});
   }

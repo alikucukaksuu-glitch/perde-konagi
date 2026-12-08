@@ -1,10 +1,15 @@
 import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-details.mjs';
+import {termsVersion as testTerms} from './supabase/functions/perde-iyzico-live-start/terms.js';
+import {checkoutSummary, preparePaymentScreen, sandboxReceipt} from './site-ici-odeme.mjs';
 (() => {
   'use strict';
   const field = id => document.getElementById(id);
   const root = field('iyzico-live-payment'), start = field('iyzico-live-start'), status = field('iyzico-live-status');
   const base = 'https://rwylhxrtggsicieuyjrm.supabase.co';
-  const ownerPilot = new URL(location.href).searchParams.get('iyzico-pilot') === '1';
+  const merchant = ['https://www.perdekonagi.com','https://perdekonagi.com'].includes(location.origin);
+  const sandbox = !merchant || new URL(location.href).searchParams.get('iyzico-test') === '1';
+  const sandboxUrl = base + '/functions/v1/perde-iyzico-sandbox?action=';
+  const ownerPilot = !sandbox && new URL(location.href).searchParams.get('iyzico-pilot') === '1';
   const url = base + '/functions/v1/perde-iyzico-live-start' + (ownerPilot ? '?owner_pilot=1' : '');
   const key = 'sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA';
   const notice = field('storefront-payment-notice');
@@ -27,6 +32,7 @@ import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-de
     }
   });
   async function availability() {
+    if (sandbox) return {enabled:true,termsVersion:testTerms};
     const headers = {apikey:key};
     if (ownerPilot) {
       const {data} = await client.auth.getSession();
@@ -39,17 +45,23 @@ import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-de
     if (data.enabled === true && data.termsVersion) {
       termsVersion = data.termsVersion;
       root.hidden = false;
-      if (data.pilot) {
+      if (sandbox) {
+        start.textContent = 'Test ödeme ekranını aç';
+        if (notice) notice.textContent = 'iyzico test ortamı. Mağaza sahibi hesabı ve test kartı kullanılır.';
+      } else if (data.pilot) {
         start.textContent = 'Canlı test ödemesine geç';
         if (notice) notice.textContent = 'Mağaza sahibi testi. İyzico ekranında ödeme onaylanırsa karttan gerçek tahsilat yapılır.';
       } else if (notice) {
-        notice.textContent = 'Teslimat bilgilerinizi ve sipariş belgelerini kontrol edin. Kartlı ödeme iyzico sayfasında tamamlanır.';
+        notice.textContent = 'Teslimat bilgilerinizi ve sipariş belgelerini kontrol edin. Kart bilgilerinizi bir sonraki adımda güvenli iyzico formuna girebilirsiniz.';
       }
     } else {
       showUnavailable();
     }
   }).catch(showUnavailable);
   const errors = {
+    owner_required:'Test ödemesi için mağaza sahibi hesabıyla giriş yapın.',
+    test_cart_quote_failed:'Test sepetinin ürün ve kargo tutarları doğrulanamadı.',
+    sandbox_credentials_missing:'iyzico test ortamına şu anda bağlanılamıyor.',
     installment_quote_unavailable:'Kartlı ödeme tutarı iyzico tarafından doğrulanamadı. Daha sonra tekrar deneyin.',
     three_ds_policy_unavailable:'iyzico 3D Secure ayarını bildiremedi. Lütfen daha sonra tekrar deneyin.',
     checkout_disabled:'Çevrimiçi ödeme şu anda kapalı.',
@@ -101,17 +113,40 @@ import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-de
       if (error || !data.session) throw Error('Ödeme için hesabınıza giriş yapın.');
       if (value('email').toLowerCase() !== data.session.user.email?.toLowerCase())
         throw Error('Teslimat e-postası olarak doğrulanmış hesap adresinizi kullanın.');
+      const summary = checkoutSummary(verifiedQuote);
+      const openScreen = await preparePaymentScreen(summary);
       if (quote !== verifiedQuote) throw Error('Sepet değişti. Güncel tutarı yeniden doğrulayın.');
-      const response = await fetch(url,{method:'POST',
-        headers:{apikey:key,authorization:'Bearer '+data.session.access_token,'content-type':'application/json'},
-        body:JSON.stringify({...body,requestId:attempt.id,identityNumber})
+      const headers = {apikey:key,authorization:'Bearer '+data.session.access_token,'content-type':'application/json'};
+      const response = await fetch(sandbox ? sandboxUrl+'initialize_cart_embedded' : url,{
+        method:'POST', headers, signal:AbortSignal.timeout(30000),
+        body:JSON.stringify(sandbox ? {items:body.items,coupon_code:body.couponCode} : {...body,requestId:attempt.id,identityNumber})
       });
       const result = await response.json();
       if (!response.ok) throw Error(errors[result.error] || 'Ödeme oturumu açılamadı. Hesabım bölümünden sipariş durumunu kontrol edin.');
-      const destination = new URL(result.paymentPageUrl);
-      if (destination.protocol !== 'https:' || destination.host !== 'cpp.iyzipay.com' || destination.username || destination.password)
-        throw Error('Ödeme sayfası doğrulanamadı.');
-      location.assign(destination.href);
+      if (quote !== verifiedQuote) throw Error('Sepet değişti. Yeni bir ödeme başlatmadan sipariş durumunu kontrol edin.');
+      if (sandbox && (result.environment !== 'sandbox' || !result.token || !result.conversationId ||
+          Math.round(Number(result.paidPrice)*100) !== summary.total)) throw Error('Test oturumu veya ödeme tutarı doğrulanamadı.');
+      const verify = sandbox ? async () => {
+        const {data:current} = await client.auth.getSession();
+        if (!current.session) throw Error('Giriş gerekli.');
+        const check = await fetch(sandboxUrl+'retrieve',{method:'POST',signal:AbortSignal.timeout(15000),
+          headers:{...headers,authorization:'Bearer '+current.session.access_token},
+          body:JSON.stringify({token:result.token,conversationId:result.conversationId})});
+        if (!check.ok) throw Error('Sonuç alınamadı.');
+        const receipt = await check.json();
+        return sandboxReceipt(receipt,summary.total);
+      } : result.orderId ? async () => {
+        const {data:order,error} = await client.from('shop_orders').select('status,card_paid_amount')
+          .eq('id',result.orderId).eq('customer_id',data.session.user.id).single();
+        if (error || !order) throw Error('Sipariş durumu alınamadı.');
+        if (['paid','processing','shipped','completed'].includes(order.status) && Number(order.card_paid_amount) > 0)
+          return {settled:true,paidCents:Math.round(Number(order.card_paid_amount)*100),message:'Ödemeniz doğrulandı. Siparişinizi Hesabım bölümünden takip edebilirsiniz.'};
+        if (['cancelled','refunded'].includes(order.status)) return {settled:true,message:'Sipariş iptal veya iade edilmiş. Ayrıntıları Hesabım bölümünde görebilirsiniz.'};
+        return {message:'Ödeme henüz doğrulanmadı. Tekrar ödeme yapmadan önce sipariş durumunu kontrol edin.'};
+      } : undefined;
+      openScreen({url:result.paymentPageUrl,sandbox,installments:result.installments,verify,
+        onClose:()=>{ starting=false; start.disabled=false; status.textContent='Ödeme ekranı kapatıldı.'; }});
+      status.textContent = 'Güvenli ödeme ekranı açık.';
     } catch (error) {
       status.textContent = error.message;
       starting = false;
