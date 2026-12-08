@@ -2,7 +2,7 @@
 if(document.getElementById('pk-social-rail'))return;
 const facebook='https://www.facebook.com/people/Perde-Kona%C4%9F%C4%B1/pfbid02LnaAEszz2fNZ5CHZ3Ap4NnybJi2t9WPvHm6xbAa5cdQkSzv3FVdvxCHnEsVfrSRtl/';
 const instagram='https://www.instagram.com/perdekonagi/';
-const whatsapp='https://wa.me/908508403881';
+const whatsapp='https://wa.me/908508403881?text=Merhaba%2C%20Perde%20Kona%C4%9F%C4%B1%20%C3%BCr%C3%BCnleri%20hakk%C4%B1nda%20bilgi%20almak%20istiyorum.';
 const icons={
 facebook:'<path d="M13.4 22v-8h2.7l.4-3.4h-3.1V8.5c0-1 .3-1.7 1.7-1.7h1.6v-3c-.3 0-1.4-.1-2.7-.1-2.8 0-4.7 1.7-4.7 4.9v2H6.5V14h2.8v8h4.1Z" fill="currentColor"/>',
 instagram:'<rect x="3.7" y="3.7" width="16.6" height="16.6" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="3.6" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor"/>',
