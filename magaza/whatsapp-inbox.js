@@ -10,6 +10,8 @@
   const format = new Intl.DateTimeFormat("tr-TR", {
     dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul",
   });
+  const tabs = [...document.querySelectorAll("[data-bucket]")];
+  let bucket = "0850";
   let cursor = null;
   let controller;
 
@@ -37,6 +39,7 @@
     controller?.abort();
     const current = new AbortController();
     controller = current;
+    const requestedBucket = bucket;
     refresh.disabled = true;
     more.disabled = true;
     status.textContent = "Mesajlar yükleniyor…";
@@ -51,6 +54,7 @@
       }
       const url = new URL("https://rwylhxrtggsicieuyjrm.supabase.co/functions/v1/konak-whatsapp-erp/inbox");
       url.searchParams.set("org", org);
+      url.searchParams.set("bucket", requestedBucket);
       if (!reset && cursor) url.searchParams.set("before", cursor);
       const response = await fetch(url, {
         headers: { Authorization: `Bearer ${session.access_token}` },
@@ -73,7 +77,9 @@
       else messages.append(...rows);
       cursor = page.next_cursor;
       more.hidden = !cursor;
-      status.textContent = messages.children.length ? "" : "Henüz gelen WhatsApp mesajı yok.";
+      status.textContent = requestedBucket === "pending"
+        ? (messages.children.length ? "Bu mesajların alıcı hattı henüz doğrulanmadı." : "Hat doğrulaması bekleyen mesaj yok.")
+        : (messages.children.length ? "" : "Bu hatta gelen WhatsApp mesajı yok.");
     } catch {
       if (controller === current && !current.signal.aborted) {
         status.textContent = "WhatsApp mesajları yüklenemedi. Yeniden deneyin.";
@@ -86,6 +92,17 @@
     }
   }
 
+  for (const tab of tabs) {
+    tab.addEventListener("click", () => {
+      if (bucket === tab.dataset.bucket) return;
+      bucket = tab.dataset.bucket;
+      cursor = null;
+      messages.replaceChildren();
+      more.hidden = true;
+      for (const item of tabs) item.setAttribute("aria-pressed", String(item === tab));
+      load(true);
+    });
+  }
   refresh.addEventListener("click", () => load(true));
   more.addEventListener("click", () => load(false));
   window.addEventListener("message", (event) => {
