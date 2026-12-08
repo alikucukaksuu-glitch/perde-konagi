@@ -211,6 +211,45 @@
   font-size:clamp(12px,1vw,16px);
   line-height:1.45;
 }
+.home-campaign-mobile {display:none}
+.home-campaign-art picture {display:block}
+@media (max-width:640px) {
+  .home-campaign {
+    padding:16px max(48px,env(safe-area-inset-right)) 12px max(18px,env(safe-area-inset-left));
+    justify-items:start;
+    background:linear-gradient(105deg,#370c14,#601923 76%,#441019);
+    border-block:1px solid #b28a51;
+    text-align:left;
+  }
+  .home-campaign-content {width:100%;max-width:540px;display:grid;grid-template-columns:1fr}
+  .home-campaign-art {container-type:normal}
+  .home-campaign-art picture,.home-campaign-eligibility {display:none}
+  .home-campaign-mobile {
+    display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;
+    column-gap:14px;font-weight:400;letter-spacing:normal;
+  }
+  .home-campaign-mobile strong {
+    color:#f5d496;font:400 clamp(54px,15vw,66px)/.95 Georgia,serif;
+    letter-spacing:-.07em;padding-right:3px;
+  }
+  .home-campaign-mobile-copy {border-left:1px solid #b58b65;padding-left:13px}
+  .home-campaign-mobile-copy small {
+    display:block;color:#f2d5b3;font:600 11px/1.4 Arial,sans-serif;
+  }
+  .home-campaign-mobile-copy em {
+    display:block;color:#fff9ed;font:400 clamp(22px,5.6vw,30px)/1.18 Georgia,serif;
+  }
+  .home-campaign-terms {
+    grid-row:2;margin:9px 0 0;max-width:45ch;color:#f0dcd7;font:400 12px/1.4 Arial,sans-serif;
+  }
+  .home-campaign-cta {
+    justify-self:start;width:auto;min-height:44px;padding:0;margin:1px 0 -5px;
+    border:0;border-radius:0;background:none;box-shadow:none;
+    color:#ffe0a6;font:700 13px/1.35 Arial,sans-serif;
+    text-decoration:underline;text-underline-offset:4px;scroll-margin-block:96px;
+  }
+  .home-campaign-cta:hover,.home-campaign-cta:focus-visible {background:none;color:white}
+}
 @media(min-width:961px) {
   .home-showcase {
     display:grid;
@@ -327,7 +366,11 @@
 <div class="home-campaign-content">
 <h2 class="home-campaign-art" id="home-campaign-title">
 <span class="sr-only">Uygun kredi kartlarına 12 aya varan taksit fırsatı</span>
+<picture>
+<source media="(max-width:640px)" srcset="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
 <img src="perde-konagi-taksit-kampanyasi.jpg" width="492" height="571" alt="">
+</picture>
+<span class="home-campaign-mobile" aria-hidden="true"><strong>12</strong><span class="home-campaign-mobile-copy"><small>Uygun kredi kartlarına</small><em>aya varan taksit</em></span></span>
 <span class="home-campaign-eligibility" aria-hidden="true">UYGUN KREDİ KARTLARINA</span>
 </h2>
 <a class="home-campaign-cta" href="#koleksiyonlar">Alışverişe Başla <span aria-hidden="true">→</span></a>
