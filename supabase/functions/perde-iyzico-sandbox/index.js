@@ -127,8 +127,14 @@ Deno.serve(async request => {
       if (check.status !== 'success')
         return reply(422, {error: 'live_connection_rejected', providerCode: String(check.errorCode || '').slice(0, 24)});
       const details = check.installmentDetails;
-      const threeDsRequired = Array.isArray(details) && details.length && details.every(detail => detail?.force3ds === 1);
-      return reply(200, {environment:'live', connectionVerified:true, threeDsRequired:Boolean(threeDsRequired)});
+      const rows = Array.isArray(details) ? details : [];
+      const required = rows.filter(row => row?.force3ds === 1).length;
+      const optional = rows.filter(row => row?.force3ds === 0).length;
+      return reply(200, {
+        environment: 'live', connectionVerified: true,
+        threeDsRequired: rows.length > 0 && required === rows.length,
+        installmentRows: rows.length, required, optional, unconfirmed: rows.length - required - optional
+      });
     }
 
     const apiKey = Deno.env.get('PERDE_IYZICO_SANDBOX_API_KEY');
