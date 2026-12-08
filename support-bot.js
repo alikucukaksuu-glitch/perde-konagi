@@ -1,7 +1,7 @@
 (()=>{'use strict';
 if(document.getElementById('pk-ai-widget'))return;
 const endpoint='https://rwylhxrtggsicieuyjrm.supabase.co/functions/v1/perde-support';
-const wa='https://wa.me/908508403881';
+const wa='https://wa.me/908508403881?text=Merhaba%2C%20Perde%20Kona%C4%9F%C4%B1%20%C3%BCr%C3%BCnleri%20hakk%C4%B1nda%20bilgi%20almak%20istiyorum.';
 const origin=location.origin;
 const icon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8 9 9 0 0 1-3-.55L4 20l1.5-4.4A8 8 0 1 1 20 11Z"/></svg>';
 const root=document.createElement('div');root.id='pk-ai-widget';
