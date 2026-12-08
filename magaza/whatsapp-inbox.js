@@ -1,94 +1,221 @@
 (() => {
   "use strict";
 
-  const params = new URLSearchParams(location.search);
-  const org = params.get("org");
-  const status = document.getElementById("status");
-  const messages = document.getElementById("messages");
-  const refresh = document.getElementById("refresh");
-  const more = document.getElementById("more");
-  const format = new Intl.DateTimeFormat("tr-TR", {
+  const org = new URLSearchParams(location.search).get("org");
+  const element = (id) => document.getElementById(id);
+  const status = element("status");
+  const list = element("threads");
+  const transcript = element("messages");
+  const more = element("more");
+  const older = element("older");
+  const refresh = element("refresh");
+  const historyStatus = element("history-status");
+  const title = element("conversation-title");
+  const tabs = [...document.querySelectorAll("[data-bucket]")];
+  const formatter = new Intl.DateTimeFormat("tr-TR", {
     dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul",
   });
-  const tabs = [...document.querySelectorAll("[data-bucket]")];
-  let bucket = "0850";
-  let cursor = null;
-  let controller;
+  const mediaNames = {
+    image: "Görsel", video: "Video", audio: "Ses", document: "Belge",
+    location: "Konum", contacts: "Kişi kartı", sticker: "Çıkartma",
+    reaction: "Tepki", interactive: "Etkileşimli yanıt",
+  };
 
-  function render(message) {
+  let bucket = "0850";
+  let contact = null;
+  let listCursor = null;
+  let messageCursor = null;
+  let listController;
+  let threadController;
+  let messages = [];
+  let replies = [];
+
+  function describe(message) {
+    return message.body || mediaNames[message.type] || "WhatsApp bildirimi";
+  }
+
+  function timeLabel(value) {
+    const timestamp = Date.parse(value);
+    return Number.isFinite(timestamp) ? formatter.format(timestamp) : "Saat bilgisi yok";
+  }
+
+  async function request(path, signal, options = {}) {
+    const requestedBucket = bucket;
+    const auth = window.parent.__konakErpClient?.auth;
+    const session = auth && (await auth.getSession()).data?.session;
+    if (!org || !session?.access_token) throw new Error("auth");
+    const url = new URL("https://rwylhxrtggsicieuyjrm.supabase.co/functions/v1/konak-whatsapp-erp/" + path);
+    const params = { org, bucket: requestedBucket, contact: options.contact, before: options.before };
+    for (const [key, value] of Object.entries(params)) {
+      if (value != null) url.searchParams.set(key, value);
+    }
+    const response = await fetch(url, {
+      method: options.method || "GET",
+      headers: { Authorization: "Bearer " + session.access_token },
+      cache: "no-store", redirect: "error",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+    });
+    if (response.status === 401 || response.status === 403) throw new Error("auth");
+    if (!response.ok) throw new Error("request");
+    return response.json();
+  }
+
+  function updateSelection() {
+    for (const button of list.querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", String(button.dataset.contact === contact));
+    }
+  }
+
+  function threadRow(thread) {
     const row = document.createElement("li");
-    const meta = document.createElement("div");
-    meta.className = "wa-message-meta";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.contact = thread.contact;
+    const head = document.createElement("span");
+    head.className = "wa-message-meta";
     const sender = document.createElement("strong");
-    sender.textContent = message.sender || "WhatsApp kullanıcısı";
-    const time = document.createElement("time");
-    time.dateTime = message.at;
-    time.textContent = format.format(new Date(message.at));
-    const body = document.createElement("p");
-    body.textContent = message.body || ({
-      image: "Görsel", video: "Video", audio: "Ses", document: "Belge",
-      location: "Konum", contacts: "Kişi kartı", sticker: "Çıkartma",
-      reaction: "Tepki", interactive: "Etkileşimli yanıt",
-    })[message.type] || "WhatsApp bildirimi";
-    meta.append(sender, time);
-    row.append(meta, body);
+    sender.textContent = thread.contact;
+    const count = document.createElement("span");
+    count.textContent = thread.count + " mesaj";
+    head.append(sender, count);
+    const preview = document.createElement("span");
+    preview.className = "wa-preview";
+    preview.textContent = (thread.direction === "outbound" ? "Siz: " : "") + describe(thread);
+    const time = document.createElement("small");
+    time.textContent = timeLabel(thread.at);
+    button.append(head, preview, time);
+    button.addEventListener("click", () => openThread(thread.contact));
+    row.append(button);
     return row;
   }
 
-  async function load(reset) {
-    controller?.abort();
-    const current = new AbortController();
-    controller = current;
-    const requestedBucket = bucket;
-    refresh.disabled = true;
-    more.disabled = true;
-    status.textContent = "Mesajlar yükleniyor…";
+  function renderMessages() {
+    const all = new Map();
+    for (const message of [...replies, ...messages]) {
+      all.set(message.direction + ":" + (message.wamid || message.id), message);
+    }
+    const rows = [...all.values()].sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
+    transcript.replaceChildren(...rows.map((message) => {
+      const row = document.createElement("li");
+      row.className = message.direction === "outbound" ? "wa-outbound" : "wa-inbound";
+      const meta = document.createElement("div");
+      meta.className = "wa-message-meta";
+      const sender = document.createElement("strong");
+      sender.textContent = message.direction === "outbound" ? "Siz" : "Müşteri";
+      const time = document.createElement("time");
+      if (message.at) time.dateTime = message.at;
+      time.textContent = timeLabel(message.at);
+      const body = document.createElement("p");
+      body.textContent = describe(message);
+      meta.append(sender, time);
+      row.append(meta, body);
+      return row;
+    }));
+  }
+
+  function providerDate(message) {
+    if (/^\d{10}$/.test(message.timestamp || "")) {
+      return new Date(Number(message.timestamp) * 1000).toISOString();
+    }
+    const value = message.timestamp || message.created_at || message.date || "";
+    const match = value.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}:\d{2})$/);
+    if (match) return match[1] + "-" + match[3] + "-" + match[2] + "T" + match[4] + "+03:00";
+    return Number.isFinite(Date.parse(value)) ? value : null;
+  }
+
+  async function loadHistory(current, selected) {
+    if (bucket === "pending") return;
+    historyStatus.textContent = "Netgsm cevapları kontrol ediliyor…";
     try {
-      const auth = window.parent.__konakErpClient?.auth;
-      const session = auth && (await auth.getSession()).data?.session;
-      if (!org || !session?.access_token) {
-        messages.replaceChildren();
-        more.hidden = true;
-        status.textContent = "WhatsApp gelen kutusunu şirketinizin KONAK ERP oturumundan açın.";
-        return;
+      let data = await request("thread-history", current.signal, { contact: selected, method: "POST" });
+      for (let attempt = 0; data.state === "pending" && attempt < 10; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1100));
+        if (current.signal.aborted) return;
+        data = await request("thread-history", current.signal, { contact: selected });
       }
-      const url = new URL("https://rwylhxrtggsicieuyjrm.supabase.co/functions/v1/konak-whatsapp-erp/inbox");
-      url.searchParams.set("org", org);
-      url.searchParams.set("bucket", requestedBucket);
-      if (!reset && cursor) url.searchParams.set("before", cursor);
-      const response = await fetch(url, {
-        headers: { Authorization: `Bearer ${session.access_token}` },
-        redirect: "error",
-        signal: AbortSignal.any([current.signal, AbortSignal.timeout(12000)]),
-      });
-      if (controller !== current) return;
-      if (response.status === 401 || response.status === 403) {
-        messages.replaceChildren();
-        more.hidden = true;
-        cursor = null;
-        status.textContent = "WhatsApp gelen kutusunu görüntüleme yetkiniz yok.";
-        return;
-      }
-      if (!response.ok) throw new Error("Inbox request failed");
-      const page = await response.json();
-      if (controller !== current) return;
-      const rows = page.messages.map(render);
-      if (reset) messages.replaceChildren(...rows);
-      else messages.append(...rows);
-      cursor = page.next_cursor;
-      more.hidden = !cursor;
-      status.textContent = requestedBucket === "pending"
-        ? (messages.children.length ? "Bu mesajların alıcı hattı henüz doğrulanmadı." : "Hat doğrulaması bekleyen mesaj yok.")
-        : (messages.children.length ? "" : "Bu hatta gelen WhatsApp mesajı yok.");
+      if (current.signal.aborted) return;
+      if (data.state !== "ready") throw new Error("history");
+      replies = data.replies.map((message) => ({ ...message, at: providerDate(message) }));
+      renderMessages();
+      historyStatus.textContent = replies.length ? "" : "Netgsm’in yakın geçmişinde cevap bulunamadı.";
     } catch {
-      if (controller === current && !current.signal.aborted) {
-        status.textContent = "WhatsApp mesajları yüklenemedi. Yeniden deneyin.";
+      if (!current.signal.aborted) historyStatus.textContent = "Netgsm cevap geçmişi şu anda görüntülenemiyor.";
+    }
+  }
+
+  function resetThread() {
+    threadController?.abort();
+    contact = null;
+    messages = [];
+    replies = [];
+    messageCursor = null;
+    transcript.replaceChildren();
+    title.textContent = "Bir sohbet seçin";
+    historyStatus.textContent = "";
+    older.hidden = true;
+    updateSelection();
+  }
+
+  async function openThread(selected, append = false) {
+    if (!append) {
+      resetThread();
+      contact = selected;
+      title.textContent = selected;
+      updateSelection();
+      threadController = new AbortController();
+    }
+    const current = threadController;
+    older.disabled = true;
+    try {
+      const page = await request("thread", current.signal, {
+        contact: selected, before: append ? messageCursor : null,
+      });
+      if (current.signal.aborted) return;
+      messages = [...messages, ...page.messages.slice().reverse()];
+      messageCursor = page.next_cursor;
+      older.hidden = !messageCursor;
+      renderMessages();
+      if (!append) void loadHistory(current, selected);
+    } catch {
+      if (!current.signal.aborted) {
+        if (!append) resetThread();
+        historyStatus.textContent = "Sohbet yüklenemedi. Yeniden deneyin.";
       }
     } finally {
-      if (controller === current) {
-        refresh.disabled = false;
-        more.disabled = false;
+      if (threadController === current) older.disabled = false;
+    }
+  }
+
+  async function loadList(append = false) {
+    listController?.abort();
+    const current = new AbortController();
+    listController = current;
+    status.textContent = "Sohbetler yükleniyor…";
+    refresh.disabled = more.disabled = true;
+    try {
+      const page = await request("threads", current.signal, { before: append ? listCursor : null });
+      if (current.signal.aborted) return;
+      const rows = page.threads.map(threadRow);
+      if (append) list.append(...rows);
+      else list.replaceChildren(...rows);
+      listCursor = page.next_cursor;
+      more.hidden = !listCursor;
+      updateSelection();
+      status.textContent = list.children.length
+        ? (bucket === "pending" ? "Bu sohbetlerin alıcı hattı henüz doğrulanmadı." : "")
+        : "Bu kutuda sohbet yok.";
+    } catch (error) {
+      if (current.signal.aborted) return;
+      if (error.message === "auth") {
+        list.replaceChildren();
+        resetThread();
+        more.hidden = true;
+        status.textContent = "WhatsApp gelen kutusunu yetkili KONAK ERP oturumunuzdan açın.";
+      } else {
+        status.textContent = "Sohbetler yüklenemedi. Yeniden deneyin.";
       }
+    } finally {
+      if (!current.signal.aborted) refresh.disabled = more.disabled = false;
     }
   }
 
@@ -96,18 +223,26 @@
     tab.addEventListener("click", () => {
       if (bucket === tab.dataset.bucket) return;
       bucket = tab.dataset.bucket;
-      cursor = null;
-      messages.replaceChildren();
+      listCursor = null;
+      list.replaceChildren();
       more.hidden = true;
+      resetThread();
       for (const item of tabs) item.setAttribute("aria-pressed", String(item === tab));
-      load(true);
+      void loadList();
     });
   }
-  refresh.addEventListener("click", () => load(true));
-  more.addEventListener("click", () => load(false));
+
+  function reload() {
+    if (contact) void openThread(contact);
+    void loadList();
+  }
+
+  refresh.addEventListener("click", reload);
+  more.addEventListener("click", () => loadList(true));
+  older.addEventListener("click", () => openThread(contact, true));
   window.addEventListener("message", (event) => {
     if (event.source === window.parent && event.origin === location.origin &&
-        event.data?.type === "konak-erp-refresh-whatsapp") load(true);
+        event.data?.type === "konak-erp-refresh-whatsapp") reload();
   });
-  load(true);
+  void loadList();
 })();

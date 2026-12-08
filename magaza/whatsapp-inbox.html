@@ -7,17 +7,29 @@
 <title>KONAK ERP | WhatsApp Gelen Kutusu</title>
 <link rel="stylesheet" href="./style.css?v=mobile-1">
 <style>
-.wa-inbox{max-width:920px;margin:0 auto;padding:24px 16px;color:#203a30}
-.wa-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.wa-inbox{max-width:1120px;margin:0 auto;padding:24px 16px;color:#203a30}
+.wa-heading,.wa-message-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .wa-heading h1{margin:0;font-size:clamp(24px,4vw,32px)}
 .wa-inbox button{font:inherit;font-weight:600;color:#1e3c2f;background:white;border:1px solid #bdcec2;border-radius:8px;padding:9px 14px;cursor:pointer}
-.wa-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 8px}
-.wa-tabs button[aria-pressed=true]{background:#1e3c2f;color:#fff;border-color:#1e3c2f}
+.wa-inbox button[aria-pressed=true]{background:#1e3c2f;color:white;border-color:#1e3c2f}
+.wa-inbox button:focus-visible{outline:2px solid #36785b;outline-offset:2px}
 .wa-inbox button:disabled{opacity:.55;cursor:wait}
-.wa-inbox ol{display:grid;gap:10px;padding:0;list-style:none}
-.wa-inbox li{padding:15px;background:#fff;border:1px solid #dce5de;border-radius:10px;overflow-wrap:anywhere}
-.wa-message-meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#4a6256}
-.wa-inbox li p{margin:8px 0 0;white-space:pre-wrap}
+.wa-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 8px}
+.wa-layout{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,2fr);gap:18px;align-items:start}
+.wa-layout section{min-width:0}
+.wa-inbox h2{font-size:1.05rem;margin:0 0 12px;overflow-wrap:anywhere}
+.wa-inbox ol{display:grid;gap:8px;padding:0;list-style:none}
+.wa-inbox li{min-width:0;overflow-wrap:anywhere}
+#threads button{width:100%;text-align:left}
+#threads small,.wa-preview{display:block;margin-top:4px}
+.wa-preview{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
+.wa-conversation{background:#ecf2ed;border:1px solid #dce5de;border-radius:12px;padding:16px}
+.wa-conversation [role=status]:empty,#status:empty{display:none}
+#messages li{width:fit-content;min-width:min(240px,100%);max-width:90%;padding:10px 13px;border:1px solid #dce5de;border-radius:10px;background:white}
+#messages .wa-outbound{justify-self:end;background:#dcf3e2;border-color:#b8d9bf}
+#messages p{margin:6px 0 0;white-space:pre-wrap}
+#messages .wa-message-meta{font-size:.85rem}
+@media(max-width:640px){.wa-layout{grid-template-columns:1fr} #threads{max-height:35vh;overflow:auto}}
 </style>
 </head>
 <body>
@@ -28,10 +40,21 @@
 <button type="button" data-bucket="0501" aria-pressed="false">KONAK ERP · 0501</button>
 <button type="button" data-bucket="pending" aria-pressed="false">Hat doğrulanıyor</button>
 </div>
-<p id="status" role="status">Mesajlar yükleniyor…</p>
-<ol id="messages" aria-label="Gelen WhatsApp mesajları"></ol>
-<button id="more" type="button" hidden>Daha eski mesajlar</button>
+<p id="status" role="status">Sohbetler yükleniyor…</p>
+<div class="wa-layout">
+<section aria-labelledby="threads-title">
+<h2 id="threads-title">Sohbetler</h2>
+<ol id="threads"></ol>
+<button id="more" type="button" hidden>Daha eski sohbetler</button>
+</section>
+<section class="wa-conversation" aria-labelledby="conversation-title">
+<h2 id="conversation-title">Bir sohbet seçin</h2>
+<button id="older" type="button" hidden>Daha eski mesajlar</button>
+<ol id="messages" aria-label="Sohbet mesajları"></ol>
+<p id="history-status" role="status"></p>
+</section>
+</div>
 </main>
-<script src="./whatsapp-inbox.js?v=2" defer></script>
+<script src="./whatsapp-inbox.js?v=3" defer></script>
 </body>
 </html>
