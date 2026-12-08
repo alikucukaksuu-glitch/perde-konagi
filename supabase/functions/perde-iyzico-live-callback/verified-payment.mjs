@@ -11,8 +11,11 @@ export async function verifiedPayment(result, session, token, secret, plans) {
   const expectedPaid = cents(session.amount);
   const shipping = cents(session.order.checkout_shipping_amount);
   const count = result.installment ?? (plans == null ? 1 : null);
+  const tariff = plans?.[String(count)];
+  const family = String(result.cardFamily || '').trim().toLowerCase();
+  const expectedCardTotal = tariff && typeof tariff === 'object' && Object.hasOwn(tariff,family) ? tariff[family] : tariff;
   const allowed = plans == null ? (count === 1 && paid === expectedPaid) :
-    (Number.isInteger(count) && [1,2,3,6,9,12].includes(count) && plans[String(count)] === paid &&
+    (Number.isInteger(count) && [1,2,3,6,9,12].includes(count) && expectedCardTotal === paid &&
       (count <= 3 ? paid === expectedPaid : paid > expectedPaid));
   if (result.status !== 'success' || result.paymentStatus !== 'SUCCESS' || result.fraudStatus !== 1 ||
       result.conversationId !== session.id || result.basketId !== session.order_id ||
