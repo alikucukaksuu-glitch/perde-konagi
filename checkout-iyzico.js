@@ -42,7 +42,7 @@ import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-de
     }
   }).catch(()=>{});
   const errors = {
-    three_ds_not_confirmed:'3D Secure zorunluluğu doğrulanamadığı için ödeme başlatılmadı.',
+    three_ds_policy_unavailable:'iyzico 3D Secure ayarını bildiremedi. Lütfen daha sonra tekrar deneyin.',
     checkout_disabled:'Çevrimiçi ödeme şu anda kapalı.',
     confirmed_email_required:'Ödeme için hesap e-postanızı doğrulayın.',
     invalid_delivery:'Alıcı ve teslimat bilgilerini kontrol edin.',

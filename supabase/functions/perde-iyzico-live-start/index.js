@@ -135,7 +135,7 @@ Deno.serve(async request => {
     const installments = installmentResponse.ok ? await installmentResponse.json() : null;
     const details = installments?.installmentDetails;
     if (installments?.status !== 'success' || !Array.isArray(details) || !details.length ||
-        !details.every(detail => detail?.force3ds === 1)) return reply(503,{error:'three_ds_not_confirmed'});
+        !details.every(detail => [0, 1].includes(detail?.force3ds))) return reply(503,{error:'three_ds_policy_unavailable'});
 
     const orderResponse = await backend('rpc/shop_place_verified_iyzico_order',{
       method:'POST',body:JSON.stringify({p_customer_id:user.id,p_request_id:data.requestId,
@@ -160,7 +160,7 @@ Deno.serve(async request => {
     const address = providerAddress(delivery);
     const payload = JSON.stringify({
       locale:'tr',conversationId:order.transaction_id,basketId:order.order_id,currency:'TRY',price:money(subtotal),
-      paidPrice:money(total),paymentGroup:'PRODUCT',enabledInstallments:[1],forceThreeDS:1,
+      paidPrice:money(total),paymentGroup:'PRODUCT',enabledInstallments:[1],
       callbackUrl:project+'/functions/v1/perde-iyzico-live-callback',
       buyer:{id:user.id,name:delivery.first_name,surname:delivery.surname,identityNumber:idNumber,
         gsmNumber:delivery.phone,email:user.email,registrationAddress:address.address,city:delivery.city,country:'Turkey'},
