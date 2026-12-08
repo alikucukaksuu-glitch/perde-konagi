@@ -34,11 +34,15 @@ function thumbnail(source) {
 
 function productRow(product) {
   const row = document.createElement('li');
-  const src = thumbnail(product.image);
+  const fallback = product.slug === 'bambu-bej-zebra-perde' ? thumbnail('/bambu-bej-1.webp') : null;
+  const src = thumbnail(product.image) || fallback;
   if (src) {
     const img = document.createElement('img');
     img.alt = ''; img.src = src;
-    img.addEventListener('error', () => img.remove(), {once:true});
+    img.addEventListener('error', () => {
+      if (fallback && img.src !== fallback) img.src = fallback;
+      else img.remove();
+    });
     row.append(img);
   }
   const label = document.createElement('div'), name = document.createElement('b'), info = document.createElement('span');
