@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Mağazadan Teslim Numune | Perde Konağı</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.5 Arial, sans-serif; color: #322820; background: #f7f3ed; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 650px; margin: 40px auto; padding: 0 20px 45px; }
+    header { padding: 17px 24px; background: #30271f; color: #fff; font: 700 21px Georgia,serif; }
+    section { padding: 24px; background: white; border: 1px solid #ded4c7; border-radius: 12px; }
+    h1,h2 { font-family: Georgia,serif; line-height: 1.2; }
+    h1 { font-size: 30px; } h2 { font-size: 21px; margin: 24px 0 12px; }
+    dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; } dd { margin: 0; text-align: right; }
+    label { display: block; margin: 12px 0; }
+    input:not([type=checkbox]),textarea { width: 100%; padding: 10px; border: 1px solid #b5a89b; border-radius: 6px; font: inherit; }
+    summary,button { cursor: pointer; } details { margin: 10px 0; } details div { white-space: pre-wrap; }
+    button { background: #67472f; border: 0; color: white; border-radius: 6px; padding: 12px 18px; font: 700 16px Arial,sans-serif; }
+    button:disabled { opacity: .6; } a { color: #62462e; } [hidden] { display: none !important; }
+  </style>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/dist/umd/supabase.js"></script>
+  <script defer src="./numune.js?v=1"></script>
+</head>
+<body>
+<header>PERDE KONAĞI</header>
+<main>
+  <a href="/admin">Yönetim paneli</a>
+  <h1>Mağazadan teslim numune</h1>
+  <p id="status" role="status">Mağaza sahibi yetkisi kontrol ediliyor…</p>
+  <section id="offer" hidden>
+    <h2 id="title"></h2>
+    <dl><dt>1 adet numune</dt><dd id="product"></dd>
+      <dt>Kargo</dt><dd id="shipping"></dd><dt><strong>Ödenecek toplam</strong></dt><dd><strong id="total"></strong></dd></dl>
+    <p><strong>Teslim noktası</strong><br><span id="pickup"></span></p>
+    <form id="form" hidden>
+      <h2>Alıcı ve fatura bilgileri</h2>
+      <label>Ad <input name="name" autocomplete="given-name" maxlength="80" required></label>
+      <label>Soyad <input name="surname" autocomplete="family-name" maxlength="80" required></label>
+      <label>E-posta <input name="email" type="email" readonly></label>
+      <label>Telefon <input name="phone" type="tel" autocomplete="tel" placeholder="05XX XXX XX XX" required></label>
+      <label>T.C. kimlik numarası <input name="identity" inputmode="numeric" autocomplete="off" pattern="[0-9]{11}" maxlength="11" required></label>
+      <label>Fatura ili <input name="city" autocomplete="address-level1" maxlength="80" required></label>
+      <label>Fatura ilçesi <input name="district" autocomplete="address-level2" maxlength="80" required></label>
+      <label>Fatura adresi <textarea name="address" autocomplete="street-address" maxlength="400" required></textarea></label>
+      <details><summary>Ön bilgilendirme formu</summary><div id="disclosure"></div></details>
+      <details><summary>Mesafeli satış sözleşmesi</summary><div id="agreement"></div></details>
+      <label><input name="acknowledged" type="checkbox" required> Siparişe ait ön bilgilendirme formunu ve mesafeli satış sözleşmesini okudum ve onaylıyorum.</label>
+      <button type="submit">iyzico ödeme sayfasına geç</button>
+    </form>
+    <button id="resume" type="button" hidden>Mevcut iyzico ödeme sayfasını aç</button>
+    <p id="feedback" role="status"></p>
+  </section>
+</main>
+</body>
+</html>
