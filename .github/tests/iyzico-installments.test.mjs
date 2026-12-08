@@ -118,3 +118,12 @@ test('checkout freezes provider prices, includes delivery, and completes one fin
   assert.equal(email.attachments.length,2);
   assert.ok(sent);
 });
+
+test('long terms reconcile the exact price for the card family when tariffs differ',async()=>{
+  const other=details.map(p=>p.installmentNumber===6?{...p,totalPrice:7000}:p);
+  const tariffs=installmentTotals([{...group(),cardFamilyName:'World'},{...group(other),cardFamilyName:'Paraf'}],base);
+  assert.deepEqual(tariffs[6],{world:687292,paraf:700000});
+  assert.equal(await verifiedPayment({...result(6,700000),cardFamily:'PARAF'},session,token,secret,tariffs),true);
+  assert.equal(await verifiedPayment({...result(6,700000),cardFamily:'World'},session,token,secret,tariffs),false);
+  assert.equal(await verifiedPayment(result(6,700000),session,token,secret,tariffs),false);
+});

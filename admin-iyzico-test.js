@@ -57,7 +57,7 @@ import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-de
       }
       if (Array.isArray(data.installmentQuotes)) {
         const details = data.installmentQuotes.map(row => ({
-          installmentPrices: row.plans.map(plan => ({installmentNumber:plan.count, totalPrice:plan.total}))
+          cardFamilyName:row.family, installmentPrices: row.plans.map(plan => ({installmentNumber:plan.count, totalPrice:plan.total}))
         }));
         const verified = Object.keys(installmentTotals(details, Math.round(data.referenceAmount * 100))).map(Number);
         const line = document.createElement('p');
