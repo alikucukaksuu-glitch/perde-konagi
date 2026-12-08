@@ -40,9 +40,15 @@ import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-de
     try {
       const data = await request('live_connection_check', {});
       if (!data.connectionVerified) throw Error('Canlı iyzico bağlantısı doğrulanamadı.');
-      liveStatus.textContent = data.threeDsRequired
-        ? 'Canlı bağlantı doğrulandı. 650 TL sorgusunda 3D Secure zorunlu.'
-        : 'Canlı bağlantı doğrulandı. 650 TL sorgusunda 3D Secure zorunluluğu doğrulanamadı.';
+      let policy = '3D Secure ayarı doğrulanamadı.';
+      if (data.threeDsRequired) {
+        policy = '3D Secure zorunlu.';
+      } else if (data.optional > 0 && data.unconfirmed === 0) {
+        policy = data.required > 0
+          ? '3D Secure bazı taksit gruplarında zorunlu, diğerlerinde isteğe bağlı.'
+          : '3D Secure isteğe bağlı.';
+      }
+      liveStatus.textContent = 'Canlı bağlantı doğrulandı. 650 TL sorgusunda ' + policy;
       if (Number.isInteger(data.installmentRows)) {
         liveStatus.textContent += ' Kart numarası belirtilmeden ' + data.installmentRows +
           ' taksit grubu döndü. Zorunlu: ' + data.required + ', isteğe bağlı: ' + data.optional +
