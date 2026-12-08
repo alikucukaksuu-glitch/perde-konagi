@@ -85,7 +85,7 @@
 .header-layout .header-icons{gap:0}
 .header-layout .icon-link{width:30px}
 }
-@media(max-width:850px){
+@media(max-width:960px){
 .site-header{top:29px}
 .header-layout{display:flex;min-height:77px;justify-content:space-between}
 .header-layout>.brand{margin:0;filter:none}
@@ -136,7 +136,7 @@
 .hero-search-results a{display:block;padding:12px 17px;color:#302a24;font-size:13px;border-bottom:1px solid #eee6dc}
 .hero-search-results a:hover,.hero-search-results a:focus{background:#f1e7d9}
 .hero-search-results p{margin:0;padding:13px 17px;color:#655b50;font-size:13px}
-@media(max-width:850px){.hero-search-wrap{top:103px;width:min(690px,calc(100% - 32px))}.hero-search{height:46px}}
+@media(max-width:960px){.hero-search-wrap{top:103px;width:min(690px,calc(100% - 32px))}.hero-search{height:46px}}
 @media(max-width:590px){.hero-search-wrap{top:95px;width:calc(100% - 30px)}.hero-search{height:43px}.hero-search input{font-size:12px;padding:0 11px}.hero-search button{width:43px}.hero-search button svg{width:20px;height:20px}}
 </style>
 <link rel="stylesheet" href="campaign-storefront.css?v=20261108-multi-3"><link rel="stylesheet" href="support-bot.css?v=20261208-badge-spacing-2"><style>
@@ -149,6 +149,103 @@
 @keyframes pk-ticker-slide{to{transform:translateX(-50%)}}
 @media(max-width:590px){.top-line.pk-ticker{height:29px;min-height:29px}.pk-ticker-track{animation-duration:40s}.pk-ticker-item{font-size:10px}.pk-ticker-group{gap:19px;padding-right:19px}}
 @media(prefers-reduced-motion:reduce){.pk-ticker-track{animation:none}}
+/* Installment campaign alongside the existing home hero. */
+.home-campaign {
+  position:relative;
+  display:grid;
+  place-content:center;
+  justify-items:center;
+  min-width:0;
+  padding:36px 24px;
+  overflow:hidden;
+  background:radial-gradient(ellipse at 48% 44%,#6d1625,#3a0a13 61%,#24070d);
+  color:#fff4e5;
+  text-align:center;
+}
+.home-campaign-brand {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  margin:0 0 16px;
+  color:#f8d99b;
+  font:700 14px/1.3 Georgia,serif;
+  letter-spacing:.2em;
+}
+.home-campaign-brand::before,.home-campaign-brand::after {
+  content:"";
+  width:22px;
+  height:1px;
+  background:#c69858;
+}
+.home-campaign-title {
+  margin:0;
+  font:700 clamp(25px,3.2vw,46px)/1 Georgia,serif;
+}
+.home-campaign-number {
+  display:block;
+  padding-inline:.08em;
+  color:#f9cc6d;
+  font-size:clamp(112px,13vw,202px);
+  line-height:.87;
+  letter-spacing:-.07em;
+  text-shadow:0 2px #a36721,0 4px #925312,0 7px #5c2a09,0 12px 20px #160305;
+}
+.home-campaign-ribbon {
+  display:block;
+  margin-top:8px;
+  padding:.18em .65em;
+  border:1px solid #e9b85e;
+  border-radius:8px 2px;
+  background:linear-gradient(155deg,#fff2c9,#d79b43 54%,#f9df9e);
+  color:#3a0f0c;
+  box-shadow:0 5px 12px #1a0408;
+}
+.home-campaign-offer {
+  display:block;
+  margin:12px 0 0;
+  color:#f8d99b;
+  font-size:.51em;
+  letter-spacing:.26em;
+}
+.home-campaign-cta {
+  display:inline-flex;
+  align-items:center;
+  gap:12px;
+  min-height:46px;
+  margin-top:20px;
+  padding:10px 23px;
+  border:1px solid #ffe7ac;
+  border-radius:24px;
+  background:linear-gradient(#ffe9b1,#e2ac54);
+  color:#39150b;
+  font-size:15px;
+  font-weight:700;
+}
+.home-campaign-cta:hover {background:#fff0c8}
+.home-campaign-cta:focus-visible {outline:2px solid white;outline-offset:4px}
+.home-campaign-terms {
+  max-width:33ch;
+  margin:13px 0 0;
+  font-size:13px;
+  line-height:1.45;
+}
+@media(min-width:961px) {
+  .home-showcase {
+    display:grid;
+    grid-template-columns:clamp(290px,33%,540px) minmax(0,1fr);
+  }
+  .home-showcase .hero {grid-column:2;grid-row:1}
+  .home-campaign {
+    grid-column:1;
+    grid-row:1;
+    padding:126px 32px 58px;
+    border-right:5px solid #d6a04f;
+    border-radius:0 0 19% 0 / 0 0 24% 0;
+  }
+  .home-showcase {background:#4a423c}
+}
+
 </style><link rel="preload" as="image" href="perde-konagi-hero-banner.jpg" fetchpriority="high">
 <link rel="stylesheet" href="premium-footer.css?v=shared-storefront-20261205"><script src="site-maintenance.js?v=customer-maintenance-20261111-3"></script></head>
 <body>
@@ -184,6 +281,7 @@
 </nav>
 </header>
 <main>
+<div class="home-showcase">
 <section class="hero" id="anasayfa" aria-label="Perde Konağı özel ölçü perde">
 <div class="hero-photo" role="img" aria-label="Aydınlık salonda uygulanan zebra perde"></div>
 <div class="hero-search-wrap" role="search">
@@ -209,6 +307,18 @@
 </div></div></div>
 <div class="hero-dots" aria-hidden="true"><span></span><span></span><span></span></div>
 </section>
+<section class="home-campaign" aria-labelledby="home-campaign-title">
+<p class="home-campaign-brand">PERDE KONAĞI</p>
+<h2 class="home-campaign-title" id="home-campaign-title">
+<span class="sr-only">12 aya varan taksit fırsatı</span>
+<span aria-hidden="true"><span class="home-campaign-number">12</span>
+<span class="home-campaign-ribbon">TAKSİT</span>
+<span class="home-campaign-offer">FIRSATI</span></span>
+</h2>
+<a class="home-campaign-cta" href="#koleksiyonlar">Alışverişe Başla <span aria-hidden="true">→</span></a>
+<p class="home-campaign-terms">Uygun kredi kartlarına 12 aya varan taksit. Taksit seçenekleri ve varsa vade farkı ödeme ekranında gösterilir.</p>
+</section>
+</div>
 <section class="section" id="koleksiyonlar">
 <div class="container"><div class="section-heading"><h2 class="heading-ornament">Koleksiyonlarımız</h2><p>Farklı ihtiyaçlara ve tarza uygun modern perde koleksiyonlarımızı keşfedin.</p></div>
 <div class="category-grid">
