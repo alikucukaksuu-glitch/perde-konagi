@@ -1,3 +1,4 @@
+import {installmentTotals} from './installments.mjs';
 import {describeOptions} from './item-details.mjs';
 import {termsVersion, disclosure, agreement} from './terms.js';
 import {sampleQuote, sampleTerms, sampleTermsVersion} from './pickup-sample.mjs';
@@ -39,7 +40,8 @@ function documents(delivery, items, subtotal, shipping, total, offer) {
     ...items.map(line => [offer?.title || line.slug, describeOptions(line.options)].filter(Boolean).join(' · ') + ' · ' +
       line.quantity + ' adet · birim ' + money(line.unit_cents) + ' TL'),
     'Ürünler: ' + money(subtotal) + ' TL · Kargo: ' + money(shipping) + ' TL · Toplam: ' + money(total) + ' TL',
-    'Ödeme yöntemi: iyzico kartlı ödeme'
+    'Ödeme yöntemi: iyzico kartlı ödeme',
+    ...(offer ? [] : ['Sipariş bedeline kargo dahildir. Kartınıza sunulan 2 ve 3 taksit peşin fiyatınadır. Uzun vadede toplam ve taksit tutarı ödeme onayından önce iyzico ekranında gösterilir.'])
   ].join('\n');
   const terms = offer ? sampleTerms(offer) : {disclosure, agreement};
   return {p_disclosure:receipt + '\n\n' + terms.disclosure, p_agreement:receipt + '\n\n' + terms.agreement};
@@ -74,7 +76,9 @@ Deno.serve(async request => {
   try {
     const configResponse = await backend('shop_checkout_config?select=checkout_enabled,iyzico_owner_pilot&id=eq.1');
     const config = configResponse.ok ? (await configResponse.json())[0] : null;
-    const customerCheckout = productionEnabled && config?.checkout_enabled === true;
+    const maintenance = await backend('site_maintenance?id=eq.1&select=enabled');
+    const maintenanceRows = maintenance.ok ? await maintenance.json() : [];
+    const customerCheckout = productionEnabled && config?.checkout_enabled === true && maintenanceRows[0]?.enabled === false;
     const pilot = pilotRequested && config?.iyzico_owner_pilot === true;
     if (!customerCheckout && !pilot && !pickupRequested) return request.method === 'GET'
       ? reply(200,{enabled:false}) : reply(503,{error:'checkout_disabled'});
@@ -177,6 +181,8 @@ Deno.serve(async request => {
     if (installments?.status !== 'success' || !Array.isArray(details) || !details.length ||
         !details.every(detail => [0, 1].includes(detail?.force3ds))) return reply(503,{error:'three_ds_policy_unavailable'});
 
+    const plans = offer ? {1:total} : installmentTotals(details, total);
+    if (plans[1] !== total) return reply(503,{error:'installment_quote_unavailable'});
     const orderDelivery = offer ? {...delivery,fulfillment:'store_pickup',billing_address:providerAddress(delivery),
       address:offer.pickup_address,city:'İstanbul',district:'Gaziosmanpaşa',postal:''} : delivery;
     const orderResponse = await backend('rpc/shop_place_verified_iyzico_order',{
@@ -190,7 +196,7 @@ Deno.serve(async request => {
 
     const claim = await backend('shop_iyzico_checkout_sessions?on_conflict=transaction_id',{
       method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},
-      body:JSON.stringify({transaction_id:order.transaction_id,owner_pilot:pilot || pickupRequested})
+      body:JSON.stringify({transaction_id:order.transaction_id,owner_pilot:pilot || pickupRequested,installment_totals_cents:plans})
     });
     if (!claim.ok) return reply(502,{error:'payment_session_failed'});
     if (!(await claim.json()).length) {
@@ -201,14 +207,16 @@ Deno.serve(async request => {
     }
     const address = providerAddress(delivery);
     const payload = JSON.stringify({
-      locale:'tr',conversationId:order.transaction_id,basketId:order.order_id,currency:'TRY',price:money(subtotal),
-      paidPrice:money(total),paymentGroup:'PRODUCT',enabledInstallments:[1],
+      locale:'tr',conversationId:order.transaction_id,basketId:order.order_id,currency:'TRY',price:money(total),
+      paidPrice:money(total),paymentGroup:'PRODUCT',enabledInstallments:Object.keys(plans).map(Number),
       callbackUrl:project+'/functions/v1/perde-iyzico-live-callback',
       buyer:{id:user.id,name:delivery.first_name,surname:delivery.surname,identityNumber:idNumber,
         gsmNumber:delivery.phone,email:user.email,registrationAddress:address.address,city:delivery.city,country:'Turkey'},
       shippingAddress:offer ? {contactName:delivery.name,city:'İstanbul',country:'Turkey',address:offer.pickup_address} : address,billingAddress:address,
       basketItems:items.map((item,i)=>({id:String(i+1),name:offer?.title || item.slug,category1:'Perde',
-        itemType:'PHYSICAL',price:money(item.unit_cents*item.quantity)}))
+        itemType:'PHYSICAL',price:money(item.unit_cents*item.quantity)})).concat(shipping > 0 ? [{
+        id:'shipping',name:'Kargo',category1:'Teslimat',itemType:'VIRTUAL',price:money(shipping)
+      }] : [])
     });
     const nonce = crypto.randomUUID();
     const {key,hash} = await signature(secret,nonce+endpoint+payload);

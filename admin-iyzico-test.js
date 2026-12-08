@@ -1,3 +1,4 @@
+import {installmentTotals} from './supabase/functions/perde-iyzico-live-start/installments.mjs';
 import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-details.mjs';
 (() => {
   'use strict';
@@ -54,9 +55,19 @@ import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-de
           ' taksit grubu döndü. Zorunlu: ' + data.required + ', isteğe bağlı: ' + data.optional +
           ', geçerli 3DS bilgisi bulunmayan: ' + data.unconfirmed + '.';
       }
+      if (Array.isArray(data.installmentQuotes)) {
+        const details = data.installmentQuotes.map(row => ({
+          installmentPrices: row.plans.map(plan => ({installmentNumber:plan.count, totalPrice:plan.total}))
+        }));
+        const verified = Object.keys(installmentTotals(details, Math.round(data.referenceAmount * 100))).map(Number);
+        const line = document.createElement('p');
+        line.textContent = 'Bu tutar için doğrulanan seçenekler: ' +
+          (verified.map(n => n === 1 ? 'Tek çekim' : n + ' taksit').join(', ') || 'Yok');
+        liveStatus.append(line);
+      }
       for (const row of data.installmentQuotes || []) {
         const line = document.createElement('div');
-        const plans = row.plans.map(plan => plan.count + ' çekim/taksit ' + Number(plan.total).toLocaleString('tr-TR',{style:'currency',currency:'TRY'}));
+        const plans = row.plans.map(plan => (plan.count === 1 ? 'Tek çekim ' : plan.count + ' taksit ') + Number(plan.total).toLocaleString('tr-TR',{style:'currency',currency:'TRY'}));
         line.textContent = (row.family || 'Kart grubu') + ' · ' + plans.join(' / ');
         liveStatus.append(line);
       }
