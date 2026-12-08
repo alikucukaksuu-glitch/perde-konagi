@@ -58,7 +58,7 @@ async function isOwner(request) {
 function sandboxRequest(conversationId) {
   const address = {contactName: 'Sandbox Tester', city: 'Istanbul', country: 'Turkey', address: 'Test adresi', zipCode: '34000'};
   return {
-    locale: 'tr', conversationId, ...fixture, paymentGroup: 'PRODUCT', enabledInstallments: [1],
+    locale: 'tr', conversationId, ...fixture, paymentGroup: 'PRODUCT', enabledInstallments: [1], forceThreeDS: 1,
     callbackUrl: project + '/functions/v1/perde-iyzico-sandbox?action=callback',
     buyer: {
       id: 'sandbox-buyer', name: 'Sandbox', surname: 'Tester', identityNumber: '74300864791',
