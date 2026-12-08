@@ -43,6 +43,11 @@ import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-de
       liveStatus.textContent = data.threeDsRequired
         ? 'Canlı bağlantı doğrulandı. 650 TL sorgusunda 3D Secure zorunlu.'
         : 'Canlı bağlantı doğrulandı. 650 TL sorgusunda 3D Secure zorunluluğu doğrulanamadı.';
+      if (Number.isInteger(data.installmentRows)) {
+        liveStatus.textContent += ' Kart numarası belirtilmeden ' + data.installmentRows +
+          ' taksit grubu döndü. Zorunlu: ' + data.required + ', isteğe bağlı: ' + data.optional +
+          ', geçerli 3DS bilgisi bulunmayan: ' + data.unconfirmed + '.';
+      }
     } catch (error) {
       liveStatus.textContent = error.message;
     } finally {
