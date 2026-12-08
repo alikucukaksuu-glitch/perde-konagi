@@ -74,7 +74,7 @@ function openProductEditor(p){
  setText('product-edit-slug','Ürün kodu: '+p.slug);
  el('product-edit-title').value=p.title;
  el('product-edit-price').value=String(p.price_per_sqm);
- el('product-edit-installment-limit').value=p.iyzico_installment_limit??'';
+ el('product-edit-cash-price-badge').checked=p.show_cash_price_installment_badge===true;
  el('product-edit-active').checked=Boolean(p.is_active);
  setText('product-save-feedback','');
  el('product-editor').showModal();
@@ -103,9 +103,9 @@ el('product-edit-form').addEventListener('submit',async event=>{
  const title=el('product-edit-title').value.trim(),price=Number(el('product-edit-price').value),active=el('product-edit-active').checked;
  if(title.length<5||title.length>160||!Number.isFinite(price)||price<1||price>100000){setText('product-save-feedback','Geçerli ürün adı ve birim fiyat giriniz.');return}
  const button=el('product-editor-save');button.disabled=true;setText('product-save-feedback','Kaydediliyor…');
- const limit=el('product-edit-installment-limit').value;
+ const showBadge=el('product-edit-cash-price-badge').checked;
  try{
-  const {data,error}=await client.from('shop_products').update({title,price_per_sqm:price,is_active:active,iyzico_installment_limit:limit?Number(limit):null}).eq('slug',editingProductSlug).select('slug,title,collection,price_per_sqm,is_active,visibility,iyzico_installment_limit').single();
+  const {data,error}=await client.from('shop_products').update({title,price_per_sqm:price,is_active:active,show_cash_price_installment_badge:showBadge}).eq('slug',editingProductSlug).select('slug,title,collection,price_per_sqm,is_active,visibility,show_cash_price_installment_badge').single();
   if(error||!data)throw error||new Error('Kayıt doğrulanamadı');
   const index=products.findIndex(p=>p.slug===editingProductSlug);if(index<0)throw new Error('Ürün listesi değişti');
   products[index]=data;renderProducts();message('✓ '+data.title+' güncellendi. Yeni sepette sunucu fiyatı kullanılacak.');
@@ -123,7 +123,7 @@ let coords=points.map((v,i)=>[45+i*539/29,192-v/max*172]);const shape=document.c
 for(let i of [0,7,14,21,29]){const t=document.createElementNS(svg.namespaceURI,'text');t.setAttribute('x',coords[i][0]);t.setAttribute('y','219');t.setAttribute('font-size','11');t.setAttribute('text-anchor','middle');t.setAttribute('fill','#82796f');t.textContent=labels[i];svg.append(t)}
 target.append(svg);if(!points.some(Boolean))target.append(node('p','Henüz ödenmiş sipariş olmadığından grafik sıfır gösteriyor.','empty-text'))}
 function renderReports(s){const holder=el('report-stats');holder.replaceChildren();[['Toplam Sipariş',orders.length],['Onaylı Ödeme',s.real.length],['Bugünkü Satış',money(s.totalDay)],['Aylık Ciro',money(s.totalMonth)]].forEach(([label,value])=>{const card=node('div','','stat-card');const body=node('div','','stat-body');body.append(node('span',label),node('strong',value));card.append(body);holder.append(card)});renderChart('sales-chart');renderChart('reports-chart')}
-async function loadData(){message('Güncel bilgiler yükleniyor…');const queries=await Promise.all([client.from('shop_orders').select('id,customer_id,status,total_amount,created_at').order('created_at',{ascending:false}).limit(500),client.from('shop_order_items').select('order_id,product_slug,product_title,quantity,line_total').limit(1000),client.from('shop_products').select('slug,title,collection,price_per_sqm,is_active,visibility,iyzico_installment_limit').order('title'),client.from('product_reviews').select('id,display_name,product_slug,rating,comment,status,created_at').order('created_at',{ascending:false}).limit(500)]);
+async function loadData(){message('Güncel bilgiler yükleniyor…');const queries=await Promise.all([client.from('shop_orders').select('id,customer_id,status,total_amount,created_at').order('created_at',{ascending:false}).limit(500),client.from('shop_order_items').select('order_id,product_slug,product_title,quantity,line_total').limit(1000),client.from('shop_products').select('slug,title,collection,price_per_sqm,is_active,visibility,show_cash_price_installment_badge').order('title'),client.from('product_reviews').select('id,display_name,product_slug,rating,comment,status,created_at').order('created_at',{ascending:false}).limit(500)]);
 const names=['siparişler','sipariş kalemleri','ürünler','yorumlar'];let errors=queries.map((q,i)=>q.error?names[i]+': '+q.error.message:'').filter(Boolean);[orders,orderItems,products,reviews]=queries.map(q=>q.data||[]);renderOrders();renderProduction();renderProducts();renderReviews();renderTopProducts();renderCustomers();renderReports(stats());message(errors.length?'Bazı veriler yüklenemedi: '+errors.join(' · '):'Satış ve sipariş verileri güncellendi.')}
 el('global-search').addEventListener('input',event=>{
  const term=event.target.value;
@@ -136,7 +136,7 @@ el('global-search').addEventListener('input',event=>{
  field.dispatchEvent(new Event('input',{bubbles:true}));
 });
 async function renderImportedProducts(){
- const {data,error}=await client.from('shop_products').select('slug,title,collection,price_per_sqm,is_active,visibility,iyzico_installment_limit').order('title');
+ const {data,error}=await client.from('shop_products').select('slug,title,collection,price_per_sqm,is_active,visibility,show_cash_price_installment_badge').order('title');
  if(error)throw error;
  products=data;renderProducts();
 }

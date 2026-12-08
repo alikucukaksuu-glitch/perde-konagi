@@ -174,7 +174,8 @@ function refreshSummary(){
 }
 function reset(){
  clearImages();current=null;
- for(const id of ['ps-name','ps-price','ps-installment-limit','ps-short','ps-desc','ps-seo-title','ps-seo-desc','ps-stock','ps-production-min','ps-production-max']){const field=$(id);if(field)field[field.isContentEditable?'innerHTML':'value']=''}
+ ps-cash-price-badge.checked=false;
+ for(const id of ['ps-name','ps-price','ps-short','ps-desc','ps-seo-title','ps-seo-desc','ps-stock','ps-production-min','ps-production-max']){const field=$(id);if(field)field[field.isContentEditable?'innerHTML':'value']=''}
  $('ps-category').value='zebra';$('ps-variant-rows').replaceChildren();applyPliseConfig();applyWoodConfig();applyTulConfig();applyGuideSettings();
  for(const [id,value] of [['ps-minw',50],['ps-maxw',280],['ps-minh',50],['ps-maxh',280]])$(id).value=value;
  $('ps-sale-enabled').checked=true;$('ps-summary-date').textContent='—';$('ps-page-title').textContent='Yeni Ürün Ekle';$('ps-crumb').textContent='Yeni Ürün Ekle';
@@ -190,14 +191,14 @@ async function open(slug){
  $('product-index').hidden=true;$('ps-studio').hidden=false;
  if(slug){
   feedback('Ürün bilgileri yükleniyor…');
-  const [{data:p,error:e},{data:d,error:f}]=await Promise.all([sb.from('shop_products').select('slug,title,collection,price_per_sqm,is_active,visibility,updated_at,iyzico_installment_limit').eq('slug',slug).single(),sb.from('shop_product_details').select('*').eq('slug',slug).maybeSingle()]);
+  const [{data:p,error:e},{data:d,error:f}]=await Promise.all([sb.from('shop_products').select('slug,title,collection,price_per_sqm,is_active,visibility,updated_at,show_cash_price_installment_badge').eq('slug',slug).single(),sb.from('shop_product_details').select('*').eq('slug',slug).maybeSingle()]);
   if(e||f||!p){feedback('Ürün bilgileri yüklenemedi: '+(e?.message||f?.message||'Kayıt bulunamadı'));return}
   current=p;
   $('ps-name').readOnly=true;$('ps-category').disabled=true;
   $('ps-mode-banner').textContent='MEVCUT ÜRÜNÜ DÜZENLİYORSUNUZ: '+p.title+' — Ayrı bir ürün oluşturmak için aşağıdaki butonu kullanın.';
   $('ps-mode-banner').className='ps-mode-banner editing';
   $('ps-copy-new').hidden=false;$('ps-delete-product').hidden=false;
-  $('ps-installment-limit').value=p.iyzico_installment_limit??'';
+  $('ps-installment-limit').value=p.show_cash_price_installment_badge??'';
   $('ps-name').value=p.title;$('ps-price').value=p.price_per_sqm;$('ps-category').value=p.collection;if(p.collection==='plise'){const {data:pc,error:pcError}=await sb.from('plise_product_config').select('*').eq('slug',slug).maybeSingle();if(pcError)feedback('Plise ayarları okunamadı: '+pcError.message);applyPliseConfig(pc||pliseDefaults)}if(p.collection==='ahsap-jaluzi'){const {data:wc,error:wcError}=await sb.from('wood_blind_product_config').select('*').eq('slug',slug).maybeSingle();if(wcError)feedback('Ahşap jaluzi ayarları yüklenemedi: '+wcError.message);applyWoodConfig(wc||woodDefaults)}if(p.collection==='tul'){const {data:tc,error:te}=await sb.from('tul_product_config').select('*').eq('slug',slug).maybeSingle();if(te)feedback('Tül ayarları okunamadı: '+te.message);applyTulConfig(tc||tulDefaults)}syncCategory();
   const {data:guides,error:guidesError}=await sb.from('shop_product_guides').select('*').eq('slug',slug).maybeSingle();if(guidesError)feedback('Rehber kayıtları okunamadı: '+guidesError.message);applyGuideSettings(guides);
   $('ps-production-min').value=d?.production_min_days??'';$('ps-production-max').value=d?.production_max_days??'';
@@ -266,7 +267,7 @@ async function save(force){
  const slug=current?.slug||slugify(data.title);
  if(!slug||slug.length<3){busy=false;feedback('Ürün adı geçerli bir kod oluşturamıyor.');['ps-publish','ps-save-draft'].forEach(id=>$(id).disabled=false);return}
  const limit=$('ps-installment-limit').value;
- const product={slug,title:data.title,collection:$('ps-category').value,price_per_sqm:data.price,iyzico_installment_limit:limit?Number(limit):null,is_active:status==='published'&&$('ps-sale-enabled').checked,visibility:status};
+ const product={slug,title:data.title,collection:$('ps-category').value,price_per_sqm:data.price,show_cash_price_installment_badge:showBadge,is_active:status==='published'&&$('ps-sale-enabled').checked,visibility:status};
  let justCreated=false;
  try{
   if(!current){
@@ -289,7 +290,7 @@ async function save(force){
   if(data.plise){const {error:pliseError}=await sb.from('plise_product_config').upsert({slug,...data.plise},{onConflict:'slug'});if(pliseError)throw pliseError;}
   const record={slug,production_min_days:data.productionMin,production_max_days:data.productionMax,short_description:cleanText($('ps-short').value),description_html:window.PKDescriptionFormat.normalize($('ps-desc').innerHTML),image_paths:stored,variant_options:variants(),measurement_options:data.m,seo_title:cleanText($('ps-seo-title').value),seo_description:cleanText($('ps-seo-desc').value),stock_qty:data.stock,display_status:status,updated_at:new Date().toISOString()};
   const {error:detailsError}=await sb.from('shop_product_details').upsert(record,{onConflict:'slug'});if(detailsError)throw detailsError;
-  const {error:publishError}=await sb.from('shop_products').update({is_active:product.is_active,visibility:status,iyzico_installment_limit:product.iyzico_installment_limit}).eq('slug',slug);if(publishError)throw publishError;
+  const {error:publishError}=await sb.from('shop_products').update({is_active:product.is_active,visibility:status,show_cash_price_installment_badge:product.show_cash_price_installment_badge}).eq('slug',slug);if(publishError)throw publishError;
   // Shared product images must never be deleted when another product is edited.
   originalPaths=[...stored];
   current={...product,updated_at:record.updated_at};

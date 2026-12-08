@@ -5,12 +5,11 @@ function quoteCents(value) {
 }
 
 // The hosted form enables counts across all card families. Short terms must be at par everywhere.
-export function installmentTotals(details, baseCents, maximumInstallments = 12) {
+export function installmentTotals(details, baseCents) {
   if (!Array.isArray(details) || !details.length || !Number.isSafeInteger(baseCents) || baseCents <= 0) return {};
   if (details.some(row => !Array.isArray(row?.installmentPrices) || !row.installmentPrices.length)) return {};
   const totals = {};
   for (const count of [1, 2, 3, 6, 9, 12]) {
-    if (count > maximumInstallments) break;
     const offers = details.flatMap(row => row.installmentPrices
       .filter(plan => plan?.installmentNumber === count)
       .map(plan => ({family:String(row.cardFamilyName || '').trim().toLowerCase(), amount:quoteCents(plan.totalPrice)})));
