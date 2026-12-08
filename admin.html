@@ -298,7 +298,20 @@
 <section class="view" id="view-messages" hidden><div class="section-heading"><h2>İletişim Mesajları</h2><p>Perde Konağı iletişim formundan gelen talepler.</p></div><div class="panel section-pad"><div class="cm-toolbar"><label><span class="sr-only">Mesaj durumu</span><select id="cm-status"><option value="all">Tüm Mesajlar</option><option value="new">Yeni</option><option value="read">Okundu</option><option value="closed">Kapandı</option></select></label><button id="cm-refresh" type="button">↻ Yenile</button></div><p id="contact-message-feedback" role="status"></p><div id="cm-list" class="cm-list"></div></div></section>
 <section class="view" id="view-settings" hidden>
 <div class="section-heading"><h2>Ayarlar</h2><p>Mağaza görünürlüğü, bakım çalışmaları ve yönetici hesabını buradan yönetin.</p></div>
-<div class="pk-settings-grid">
+<div class="pk-settings-grid"><section class="pk-settings-card" id="pk-countdown-settings">
+<div class="pk-settings-heading"><div><h3>Kampanya Sayacı</h3><p>Mağaza sayfalarının üst şeridini yönetin.</p></div></div>
+<form id="pk-countdown-form">
+<fieldset disabled style="border:0;padding:0;margin:0;min-width:0;display:grid;gap:12px">
+<label><input type="checkbox" name="enabled"> Sayacı göster</label>
+<label for="pk-countdown-message">Sol tarafta gösterilecek metin</label>
+<input class="ps-input" id="pk-countdown-message" name="message" type="text" maxlength="140" required>
+<label for="pk-countdown-end">Bitiş tarihi ve saati (Türkiye saati)</label>
+<input class="ps-input" id="pk-countdown-end" name="ends_at" type="datetime-local" step="60">
+<div class="pk-settings-actions"><button type="submit" class="pk-settings-btn">Sayaç Ayarlarını Kaydet</button></div>
+</fieldset>
+<p class="pk-settings-feedback" role="status" aria-live="polite"></p>
+</form>
+</section>
 <section class="pk-settings-card">
 <div class="pk-settings-heading"><div><h3>Site Bakım Modu</h3><p>Geliştirme yaparken ziyaretçilere özel bir bakım ekranı gösterin.</p></div><span class="pk-settings-tag" id="pk-maint-state">Durum kontrol ediliyor</span></div>
 <div class="pk-settings-preview"><span aria-hidden="true">⚙</span><b>PERDE KONAĞI</b><p>Sitemizde şu anda bakım çalışması yapılıyor. Çok yakında yeniden hizmetinizdeyiz.</p></div>
@@ -344,4 +357,4 @@
 </div></section>
 </main></div></div>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/dist/umd/supabase.js"></script>
-<script defer src="product-page-url.js?v=1"></script><script defer src="admin.js?v=urun-taksit-rozeti-1"></script><script defer src="description-format.js?v=20261108-markdown-fix-1"></script><script defer src="product-studio.js?v=urun-taksit-rozeti-1"></script><script defer src="campaign-manager.js?v=20261108-final-4"></script><script type="module" src="admin-orders.js?v=taksit-20261208"></script><script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script><script defer src="admin-reports.js?v=20261108-r1"></script><script defer src="admin-messages.js?v=contact-feedback-20261118"></script><script defer src="admin-settings.js?v=maintenance-only-20261109-3"></script><script defer src="admin-qnbpay.js?v=taksit-20261208"></script><script defer src="admin-fulfillment.js?v=money-fields-20261118"></script><script defer src="admin-fulfillment-readiness.js?v=20261118-1"></script><script defer src="admin-fulfillment-jobs.js?v=20261118-1"></script><script defer src="admin-integration-hub.js?v=iyzico-20261206"></script><script type="module" src="admin-iyzico-test.js?v=taksit-bin-20261208"></script></body></html>
+<script defer src="product-page-url.js?v=1"></script><script defer src="admin.js?v=urun-taksit-rozeti-1"></script><script defer src="description-format.js?v=20261108-markdown-fix-1"></script><script defer src="product-studio.js?v=urun-taksit-rozeti-1"></script><script defer src="campaign-manager.js?v=20261108-final-4"></script><script type="module" src="admin-orders.js?v=taksit-20261208"></script><script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script><script defer src="admin-reports.js?v=20261108-r1"></script><script defer src="admin-messages.js?v=contact-feedback-20261118"></script><script defer src="admin-settings.js?v=maintenance-only-20261109-3"></script><script defer src="admin-campaign-countdown.js?v=1"></script><script defer src="admin-qnbpay.js?v=taksit-20261208"></script><script defer src="admin-fulfillment.js?v=money-fields-20261118"></script><script defer src="admin-fulfillment-readiness.js?v=20261118-1"></script><script defer src="admin-fulfillment-jobs.js?v=20261118-1"></script><script defer src="admin-integration-hub.js?v=iyzico-20261206"></script><script type="module" src="admin-iyzico-test.js?v=taksit-bin-20261208"></script></body></html>
