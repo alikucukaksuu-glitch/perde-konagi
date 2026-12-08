@@ -48,11 +48,17 @@ import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-de
           ? '3D Secure bazı taksit gruplarında zorunlu, diğerlerinde isteğe bağlı.'
           : '3D Secure isteğe bağlı.';
       }
-      liveStatus.textContent = 'Canlı bağlantı doğrulandı. 650 TL sorgusunda ' + policy;
+      liveStatus.textContent = 'Canlı bağlantı doğrulandı. ' + (data.referenceAmount || 650).toLocaleString('tr-TR') + ' TL sorgusunda ' + policy;
       if (Number.isInteger(data.installmentRows)) {
         liveStatus.textContent += ' Kart numarası belirtilmeden ' + data.installmentRows +
           ' taksit grubu döndü. Zorunlu: ' + data.required + ', isteğe bağlı: ' + data.optional +
           ', geçerli 3DS bilgisi bulunmayan: ' + data.unconfirmed + '.';
+      }
+      for (const row of data.installmentQuotes || []) {
+        const line = document.createElement('div');
+        const plans = row.plans.map(plan => plan.count + ' çekim/taksit ' + Number(plan.total).toLocaleString('tr-TR',{style:'currency',currency:'TRY'}));
+        line.textContent = (row.family || 'Kart grubu') + ' · ' + plans.join(' / ');
+        liveStatus.append(line);
       }
     } catch (error) {
       liveStatus.textContent = error.message;
