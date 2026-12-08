@@ -3,7 +3,7 @@ import {checkoutSummary} from './site-ici-odeme.mjs';
 const base='https://rwylhxrtggsicieuyjrm.supabase.co';
 const apiKey='sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA';
 const sandbox=base+'/functions/v1/perde-iyzico-sandbox?action=direct_';
-const fixtures={axess:'5526080000000006',limit:'4111111111111129'};
+const fixtures={bonus:'5400360000000003',axess:'5526080000000006',limit:'4111111111111129'};
 const year=String(new Date().getFullYear()+4).slice(-2);
 const money=cents=>new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(cents/100)+' TL';
 const sample={type:'zebra',quantity:1,quote:{title:'Bambu Bej Zebra Perde'},productImage:'bambu-bej-1.webp',
@@ -66,6 +66,13 @@ function showSummary(view) {
   part('total').textContent=money(view.total);
 }
 function fixtureId() {const raw=$('number').value.replace(/\s/g,'');return Object.keys(fixtures).find(k=>fixtures[k]===raw);}
+function reflectCard() {
+  const number=$('number').value.replace(/\D/g,'');
+  document.querySelector('.pk-dots').textContent='•••• •••• •••• '+(number.length===16?number.slice(-4):'••••');
+  const owner=document.querySelector('.pk-card-last span');
+  owner.lastChild.textContent=$('holder').value.trim().toLocaleUpperCase('tr-TR') || 'AD SOYAD';
+  document.querySelector('.pk-card-last > span:last-child').textContent=$('expiry').value || 'AA/YY';
+}
 function cancelPlans() {
   version++;prices=undefined;$('plans').replaceChildren();$('plans-label').hidden=true;
   if (summary) part('total').textContent=money(summary.total);
@@ -99,7 +106,7 @@ function fill(id) {
   $('holder').value='SANDBOX TEST';$('number').value=fixtures[id].match(/.{4}/g).join(' ');
   $('expiry').value='12 / '+year;$('cvv').value='123';
   $('number').setCustomValidity('');$('expiry').setCustomValidity('');$('cvv').setCustomValidity('');$('holder').setCustomValidity('');
-  void loadPlans();
+  reflectCard();void loadPlans();
 }
 function validate() {
   $('number').setCustomValidity(fixtureId()?'':'Bu testte “Test kartını doldur” seçeneğini kullanın.');
@@ -132,7 +139,7 @@ async function submit(event) {
   sessionStorage.setItem(attemptKey,id);
   try {
     const data=await request(sandbox+'start',{...cartBody(),fixture,attempt:id,count,base:summary.total,expected});
-    $('cvv').value='';$('number').value='';openBank(data.challenge);
+    $('cvv').value='';$('number').value='';reflectCard();openBank(data.challenge);
   } catch(e) {
     if(e.reason==='bank_declined') {sessionStorage.removeItem(attemptKey);feedback(e.message);working=false;part('pay').disabled=false;return;}
     if(['quote_changed','invalid_fixture','plans_unavailable','owner_required','test_cart_quote_failed'].includes(e.reason)){
@@ -149,7 +156,7 @@ async function resultPage(id) {
   const box=document.createElement('section');box.className='pk-receipt';box.setAttribute('role','status');
   const title=document.createElement('h2'),message=document.createElement('p'),link=document.createElement('a');
   title.textContent='Test sonucu kontrol ediliyor…';box.append(title,message,link);
-  document.querySelector('.pk-grid').replaceWith(box);part('tools').replaceChildren();
+  document.querySelector('.pk-grid').replaceWith(box);part('tools').replaceChildren();document.querySelector('.pk-test-note').remove();
   try {
     const r=await request(sandbox+'result',{attempt:id});
     const done=['failed','paid'].includes(r.stage);
@@ -179,6 +186,7 @@ async function init() {
   cart=readCart();coupon=cart[0]===sample?'':localStorage.getItem('pkCouponCode') || '';
   for(const button of document.querySelectorAll('[data-fixture]')) button.addEventListener('click',()=>fill(button.dataset.fixture));
   $('card-form').addEventListener('submit',submit);
+  $('card-form').addEventListener('input',reflectCard);
   $('number').addEventListener('input',event=>{const input=event.target;input.setCustomValidity('');input.value=(input.value.replace(/\D/g,'').slice(0,16).match(/.{1,4}/g)||[]).join(' ');void loadPlans();});
   $('expiry').addEventListener('input',event=>{const input=event.target;input.setCustomValidity('');input.value=input.value.replace(/\D/g,'').slice(0,4).replace(/^(\d{2})(\d+)/,'$1 / $2');});
   for(const id of ['cvv','holder']) $(id).addEventListener('input',e=>e.target.setCustomValidity(''));

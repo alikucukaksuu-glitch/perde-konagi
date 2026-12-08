@@ -2,7 +2,7 @@ import {installmentTotals} from '../perde-iyzico-live-start/installments.mjs';
 import {inCents} from './result.mjs';
 
 // Only published iyzico sandbox fixtures are accepted. The browser sends their names.
-const fixtures = new Map([['axess','5526080000000006'],['limit','4111111111111129']]);
+const fixtures = new Map([['bonus','5400360000000003'],['axess','5526080000000006'],['limit','4111111111111129']]);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const money = cents => (cents / 100).toFixed(2);
 const collection = 'shop_iyzico_sandbox_receipts';
