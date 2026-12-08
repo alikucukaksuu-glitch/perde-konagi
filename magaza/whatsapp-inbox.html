@@ -30,6 +30,9 @@
 #messages p{margin:6px 0 0;white-space:pre-wrap}
 #messages .wa-message-meta{font-size:.85rem}
 @media(max-width:640px){.wa-layout{grid-template-columns:1fr} #threads{max-height:35vh;overflow:auto}}
+#reply-form:not([hidden]){display:grid;gap:8px;margin-top:12px}
+#reply-form textarea{width:100%;min-height:76px;resize:vertical;font:inherit;border:1px solid #bdcec2;border-radius:8px;padding:8px}
+#reply-form button{justify-self:start}
 </style>
 </head>
 <body>
@@ -52,9 +55,15 @@
 <button id="older" type="button" hidden>Daha eski mesajlar</button>
 <ol id="messages" aria-label="Sohbet mesajları"></ol>
 <p id="history-status" role="status"></p>
+<form id="reply-form" hidden>
+<label for="reply-text">Cevabınız</label>
+<textarea id="reply-text" maxlength="4096" required></textarea>
+<button id="reply-submit" type="submit">Gönder</button>
+</form>
+<p id="reply-status" role="status"></p>
 </section>
 </div>
 </main>
-<script src="./whatsapp-inbox.js?v=3" defer></script>
+<script src="./whatsapp-inbox.js?v=4" defer></script>
 </body>
 </html>
