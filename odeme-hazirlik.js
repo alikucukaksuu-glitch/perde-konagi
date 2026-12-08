@@ -3,6 +3,7 @@
 const $=id=>document.getElementById(id);
 const money=n=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(n);
 let lines=[],sum=0,serverVerified=false;
+const pilotCart=window.pkOwnerPilotCart;
 let policy={free_shipping_threshold:2000,shipping_provider:'DHL eCommerce (MNG Kargo)',shipping_fee_under_threshold:null};
 function renderShipping(data){
   const threshold=Number(data.free_shipping_threshold),eligible=lines.length>0&&sum>=threshold;
@@ -15,7 +16,7 @@ function renderShipping(data){
 }
 function renderCart(){
  let cart=[];
- try{cart=JSON.parse(localStorage.getItem('perdeKonagiCartV1')||'[]')}catch{}
+ try{cart=pilotCart||JSON.parse(localStorage.getItem('perdeKonagiCartV1')||'[]')}catch{}
  lines=Array.isArray(cart)?cart.filter(x=>x?.quote&&Number.isFinite(Number(x.quote.unit_total))&&Number.isInteger(x.quantity)&&x.quantity>0&&x.quantity<=20):[];
  renderSummary();renderShipping(policy);
 }
@@ -51,9 +52,9 @@ window.addEventListener('pk-quote-verified',event=>{
 });
 window.addEventListener('pk-quote-invalidated',()=>{serverVerified=false});
 window.addEventListener('storage',event=>{
- if(event.storageArea!==localStorage||!['perdeKonagiCartV1','pkCouponCode',null].includes(event.key))return;
+ if(pilotCart||event.storageArea!==localStorage||!['perdeKonagiCartV1','pkCouponCode',null].includes(event.key))return;
  serverVerified=false;renderCart();
  window.dispatchEvent(new Event('pk-checkout-cart-changed'));
 });
 renderCart();loadShippingPolicy();
-const keys=['name','phone','email','city','district','postal','address'];try{const saved=JSON.parse(localStorage.getItem('pkCheckoutAddressDraft')||'null');if(saved&&typeof saved==='object')for(const k of keys)if(typeof saved[k]==='string')$(k).value=saved[k]}catch{}$('invoice-type').addEventListener('change',()=>{const corp=$('invoice-type').value==='corporate';$('corporate').hidden=!corp;$('individual').hidden=corp;for(const id of ['company','tax-office','tax-number'])$(id).required=corp});$('different-invoice').addEventListener('change',()=>{$('invoice-address-wrap').hidden=!$('different-invoice').checked;$('invoice-address').required=$('different-invoice').checked});$('checkout-form').addEventListener('submit',e=>{e.preventDefault();if(!lines.length){$('message').textContent='Önce sepete ürün ekleyin.';return}if($('save-address').checked){const draft={};for(const k of keys)draft[k]=$(k).value;localStorage.setItem('pkCheckoutAddressDraft',JSON.stringify(draft))}else localStorage.removeItem('pkCheckoutAddressDraft');$('message').textContent='Teslimat bilgileriniz kontrol edildi.'})})();
+const keys=['name','phone','email','city','district','postal','address'];try{const saved=JSON.parse(localStorage.getItem('pkCheckoutAddressDraft')||'null');if(saved&&typeof saved==='object')for(const k of keys)if(typeof saved[k]==='string')$(k).value=saved[k]}catch{}$('invoice-type').addEventListener('change',()=>{const corp=$('invoice-type').value==='corporate';$('corporate').hidden=!corp;$('individual').hidden=corp;for(const id of ['company','tax-office','tax-number'])$(id).required=corp});$('different-invoice').addEventListener('change',()=>{$('invoice-address-wrap').hidden=!$('different-invoice').checked;$('invoice-address').required=$('different-invoice').checked});$('checkout-form').addEventListener('submit',e=>{e.preventDefault();if(!lines.length){$('message').textContent='Önce sepete ürün ekleyin.';return}if(!pilotCart&&$('save-address').checked){const draft={};for(const k of keys)draft[k]=$(k).value;localStorage.setItem('pkCheckoutAddressDraft',JSON.stringify(draft))}else if(!pilotCart)localStorage.removeItem('pkCheckoutAddressDraft');$('message').textContent='Teslimat bilgileriniz kontrol edildi.'})})();
