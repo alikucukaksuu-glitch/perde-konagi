@@ -116,18 +116,34 @@ Deno.serve(async request => {
   });
   try {
     if (!await isOwner(request)) return reply(403, {error: 'owner_required'});
-    if (action === 'live_connection_check') {
+    if (action === 'live_connection_check' || action === 'live_card_installments') {
+      let price = 6000;
+      let binNumber;
+      if (action === 'live_card_installments') {
+        const input = await request.json().catch(() => null);
+        if (typeof input?.binNumber !== 'string' || !/^\d{8}$/.test(input.binNumber) ||
+            typeof input.price !== 'number' || !/^\d{1,8}(?:\.\d{1,2})?$/.test(String(input.price)) || input.price <= 0)
+          return reply(400, {error: 'invalid_installment_lookup'});
+        price = input.price;
+        binNumber = input.binNumber;
+      }
       const liveApiKey = Deno.env.get('PERDE_IYZICO_LIVE_API_KEY')?.trim();
       const liveSecret = Deno.env.get('PERDE_IYZICO_LIVE_SECRET_KEY')?.trim();
       if (!liveApiKey || !liveSecret) return reply(503, {error: 'live_credentials_missing'});
       if (liveApiKey.startsWith('sandbox-')) return reply(422, {error: 'sandbox_key_in_live_slot'});
       const check = await callIyzico('/payment/iyzipos/installment',
-        {locale:'tr', conversationId:crypto.randomUUID(), price:6000},
+        {locale:'tr', conversationId:crypto.randomUUID(), price, binNumber},
         liveApiKey, liveSecret, 'https://api.iyzipay.com');
       if (check.status !== 'success')
         return reply(422, {error: 'live_connection_rejected', providerCode: String(check.errorCode || '').slice(0, 24)});
       const details = check.installmentDetails;
       const rows = Array.isArray(details) ? details : [];
+      if (action === 'live_card_installments') {
+        return reply(200, {price, cards: rows.map(row => ({
+          family: row.cardFamilyName, bank: row.bankName, type: row.cardType,
+          plans: (row.installmentPrices || []).map(plan => ({count: plan.installmentNumber, total: plan.totalPrice}))
+        }))});
+      }
       const required = rows.filter(row => row?.force3ds === 1).length;
       const optional = rows.filter(row => row?.force3ds === 0).length;
       return reply(200, {

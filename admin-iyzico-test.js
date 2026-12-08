@@ -13,6 +13,7 @@ import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-de
   const client = window.supabase.createClient(base, key);
   let reference;
   const errors = {
+    invalid_installment_lookup: 'Kartın ilk 8 hanesini ve geçerli bir sepet tutarını girin.',
     test_cart_quote_failed: 'Sepetteki ürün veya kargo tutarı sunucudan doğrulanamadı.',
     live_credentials_missing: 'Canlı iyzico anahtarları sunucuda bulunamadı.',
     sandbox_key_in_live_slot: 'Canlı anahtar alanında Sandbox anahtarı var.',
@@ -30,7 +31,7 @@ import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-de
       body: JSON.stringify(body)
     });
     const payload = await response.json();
-    if (!response.ok) throw Error(errors[payload.error] || ((action === 'live_connection_check' ? 'Canlı bağlantı sorgusu başarısız. Kod: ' : 'iyzico testi başlatılamadı. Kod: ') + (payload.providerCode || response.status)));
+    if (!response.ok) throw Error(errors[payload.error] || ((action === 'live_connection_check' || action === 'live_card_installments' ? 'Canlı bağlantı sorgusu başarısız. Kod: ' : 'iyzico testi başlatılamadı. Kod: ') + (payload.providerCode || response.status)));
     return payload;
   }
   const liveCheck = document.getElementById('pk-iyzico-live-check');
@@ -75,6 +76,35 @@ import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-de
       liveStatus.textContent = error.message;
     } finally {
       liveCheck.disabled = false;
+    }
+  });
+  const cardCheck = document.getElementById('pk-iyzico-bin-check');
+  cardCheck?.addEventListener('click', async () => {
+    const binNumber = document.getElementById('pk-iyzico-bin').value.trim();
+    const price = document.getElementById('pk-iyzico-bin-amount').valueAsNumber;
+    const output = document.getElementById('pk-iyzico-bin-status');
+    if (!/^\d{8}$/.test(binNumber) || !Number.isFinite(price) || price <= 0) {
+      output.textContent = errors.invalid_installment_lookup;
+      return;
+    }
+    cardCheck.disabled = true;
+    output.textContent = 'iyzico’dan karta özel taksitler sorgulanıyor…';
+    try {
+      const {cards} = await request('live_card_installments', {binNumber, price});
+      const types = {CREDIT_CARD: 'Kredi kartı', DEBIT_CARD: 'Banka kartı', PREPAID_CARD: 'Ön ödemeli kart'};
+      const currency = new Intl.NumberFormat('tr-TR', {style: 'currency', currency: 'TRY'});
+      output.textContent = cards.length ? '' : 'iyzico bu kart ve tutar için seçenek döndürmedi.';
+      for (const card of cards) {
+        const line = document.createElement('span');
+        const label = [card.bank, card.family, types[card.type] || card.type].filter(Boolean).join(' · ');
+        const plans = card.plans.map(plan => (Number(plan.count) === 1 ? 'Tek çekim' : plan.count + ' taksit') + ' ' + currency.format(plan.total));
+        line.textContent = [label, plans.join(' / ') || 'Taksit seçeneği dönmedi.'].filter(Boolean).join(' — ');
+        output.append(line, document.createElement('br'));
+      }
+    } catch (error) {
+      output.textContent = error.message;
+    } finally {
+      cardCheck.disabled = false;
     }
   });
   async function startTest(useCart) {
