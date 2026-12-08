@@ -1,3 +1,4 @@
+import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-details.mjs';
 import {checkoutSummary} from './site-ici-odeme.mjs';
 import {maintenanceCheckoutMode} from './checkout-maintenance.mjs';
 
@@ -28,7 +29,7 @@ function readCart() {
   } catch { /* An empty test basket uses the example product. */ }
   return storefront ? [] : [sample];
 }
-function cartBody() {return {items:cart.map(({type,quantity,options})=>({type,quantity,options})),coupon_code:coupon};}
+function cartBody() {return {items:cart.map(checkoutLine),coupon_code:coupon};}
 async function request(url,payload) {
   const session=auth && (await auth.auth.getSession()).data.session;
   if (!session) throw Error(messages.owner_required);
