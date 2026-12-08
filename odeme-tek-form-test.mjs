@@ -176,6 +176,10 @@ async function init() {
   document.head.insertBefore(doc.querySelector('#checkout-style'),$('single-style'));
   $('mount').replaceChildren(doc.querySelector('.pk-screen'));
   const test=clone('test-note');document.querySelector('.pk-steps').after(test);
+  const front=document.querySelector('.pk-card');
+  const preview=clone('card-preview').firstElementChild;
+  front.replaceWith(preview);
+  preview.querySelector('.pk-card-faces').prepend(front);
   part('fields').replaceWith(clone('card-fields'));part('tools').replaceChildren();
   const pay=part('pay');pay.type='submit';pay.setAttribute('form','card-form');
   auth=window.supabase?.createClient(base,apiKey);

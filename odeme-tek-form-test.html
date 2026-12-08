@@ -10,6 +10,19 @@ body {margin:0;color:#41392e;font:15px/1.45 "Segoe UI",Arial,sans-serif;backgrou
 .pk-field input,.pk-field select {box-sizing:border-box;min-width:0;min-height:44px;margin-top:5px;padding:10px 11px;background:white;color:#29251f;border:1px solid #d9d3ca;border-radius:6px;font:inherit;font-size:16px}
 .pk-field input:focus,.pk-field select:focus {outline:2px solid #876343;outline-offset:1px}
 .pk-screen .pk-fields {gap:10px}.pk-screen .pk-card {width:100%;max-height:164px}
+.pk-card-preview {perspective:1000px}
+.pk-card-faces {position:relative;transform-style:preserve-3d;transition:transform .42s ease-in-out}
+.pk-box:has(#cvv:focus) .pk-card-faces {transform:rotateY(180deg)}
+.pk-card-faces > * {-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.pk-card-faces > .pk-card {transform:rotateY(0deg)}
+.pk-card-back {position:absolute;inset:0;overflow:hidden;border-radius:14px;transform:rotateY(180deg);
+  background:linear-gradient(122deg,#32271f,#624c39 57%,#87694f);color:white}
+.pk-card-back::before {content:"";position:absolute;inset:13% 0 auto;height:23%;background:#251f1c}
+.pk-signature {position:absolute;inset:49% 7% auto;height:24%;border-radius:3px;
+  display:flex;align-items:center;justify-content:flex-end;padding-right:8px;
+  background:repeating-linear-gradient(-12deg,#e1d6c4 0 2px,#f2eadd 2px 5px)}
+.pk-cvv-mark {padding:2px 8px;border:1px solid #ad9579;border-radius:4px;background:#fff9f0;color:#503925;font-size:12px;font-weight:600}
+@media(prefers-reduced-motion:reduce){.pk-card-faces {transition:none}}
 .pk-screen .pk-tools {display:block}.pk-screen .pk-tools .pk-link {margin-inline:4px}
 .pk-test-note {font-size:12px;text-align:center;color:#5d5147;padding:8px}
 .pk-test-note button {margin-left:6px}.pk-screen .pk-note {line-height:1.5}.pk-screen .pk-note a {color:#624630}
@@ -21,6 +34,11 @@ body {margin:0;color:#41392e;font:15px/1.45 "Segoe UI",Arial,sans-serif;backgrou
 .pk-screen .pk-head {padding:12px 0}.pk-screen .pk-head p {margin-top:3px}.pk-screen .pk-steps {padding:10px 0}}
 </style></head><body>
 <div id="mount"><p role="status">Ödeme ekranı açılıyor…</p></div>
+<template id="card-preview">
+ <div class="pk-card-preview" aria-hidden="true"><div class="pk-card-faces">
+  <div class="pk-card-back"><div class="pk-signature"><span class="pk-cvv-mark">CVV · •••</span></div></div>
+ </div></div>
+</template>
 <template id="card-fields">
  <form class="pk-fields" id="card-form" autocomplete="off">
   <label class="pk-field">Kart üzerindeki isim<input id="holder" required maxlength="70" placeholder="Ad Soyad" autocomplete="off"></label>
@@ -35,5 +53,5 @@ body {margin:0;color:#41392e;font:15px/1.45 "Segoe UI",Arial,sans-serif;backgrou
 <template id="test-note"><div class="pk-test-note">Test ortamı · Yalnızca örnek kart kullanın.
  <button class="pk-link" type="button" data-fixture="bonus">Test kartını doldur</button><button class="pk-link" type="button" data-fixture="limit">Limit hatasını dene</button></div></template>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/dist/umd/supabase.js"></script>
-<script type="module" src="./odeme-tek-form-test.mjs?v=2"></script>
+<script type="module" src="./odeme-tek-form-test.mjs?v=3"></script>
 </body></html>
