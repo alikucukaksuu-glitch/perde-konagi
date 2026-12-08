@@ -149,103 +149,118 @@
 @keyframes pk-ticker-slide{to{transform:translateX(-50%)}}
 @media(max-width:590px){.top-line.pk-ticker{height:29px;min-height:29px}.pk-ticker-track{animation-duration:40s}.pk-ticker-item{font-size:10px}.pk-ticker-group{gap:19px;padding-right:19px}}
 @media(prefers-reduced-motion:reduce){.pk-ticker-track{animation:none}}
-/* Installment campaign alongside the existing home hero. */
+/* The artwork is extracted from the approved campaign panel. Controls and terms stay in HTML. */
 .home-campaign {
   position:relative;
+  isolation:isolate;
   display:grid;
-  place-content:center;
   justify-items:center;
-  min-width:0;
-  padding:36px 24px;
-  overflow:hidden;
-  background:radial-gradient(ellipse at 48% 44%,#6d1625,#3a0a13 61%,#24070d);
+  padding:24px 0 32px;
+  background:radial-gradient(ellipse at 53% 49%,#65111c,#410a11 64%,#29070b);
   color:#fff4e5;
   text-align:center;
 }
-.home-campaign-brand {
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:12px;
-  margin:0 0 16px;
-  color:#f8d99b;
-  font:700 14px/1.3 Georgia,serif;
-  letter-spacing:.2em;
+.home-campaign-content {
+  width:min(92%, 420px);
+  min-width:0;
 }
-.home-campaign-brand::before,.home-campaign-brand::after {
-  content:"";
-  width:22px;
-  height:1px;
-  background:#c69858;
-}
-.home-campaign-title {
+.home-campaign-art {
+  position:relative;
   margin:0;
-  font:700 clamp(25px,3.2vw,46px)/1 Georgia,serif;
+  container-type:inline-size;
 }
-.home-campaign-number {
+.home-campaign-art img {
   display:block;
-  padding-inline:.08em;
-  color:#f9cc6d;
-  font-size:clamp(112px,13vw,202px);
-  line-height:.87;
-  letter-spacing:-.07em;
-  text-shadow:0 2px #a36721,0 4px #925312,0 7px #5c2a09,0 12px 20px #160305;
+  width:100%;
+  height:auto;
+  mask-image:linear-gradient(to right,transparent,#000 3%,#000 98%,transparent),
+    linear-gradient(to bottom,transparent,#000 2.2%,#000 96%,transparent);
+  mask-composite:intersect;
 }
-.home-campaign-ribbon {
-  display:block;
-  margin-top:8px;
-  padding:.18em .65em;
-  border:1px solid #e9b85e;
-  border-radius:8px 2px;
-  background:linear-gradient(155deg,#fff2c9,#d79b43 54%,#f9df9e);
-  color:#3a0f0c;
-  box-shadow:0 5px 12px #1a0408;
-}
-.home-campaign-offer {
-  display:block;
-  margin:12px 0 0;
-  color:#f8d99b;
-  font-size:.51em;
-  letter-spacing:.26em;
+.home-campaign-eligibility {
+  position:absolute;
+  top:29.1%;
+  left:49.5%;
+  width:84%;
+  transform:translate(-50%,-50%);
+  color:#35130c;
+  font:700 4.65cqw/1 Georgia,serif;
+  white-space:nowrap;
 }
 .home-campaign-cta {
   display:inline-flex;
   align-items:center;
-  gap:12px;
-  min-height:46px;
-  margin-top:20px;
-  padding:10px 23px;
-  border:1px solid #ffe7ac;
-  border-radius:24px;
-  background:linear-gradient(#ffe9b1,#e2ac54);
+  justify-content:center;
+  gap:.75em;
+  width:min(100%,310px);
+  min-height:48px;
+  margin:7px auto 0;
+  padding:12px 20px;
+  border:1px solid #edbd61;
+  border-radius:50px;
+  background:linear-gradient(#fff0bb 0%,#f2c875 52%,#d3953b 100%);
+  box-shadow:inset 0 1px 2px #fff6d7,0 0 15px #f8ac4940,0 3px 8px #210500a0;
   color:#39150b;
-  font-size:15px;
+  font-size:clamp(16px,1.4vw,23px);
   font-weight:700;
 }
 .home-campaign-cta:hover {background:#fff0c8}
 .home-campaign-cta:focus-visible {outline:2px solid white;outline-offset:4px}
 .home-campaign-terms {
-  max-width:33ch;
-  margin:13px 0 0;
-  font-size:13px;
+  margin:14px auto 0;
+  font-size:clamp(12px,1vw,16px);
   line-height:1.45;
 }
 @media(min-width:961px) {
   .home-showcase {
     display:grid;
-    grid-template-columns:clamp(290px,33%,540px) minmax(0,1fr);
+    position:relative;
   }
-  .home-showcase .hero {grid-column:2;grid-row:1}
+  .home-showcase > .hero,.home-showcase > .home-campaign {grid-area:1 / 1}
+  .home-showcase .hero::before {
+    background:linear-gradient(180deg,#19130d66,#20190f36 40%,#20190f55 78%,#18120d78);
+  }
+  .home-showcase .hero-search-wrap {
+    left:53%;
+    width:min(760px,38%);
+  }
+  .home-showcase .hero-content {
+    width:38%;
+    margin-inline:36% auto;
+    padding-inline:0;
+  }
+  .home-showcase .hero h1 {font-size:clamp(34px,3.8vw,67px)}
   .home-campaign {
-    grid-column:1;
-    grid-row:1;
-    padding:126px 32px 58px;
-    border-right:5px solid #d6a04f;
-    border-radius:0 0 19% 0 / 0 0 24% 0;
+    z-index:4;
+    pointer-events:none;
+    justify-self:start;
+    justify-items:start;
+    align-content:start;
+    width:40%;
+    padding:clamp(78px,10svh,114px) 0 67px;
+    background:none;
   }
-  .home-showcase {background:#4a423c}
+  .home-campaign-cta {pointer-events:auto}
+  .home-campaign::before,.home-campaign::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:-2;
+    background:linear-gradient(125deg,#66431e,#f6cd74 36%,#8f5b26 55%,#ffedbb 75%,#b27931 95%);
+    clip-path:polygon(0 0,100% 0,89% 11%,83% 23%,81% 34%,82% 45%,85% 58%,88% 70%,86% 82%,81% 91%,72% 100%,0 100%);
+    clip-path:shape(from 0 0,line to 100% 0,curve to 83% 25% with 91% 8% / 85% 16%,curve to 87% 64% with 77% 40% / 86% 51%,curve to 72% 100% with 93% 83% / 79% 95%,line to 0 100%,close);
+  }
+  .home-campaign::after {
+    right:clamp(8px,1.6vw,27px);
+    z-index:-1;
+    background:radial-gradient(ellipse at 55% 49%,#690f1a,#430910 59%,#2b080d);
+  }
+  .home-campaign-content {
+    width:min(75%,492px,calc((100svh - 210px)*.86));
+    min-width:min(68%,280px);
+    margin-left:clamp(18px,2.3vw,46px);
+  }
 }
-
 </style><link rel="preload" as="image" href="perde-konagi-hero-banner.jpg" fetchpriority="high">
 <link rel="stylesheet" href="premium-footer.css?v=shared-storefront-20261205"><script src="site-maintenance.js?v=customer-maintenance-20261111-3"></script></head>
 <body>
@@ -308,15 +323,15 @@
 <div class="hero-dots" aria-hidden="true"><span></span><span></span><span></span></div>
 </section>
 <section class="home-campaign" aria-labelledby="home-campaign-title">
-<p class="home-campaign-brand">PERDE KONAĞI</p>
-<h2 class="home-campaign-title" id="home-campaign-title">
-<span class="sr-only">12 aya varan taksit fırsatı</span>
-<span aria-hidden="true"><span class="home-campaign-number">12</span>
-<span class="home-campaign-ribbon">TAKSİT</span>
-<span class="home-campaign-offer">FIRSATI</span></span>
+<div class="home-campaign-content">
+<h2 class="home-campaign-art" id="home-campaign-title">
+<span class="sr-only">Uygun kredi kartlarına 12 aya varan taksit fırsatı</span>
+<img src="perde-konagi-taksit-kampanyasi.jpg" width="492" height="571" alt="">
+<span class="home-campaign-eligibility" aria-hidden="true">UYGUN KREDİ KARTLARINA</span>
 </h2>
 <a class="home-campaign-cta" href="#koleksiyonlar">Alışverişe Başla <span aria-hidden="true">→</span></a>
-<p class="home-campaign-terms">Uygun kredi kartlarına 12 aya varan taksit. Taksit seçenekleri ve varsa vade farkı ödeme ekranında gösterilir.</p>
+<p class="home-campaign-terms">Taksit seçenekleri ve varsa vade farkı ödeme ekranında gösterilir.</p>
+</div>
 </section>
 </div>
 <section class="section" id="koleksiyonlar">
