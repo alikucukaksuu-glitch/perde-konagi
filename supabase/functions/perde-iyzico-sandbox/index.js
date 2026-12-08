@@ -1,4 +1,5 @@
 import {installmentTotals} from '../perde-iyzico-live-start/installments.mjs';
+import {directSandbox} from './direct.mjs';
 import {verifiedPayment, cents as verifiedCents} from '../perde-iyzico-live-callback/verified-payment.mjs';
 import {classify, inCents} from './result.mjs';
 const sandbox = 'https://sandbox-api.iyzipay.com';
@@ -117,7 +118,8 @@ Deno.serve(async request => {
     headers: {'content-type': 'text/plain;charset=utf-8', 'cache-control': 'no-store'}
   });
   try {
-    if (!await isOwner(request)) return reply(403, {error: 'owner_required'});
+    if (action !== 'direct_callback' && !await isOwner(request)) return reply(403, {error: 'owner_required'});
+    if (action?.startsWith('direct_')) return await directSandbox({request,action,reply,sign,callIyzico,sandboxStorage,sandboxRequest,quoteTestCart});
     if (action === 'live_connection_check' || action === 'live_card_installments') {
       let price = 6000;
       let binNumber;
