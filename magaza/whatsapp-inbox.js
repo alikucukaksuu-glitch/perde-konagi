@@ -10,6 +10,10 @@
   const older = element("older");
   const refresh = element("refresh");
   const historyStatus = element("history-status");
+  const replyForm = element("reply-form");
+  const replyText = element("reply-text");
+  const replySubmit = element("reply-submit");
+  const replyStatus = element("reply-status");
   const title = element("conversation-title");
   const tabs = [...document.querySelectorAll("[data-bucket]")];
   const formatter = new Intl.DateTimeFormat("tr-TR", {
@@ -45,13 +49,17 @@
     const session = auth && (await auth.getSession()).data?.session;
     if (!org || !session?.access_token) throw new Error("auth");
     const url = new URL("https://rwylhxrtggsicieuyjrm.supabase.co/functions/v1/konak-whatsapp-erp/" + path);
-    const params = { org, bucket: requestedBucket, contact: options.contact, before: options.before };
+    const params = { org, bucket: requestedBucket, contact: options.contact, before: options.before, id: options.id };
     for (const [key, value] of Object.entries(params)) {
       if (value != null) url.searchParams.set(key, value);
     }
     const response = await fetch(url, {
       method: options.method || "GET",
-      headers: { Authorization: "Bearer " + session.access_token },
+      headers: {
+        Authorization: "Bearer " + session.access_token,
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+      },
+      body: options.body ? JSON.stringify(options.body) : undefined,
       cache: "no-store", redirect: "error",
       signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
     });
@@ -143,6 +151,66 @@
     }
   }
 
+  async function loadReplyAvailability(current, selected) {
+    if (bucket === "pending") return;
+    replyStatus.textContent = "Manuel cevap durumu kontrol ediliyor…";
+    try {
+      const data = await request("manual-reply", current.signal, { contact: selected });
+      if (current.signal.aborted) return;
+      replyForm.hidden = data.state !== "ready";
+      replyStatus.textContent = ({
+        rate_unverified: "Manuel gönderim kapalı. Bu hattın Netgsm servis ücreti doğrulanmayı bekliyor.",
+        window_closed: "Manuel cevap için müşterinin son 24 saat içinde bu hatta yazmış olması gerekiyor.",
+        unsupported: "Bu sohbette manuel cevap kullanılamıyor.",
+        ready: "",
+      })[data.state] ?? "Manuel cevap şu anda kullanılamıyor.";
+    } catch (error) {
+      if (!current.signal.aborted) replyStatus.textContent = error.message === "auth"
+        ? "Manuel cevap için ERP şirket sahibi yetkisi gerekiyor."
+        : "Manuel cevap durumu kontrol edilemedi.";
+    }
+  }
+
+  replyForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const current = threadController;
+    const selected = contact;
+    const body = replyText.value.trim();
+    if (!current || !selected || !body || replySubmit.disabled) return;
+    const id = crypto.randomUUID();
+    replySubmit.disabled = replyText.disabled = true;
+    replyStatus.textContent = "Cevap Netgsm’e iletiliyor…";
+    try {
+      let data = await request("manual-reply", current.signal, { contact: selected, method: "POST", body: { id, body } });
+      for (let attempt = 0; data.state === "pending" && attempt < 20; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        if (current.signal.aborted) return;
+        data = await request("manual-reply", current.signal, { contact: selected, id });
+      }
+      if (current.signal.aborted) return;
+      if (data.state === "accepted") {
+        replyText.value = "";
+        replyStatus.textContent = "Netgsm cevabı kabul etti. Mesaj, gönderim kaydı geldiğinde sohbette görünecek.";
+      } else if (data.state === "rejected") {
+        replyStatus.textContent = "Netgsm cevabı reddetti.";
+      } else if (data.state === "window_closed" || data.state === "rate_unverified") {
+        await loadReplyAvailability(current, selected);
+      } else {
+        replyForm.hidden = true;
+        replyStatus.textContent = "Gönderim sonucu belirsiz. Tekrar göndermeden önce sohbet geçmişini kontrol edin.";
+      }
+    } catch {
+      if (!current.signal.aborted) {
+        replyForm.hidden = true;
+        replyStatus.textContent = "Gönderim sonucu doğrulanamadı. Tekrar göndermeden önce sohbet geçmişini kontrol edin.";
+      }
+    } finally {
+      if (!current.signal.aborted) replySubmit.disabled = replyText.disabled = false;
+    }
+  });
+
+
+
   function resetThread() {
     threadController?.abort();
     contact = null;
@@ -153,6 +221,10 @@
     title.textContent = "Bir sohbet seçin";
     historyStatus.textContent = "";
     older.hidden = true;
+    replyForm.hidden = true;
+    replyText.value = "";
+    replySubmit.disabled = replyText.disabled = false;
+    replyStatus.textContent = "";
     updateSelection();
   }
 
@@ -175,7 +247,10 @@
       messageCursor = page.next_cursor;
       older.hidden = !messageCursor;
       renderMessages();
-      if (!append) void loadHistory(current, selected);
+      if (!append) {
+        void loadHistory(current, selected);
+        void loadReplyAvailability(current, selected);
+      }
     } catch {
       if (!current.signal.aborted) {
         if (!append) resetThread();
