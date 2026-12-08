@@ -7,7 +7,14 @@ import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-de
   const ownerPilot = new URL(location.href).searchParams.get('iyzico-pilot') === '1';
   const url = base + '/functions/v1/perde-iyzico-live-start' + (ownerPilot ? '?owner_pilot=1' : '');
   const key = 'sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA';
-  if (!root || !start || !status || !window.supabase) return;
+  const notice = field('storefront-payment-notice');
+  function showUnavailable() {
+    if (notice) notice.textContent = 'Kartlı ödeme şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin.';
+  }
+  if (!root || !start || !status || !window.supabase) {
+    showUnavailable();
+    return;
+  }
   let quote, attempt, termsVersion, starting = false;
   const client = window.supabase.createClient(base, key);
   window.addEventListener('pk-quote-verified', event => { quote = event.detail; });
@@ -32,15 +39,16 @@ import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-de
     if (data.enabled === true && data.termsVersion) {
       termsVersion = data.termsVersion;
       root.hidden = false;
-      const notice = field('storefront-payment-notice');
       if (data.pilot) {
         start.textContent = 'Canlı test ödemesine geç';
         if (notice) notice.textContent = 'Mağaza sahibi testi. İyzico ekranında ödeme onaylanırsa karttan gerçek tahsilat yapılır.';
       } else if (notice) {
         notice.textContent = 'Teslimat bilgilerinizi ve sipariş belgelerini kontrol edin. Kartlı ödeme iyzico sayfasında tamamlanır.';
       }
+    } else {
+      showUnavailable();
     }
-  }).catch(()=>{});
+  }).catch(showUnavailable);
   const errors = {
     three_ds_policy_unavailable:'iyzico 3D Secure ayarını bildiremedi. Lütfen daha sonra tekrar deneyin.',
     checkout_disabled:'Çevrimiçi ödeme şu anda kapalı.',
