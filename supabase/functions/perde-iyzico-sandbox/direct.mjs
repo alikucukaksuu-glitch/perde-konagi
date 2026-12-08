@@ -21,13 +21,29 @@ async function update(id, previous, snapshot) {
   return (await response.json()).length === 1;
 }
 
-export function signedPayment(result, snapshot, id, sign, secret) {
+export async function bankReturn(form, id, paymentId, secret) {
+  const fields = ['conversationData','conversationId','mdStatus','paymentId','status','signature'];
+  if (fields.some(name => form.getAll(name).length > 1)) return null;
+  const data = form.get('conversationData') ?? '';
+  const mdStatus = form.get('mdStatus'), status = form.get('status'), signature = form.get('signature');
+  if (typeof data !== 'string' || form.get('conversationId') !== id || form.get('paymentId') !== paymentId ||
+      !['success','failure'].includes(status) || !/^[0-8]$/.test(mdStatus ?? '') || !/^[a-f0-9]{64}$/i.test(signature ?? '')) return null;
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), {name:'HMAC',hash:'SHA-256'}, false, ['verify']);
+  const bytes = Uint8Array.from(signature.match(/../g), pair => parseInt(pair,16));
+  const valid = await crypto.subtle.verify('HMAC', key, bytes, encoder.encode([data,id,mdStatus,paymentId,status].join(':')));
+  return valid ? {approved:mdStatus === '1' && status === 'success', conversationData:data} : null;
+}
+
+export function signedPayment(result, snapshot, id, sign, secret, fromDetail = false) {
   const paid = inCents(result.paidPrice), base = inCents(result.price);
+  const basketId = snapshot.basketId ?? id;
   if (result.status !== 'success' || result.fraudStatus !== 1 || result.currency !== 'TRY' ||
-      result.conversationId !== id || result.basketId !== id || String(result.paymentId) !== snapshot.paymentId ||
+      ((fromDetail || result.paymentStatus != null) && result.paymentStatus !== 'SUCCESS') ||
+      result.conversationId !== id || result.basketId !== basketId || String(result.paymentId) !== snapshot.paymentId ||
       paid !== snapshot.paid || base !== snapshot.base || Number(result.installment) !== snapshot.count ||
       !/^[a-f0-9]{64}$/i.test(result.signature || '')) return false;
-  return sign(secret,[snapshot.paymentId,'TRY',id,id,paid/100,base/100].join(':')).then(value=>value===result.signature);
+  return sign(secret,[snapshot.paymentId,'TRY',basketId,id,paid/100,base/100].join(':')).then(value=>value===result.signature);
 }
 
 export async function directSandbox({request,action,reply,sign,callIyzico,sandboxStorage,sandboxRequest,quoteTestCart}) {
@@ -38,8 +54,8 @@ export async function directSandbox({request,action,reply,sign,callIyzico,sandbo
     const rows = await sandboxStorage(collection+'?select=order_snapshot&conversation_id=eq.'+id);
     return rows[0]?.order_snapshot?.flow === 'direct-test' ? rows[0].order_snapshot : null;
   }
-  async function confirm(result,snap,id) {
-    if (!await signedPayment(result,snap,id,sign,secret)) return false;
+  async function confirm(result,snap,id,fromDetail = false) {
+    if (!await signedPayment(result,snap,id,sign,secret,fromDetail)) return false;
     const hash = await sign(secret,'direct-test:'+id);
     const done = await sandboxStorage('rpc/shop_confirm_iyzico_sandbox_receipt',{
       p_conversation:id,p_token_hash:hash,p_payment:snap.paymentId,p_paid_cents:snap.paid});
@@ -52,16 +68,19 @@ export async function directSandbox({request,action,reply,sign,callIyzico,sandbo
     if (!uuid.test(id || '') || await sign(secret,'bank-return:'+id) !== url.searchParams.get('proof')) return reply(400,{error:'invalid_reference'});
     const form = await request.formData(), snap = await receipt(id);
     if (!snap || form.get('conversationId') !== id || form.get('paymentId') !== snap.paymentId) return reply(400,{error:'invalid_reference'});
+    const returned = await bankReturn(form,id,snap.paymentId,secret);
+    if (!returned) return reply(400,{error:'unverified_response'});
     const back = ()=>new Response(null,{status:303,headers:{location:returnPage+'?sonuc='+id,'cache-control':'no-store','referrer-policy':'no-referrer'}});
     if (snap.stage !== 'awaiting') return back();
-    if (form.get('mdStatus') !== '1' || form.get('status') !== 'success') {
+    if (!returned.approved) {
       await update(id,'awaiting',{...snap,stage:'failed',code:'bank_declined'});
       return back();
     }
     if (!await update(id,'awaiting',{...snap,stage:'confirming'})) return back();
     try {
       const result = await invoke('/payment/v2/3dsecure/auth',{locale:'tr',conversationId:id,paymentId:snap.paymentId,
-        currency:'TRY',basketId:id,paidPrice:money(snap.paid)});
+        currency:'TRY',basketId:snap.basketId ?? id,paidPrice:money(snap.paid),
+        ...(returned.conversationData ? {conversationData:returned.conversationData} : {})});
       if (result.status === 'failure') await update(id,'confirming',{...snap,stage:'failed',code:String(result.errorCode || '')});
       else await confirm(result,snap,id);
     } catch { /* A signed detail query can reconcile an uncertain bank completion. */ }
@@ -76,7 +95,7 @@ export async function directSandbox({request,action,reply,sign,callIyzico,sandbo
     let stage = snap.stage;
     if (stage === 'confirming') {
       const result = await invoke('/payment/detail',{locale:'tr',conversationId:id,paymentId:snap.paymentId});
-      if (await confirm(result,snap,id)) stage='paid';
+      if (await confirm(result,snap,id,true)) stage='paid';
     }
     return reply(200,{stage,paid:snap.paid,count:snap.count,code:snap.code});
   }
@@ -97,13 +116,13 @@ export async function directSandbox({request,action,reply,sign,callIyzico,sandbo
   if (!Number.isInteger(data.count) || !Number.isSafeInteger(paid) || paid !== data.expected || base !== data.base) return reply(409,{error:'quote_changed'});
   const old = await receipt(id);
   if (old) return reply(409,{error:'attempt_exists'});
-  const snap = {flow:'direct-test',stage:'starting',count:data.count,base,paid};
+  const snap = {flow:'direct-test',stage:'starting',basketId:crypto.randomUUID(),count:data.count,base,paid};
   await sandboxStorage(collection,{conversation_id:id,token_hash:await sign(secret,'direct-test:'+id),paid_cents:paid,order_snapshot:snap});
   const payment = sandboxRequest(id);
   delete payment.enabledInstallments; delete payment.forceThreeDS;
   payment.basketItems = quote.lines.map((line,i)=>({id:String(i+1),name:line.slug,category1:'Perde',itemType:'PHYSICAL',price:money(line.cents)}));
   if (quote.shipping_cents) payment.basketItems.push({id:'shipping',name:'Kargo',category1:'Teslimat',itemType:'VIRTUAL',price:money(quote.shipping_cents)});
-  const result = await invoke('/payment/3dsecure/initialize',{...payment,price:money(base),paidPrice:money(paid),installment:data.count,basketId:id,
+  const result = await invoke('/payment/3dsecure/initialize',{...payment,price:money(base),paidPrice:money(paid),installment:data.count,basketId:snap.basketId,
     callbackUrl:project+'/functions/v1/perde-iyzico-sandbox?action=direct_callback&attempt='+id+'&proof='+await sign(secret,'bank-return:'+id),
     paymentCard:{cardHolderName:'Sandbox Tester',cardNumber:number,expireMonth:'12',expireYear:String(new Date().getUTCFullYear()+4),cvc:'123',registerCard:0}});
   if (result.status==='failure') {
