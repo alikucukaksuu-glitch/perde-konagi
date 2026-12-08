@@ -1,4 +1,5 @@
 import {checkoutSummary} from './site-ici-odeme.mjs';
+import {maintenanceCheckoutMode} from './checkout-maintenance.mjs';
 
 const base='https://rwylhxrtggsicieuyjrm.supabase.co';
 const apiKey='sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA';
@@ -9,6 +10,8 @@ const money=cents=>new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximu
 const sample={type:'zebra',quantity:1,quote:{title:'Bambu Bej Zebra Perde'},productImage:'bambu-bej-1.webp',
   options:{p_slug:'bambu-bej-zebra-perde',p_width_cm:150,p_height_cm:200,p_kasa_tip:'acik',p_kasa_renk:'',p_zincir:'plastik',p_yon:'sol',p_boru:'standart',p_ayak:'plastik'}};
 const attemptKey='pkDirectSandboxAttempt';
+const entryKey='pkDirectSandboxStorefrontAttempt';
+const storefront=document.body.hasAttribute('data-store-checkout');
 const $=id=>document.getElementById(id);
 const part=name=>document.querySelector('[data-'+name+']');
 const clone=id=>$(id).content.cloneNode(true);
@@ -23,7 +26,7 @@ function readCart() {
     const lines=JSON.parse(localStorage.getItem('perdeKonagiCartV1') || '[]');
     if (Array.isArray(lines) && lines.length) return lines;
   } catch { /* An empty test basket uses the example product. */ }
-  return [sample];
+  return storefront ? [] : [sample];
 }
 function cartBody() {return {items:cart.map(({type,quantity,options})=>({type,quantity,options})),coupon_code:coupon};}
 async function request(url,payload) {
@@ -137,6 +140,7 @@ async function submit(event) {
   working=true;part('pay').disabled=true;feedback('3D Secure doğrulaması açılıyor…');
   const id=crypto.randomUUID();
   sessionStorage.setItem(attemptKey,id);
+  if (storefront) sessionStorage.setItem(entryKey,id);
   try {
     const data=await request(sandbox+'start',{...cartBody(),fixture,attempt:id,count,base:summary.total,expected});
     $('cvv').value='';$('number').value='';reflectCard();openBank(data.challenge);
@@ -160,7 +164,7 @@ async function resultPage(id) {
   try {
     const r=await request(sandbox+'result',{attempt:id});
     const done=['failed','paid'].includes(r.stage);
-    if (done) sessionStorage.removeItem(attemptKey);
+    if (done) {sessionStorage.removeItem(attemptKey);sessionStorage.removeItem(entryKey);}
     title.textContent=r.stage==='paid'?'Test ödemesi onaylandı':r.stage==='failed'?'Test ödemesi reddedildi':'Test ödemesi beklemede';
     message.textContent=r.stage==='paid'?money(r.paid)+' · '+(r.count===1?'Tek çekim':r.count+' taksit'):
       r.stage==='failed'?(r.code==='10051'?limitMessage:'Banka test işlemini onaylamadı.'):'Bankadan kesin sonuç bekleniyor.';
@@ -171,10 +175,25 @@ async function resultPage(id) {
   }
 }
 async function init() {
-  const r=await fetch('./kart-ile-odeme.html',{cache:'no-store'});if(!r.ok) throw Error();
+  auth=window.supabase?.createClient(base,apiKey);
+  const params=new URL(location.href).searchParams;
+  const returned=params.get('sonuc');
+  if (!storefront && returned && returned===sessionStorage.getItem(entryKey)) {
+    location.replace('kart-ile-odeme.html?sonuc='+encodeURIComponent(returned));return;
+  }
+  if (storefront) {
+    const mode=await maintenanceCheckoutMode(auth);
+    if (mode!=='owner') {location.replace(mode==='open'?'odeme-hazirlik.html':'bakim.html');return;}
+  }
+  const r=await fetch(storefront?'./odeme-tek-form-test.html':'./kart-ile-odeme.html',{cache:'no-store'});if(!r.ok) throw Error();
   const doc=new DOMParser().parseFromString(await r.text(),'text/html');
-  document.head.insertBefore(doc.querySelector('#checkout-style'),$('single-style'));
-  $('mount').replaceChildren(doc.querySelector('.pk-screen'));
+  if (storefront) {
+    document.head.append(doc.querySelector('#single-style'));
+    document.body.append(...doc.querySelectorAll('template'));
+  } else {
+    document.head.insertBefore(doc.querySelector('#checkout-style'),$('single-style'));
+    $('mount').replaceChildren(doc.querySelector('.pk-screen'));
+  }
   const test=clone('test-note');document.querySelector('.pk-steps').after(test);
   const front=document.querySelector('.pk-card');
   const preview=clone('card-preview').firstElementChild;
@@ -182,12 +201,17 @@ async function init() {
   preview.querySelector('.pk-card-faces').prepend(front);
   part('fields').replaceWith(clone('card-fields'));part('tools').replaceChildren();
   const pay=part('pay');pay.type='submit';pay.setAttribute('form','card-form');
-  auth=window.supabase?.createClient(base,apiKey);
-  const params=new URL(location.href).searchParams;
-  if(params.has('yeni'))sessionStorage.removeItem(attemptKey);
+  if(params.has('yeni')) {sessionStorage.removeItem(attemptKey);sessionStorage.removeItem(entryKey);}
   const pending=params.get('sonuc') || sessionStorage.getItem(attemptKey);
-  if(pending && /^[0-9a-f-]{36}$/i.test(pending)){await resultPage(pending);return;}
+  if(pending && /^[0-9a-f-]{36}$/i.test(pending)){await resultPage(pending);return true;}
   cart=readCart();coupon=cart[0]===sample?'':localStorage.getItem('pkCouponCode') || '';
+  if (storefront) {
+    if (!cart.length) {location.replace('sepet.html');return;}
+    const controls=document.querySelector('.pk-test-note');
+    controls.firstChild.textContent='Bakım önizlemesi · Sadece test kartı kullanılır. ';
+    const back=document.createElement('a');back.className='pk-link';back.href='odeme-hazirlik.html';back.textContent='Teslimata dön';
+    part('tools').append(back);
+  }
   for(const button of document.querySelectorAll('[data-fixture]')) button.addEventListener('click',()=>fill(button.dataset.fixture));
   $('card-form').addEventListener('submit',submit);
   $('card-form').addEventListener('input',reflectCard);
@@ -200,6 +224,14 @@ async function init() {
     const quote=await request(base+'/functions/v1/qnbpay-cart-quote',cartBody());
     summary=checkoutSummary({result:quote,cart});showSummary(summary);
     if(fixtureId()) await loadPlans();
-  } catch(e){part('total-label').textContent='Örnek sepet toplamı';feedback(e.message);}
+  } catch(e){
+    if (storefront) throw e;
+    part('total-label').textContent='Örnek sepet toplamı';feedback(e.message);
+  }
+  return true;
 }
-init().catch(()=>{$('mount').textContent='Ödeme ekranı yüklenemedi. Lütfen sayfayı yenileyin.';});
+init().catch(()=>{
+  $('mount').textContent='Ödeme ekranı yüklenemedi. Sepete dönüp yeniden deneyin. ';
+  const link=document.createElement('a');link.href='sepet.html';link.textContent='Sepete dön';$('mount').append(link);
+  return true;
+}).then(ready=>{if(ready){$('checkout-loading')?.remove();$('mount').hidden=false;}});

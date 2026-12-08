@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' https://www.perdekonagi.com https://rwylhxrtggsicieuyjrm.supabase.co data:; connect-src 'self' https://rwylhxrtggsicieuyjrm.supabase.co wss://rwylhxrtggsicieuyjrm.supabase.co; form-action https://sandbox-api.iyzipay.com; object-src 'none'; frame-src 'none'; base-uri 'none'">
 <title>Kart ile ödeme | Perde Konağı</title>
 <style id="checkout-style">
 :root { color-scheme:light; background:#fffdf9 }
@@ -72,7 +73,9 @@ body { margin:0 }
   .pk-pay { min-height:48px } .pk-foot { font-size:11.5px } .pk-provider { height:740px }
 }
 </style>
-</head><body>
+</head><body data-store-checkout>
+<p id="checkout-loading" role="status">Ödeme ekranı açılıyor…</p>
+<div id="mount" hidden>
 <main class="pk-screen" aria-label="Perde Konağı güvenli ödeme">
   <header class="pk-head"><h1>PERDE KONAĞI</h1><p>Ölçünüze özel, evinize özel.</p></header>
   <nav class="pk-steps" aria-label="Alışveriş adımları"><span>✓ Sepet</span><i aria-hidden="true">›</i><span>✓ Teslimat</span><i aria-hidden="true">›</i><b aria-current="step">◉ Ödeme</b></nav>
@@ -96,9 +99,7 @@ body { margin:0 }
   <footer class="pk-foot"><svg class="pk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5z"/><path d="m8 12 3 3 5-6"/></svg>Güvenli alışveriş • 2-3 iş gününde teslimat</footer>
   <div data-tools class="pk-tools"><span>Tasarım önizlemesi · Örnek sepet</span></div>
 </main>
-<script>
-document.querySelector('[data-pay]').addEventListener('click', () => {
-  document.querySelector('[data-status]').textContent = 'Bu, tasarım önizlemesidir. Ödeme oturumunda kart alanları iyzico tarafından bu sayfada açılır.';
-});
-</script>
+</div>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/dist/umd/supabase.js"></script>
+<script type="module" src="./odeme-tek-form-test.mjs?v=store-1"></script>
 </body></html>

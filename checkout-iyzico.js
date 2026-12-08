@@ -1,6 +1,7 @@
 import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-details.mjs';
 import {termsVersion as testTerms} from './supabase/functions/perde-iyzico-live-start/terms.js';
 import {checkoutSummary, preparePaymentScreen, sandboxReceipt} from './site-ici-odeme.mjs';
+import {maintenanceCheckoutMode} from './checkout-maintenance.mjs';
 (() => {
   'use strict';
   const field = id => document.getElementById(id);
@@ -20,7 +21,7 @@ import {checkoutSummary, preparePaymentScreen, sandboxReceipt} from './site-ici-
     showUnavailable();
     return;
   }
-  let quote, attempt, termsVersion, starting = false;
+  let quote, attempt, termsVersion, starting = false, maintenancePreview = false;
   const client = window.supabase.createClient(base, key);
   window.addEventListener('pk-quote-verified', event => { quote = event.detail; });
   for (const event of ['pk-quote-invalidated','pk-checkout-cart-changed']) {
@@ -39,13 +40,20 @@ import {checkoutSummary, preparePaymentScreen, sandboxReceipt} from './site-ici-
       if (!data.session) return {};
       headers.authorization = 'Bearer ' + data.session.access_token;
     }
-    return (await fetch(url,{headers})).json();
+    const data=await (await fetch(url,{headers})).json();
+    if (!ownerPilot && data.enabled===false && await maintenanceCheckoutMode(client)==='owner')
+      return {enabled:true,termsVersion:testTerms,maintenancePreview:true};
+    return data;
   }
   availability().then(data=>{
     if (data.enabled === true && data.termsVersion) {
       termsVersion = data.termsVersion;
       root.hidden = false;
-      if (sandbox) {
+      if (data.maintenancePreview) {
+        maintenancePreview=true;
+        start.textContent='Kart ile ödemeye geç';
+        if (notice) notice.textContent='Bakım modu açık. Mağaza sahibi olarak ödeme ekranını kendi sepetiniz ve örnek kartla inceleyebilirsiniz.';
+      } else if (sandbox) {
         start.textContent = 'Test ödeme ekranını aç';
         if (notice) notice.textContent = 'iyzico test ortamı. Mağaza sahibi hesabı ve test kartı kullanılır.';
       } else if (data.pilot) {
@@ -75,6 +83,10 @@ import {checkoutSummary, preparePaymentScreen, sandboxReceipt} from './site-ici-
     if (starting || !termsVersion) return;
     if (!quote) {
       status.textContent = 'Ödemeye geçmeden önce güncel sepet tutarını doğrulayın.';
+      return;
+    }
+    if (maintenancePreview) {
+      location.assign('kart-ile-odeme.html');
       return;
     }
     if (!field('checkout-form').reportValidity()) return;
