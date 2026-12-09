@@ -7,7 +7,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const GROUPS=['TÜL PERDE','FON PERDE','GÜNEŞLİK','STOR PERDE','PLİSE PERDE','AHŞAP JALUZİ','AKSESUAR'];
 const METERS=new Set(['TÜL PERDE','FON PERDE','GÜNEŞLİK']);
 const AREA=new Set(['STOR PERDE','PLİSE PERDE','AHŞAP JALUZİ']);
-let user=null,members=[],orgs=[],branches=[],allOrders=[],allItems=[],products=[],page=0,requestId=0,statusMode='active',cashOrders=[],cashPayments=[],cashMoves=[],cashLoadError=null;
+let user=null,members=[],orgs=[],branches=[],allOrders=[],allItems=[],products=[],page=0,requestId=0,statusMode='active',cashOrders=[],cashPayments=[],cashMoves=[],cashLoadError=null,salesDays=[],salesError=null;
 function feedback(t,error=false){$('feedback').textContent=t;$('feedback').classList.toggle('error',error)}
 function unit(category){return METERS.has(category)?'metre':AREA.has(category)?'metrekare':'adet'}
 function measure(row){
@@ -53,7 +53,7 @@ async function reload(){
  if(!org)return;
  feedback('Sipariş kayıtları hesaplanıyor...');
  try{
-  const [b,orders,financeResult]=await Promise.all([
+  const [b,orders,financeResult,salesResult]=await Promise.all([
    readAll('erp_branches','id,name',q=>q.eq('organization_id',org)),
    readAll('erp_orders','id,branch_id,created_at,status,total_amount,paid_amount',q=>{
     q=q.eq('organization_id',org).order('created_at',{ascending:false});
@@ -69,10 +69,11 @@ async function reload(){
     readAll('erp_orders','id,branch_id,created_at,status,paid_amount',q=>q.eq('organization_id',org)),
     readAll('erp_order_payments','order_id,amount,recorded_at',q=>q.eq('organization_id',org)),
     readAll('erp_cash_movements','order_id,branch_id,direction,amount,movement_at,created_at',q=>q.eq('organization_id',org))
-   ]).then(data=>({data,error:null}),error=>({data:null,error}))
+   ]).then(data=>({data,error:null}),error=>({data:null,error})),
+   sb.rpc('erp_revenue_by_day_v1',{p_org:org,p_menu:'reports'})
   ]);
   if(req!==requestId)return;
-  cashLoadError=financeResult.error;
+  cashLoadError=financeResult.error;salesError=salesResult.error;salesDays=Array.isArray(salesResult.data)?salesResult.data:[];
   [cashOrders,cashPayments,cashMoves]=financeResult.data||[[],[],[]];
   branches=b;
   $('branch').innerHTML='<option value="">Tüm şubeler</option>'+branches.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.name)+'</option>').join('');
@@ -90,12 +91,15 @@ async function reload(){
   compute();
  }catch(e){if(req===requestId)feedback('Rapor yüklenemedi: '+e.message,true)}
 }
+function selectedSales(){const branch=$('branch').value,start=$('start').value,end=$('end').value;return salesDays.filter(r=>(!branch||r.branch_id===branch)&&(!start||r.day>=start)&&(!end||r.day<=end));}
+const saleAmount=r=>Number(r.initial||0)+Number(r.adjustment||0);
+const saleText=v=>salesError?'Hesaplanamadı':fmtMoney(v);
 function compute(){
  const branch=$('branch').value;
  const orders=allOrders.filter(o=>(statusMode==='all'||(statusMode==='completed'?['delivered','completed'].includes(o.status):!['cancelled','delivered','completed'].includes(o.status)))&&(!branch||o.branch_id===branch));
  const orderIds=new Set(orders.map(o=>o.id));
  const lines=allItems.filter(i=>orderIds.has(i.order_id)&&i.status!=='cancelled');
- const subtotal=orders.reduce((a,o)=>a+Number(o.total_amount||0),0);
+ const subtotal=selectedSales().reduce((a,o)=>a+saleAmount(o),0);
  const paid=orders.reduce((a,o)=>a+Number(o.paid_amount||0),0);
  fillOverview(orders,subtotal,paid);
  renderFinanceSummary();
@@ -182,12 +186,12 @@ function fillOverview(orders,subtotal,paid){
  const monday=new Date(todayDate);monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
  const weekStart=monday.toISOString().slice(0,10);
  const monthStart=today.slice(0,8)+'01';
- const valueFor=from=>orders.reduce((a,o)=>a+(trDate(o.created_at)>=from&&trDate(o.created_at)<=today?Number(o.total_amount||0):0),0);
- $('today-sales').textContent=fmtMoney(valueFor(today));
- $('week-sales').textContent=fmtMoney(valueFor(weekStart));
- $('month-sales').textContent=fmtMoney(valueFor(monthStart));
+ const valueFor=from=>selectedSales().reduce((a,o)=>a+(o.day>=from&&o.day<=today?saleAmount(o):0),0);
+ $('today-sales').textContent=saleText(valueFor(today));
+ $('week-sales').textContent=saleText(valueFor(weekStart));
+ $('month-sales').textContent=saleText(valueFor(monthStart));
  $('lifetime-paid').textContent=fmtMoney(paid);
- $('bottom-sales').textContent=fmtMoney(subtotal);
+ $('bottom-sales').textContent=saleText(subtotal);
  $('bottom-paid').textContent=fmtMoney(paid);
 }
 function svgNode(name,attrs={},value){
@@ -209,26 +213,27 @@ function renderDailyChart(orders){
  for(const o of orders){
   const index=lookup.get(trDate(o.created_at));
   if(index!==undefined){
-   days[index].income+=Number(o.total_amount||0);
    days[index].paid+=Number(o.paid_amount||0);
   }
  }
+ if(salesError){svg.append(svgNode('text',{x:300,y:130,'text-anchor':'middle'},'Ciro verisi okunamadı'));return;}
+ for(const s of selectedSales()){const i=lookup.get(s.day);if(i!==undefined)days[i].income+=saleAmount(s);}
  let cumul=0;for(const d of days){cumul+=d.income;d.total=cumul}
- const max=Math.max(1,...days.map(x=>x.total),...days.map(x=>x.income));
+ const max=Math.max(1,...days.map(x=>x.total),...days.map(x=>x.income),...days.map(x=>x.paid)),min=Math.min(0,...days.map(x=>x.total),...days.map(x=>x.income));
  const left=57,top=18,height=198,width=527,bottom=top+height;
  const x=i=>left+(i/(days.length-1))*width;
- const y=v=>bottom-(v/max)*height;
+ const y=v=>bottom-((v-min)/(max-min))*height;
  for(let i=0;i<=4;i++){
   const yy=top+height*i/4;
   svg.append(svgNode('line',{x1:left,y1:yy,x2:590,y2:yy,stroke:'#e3e9e4','stroke-dasharray':'3 3'}));
-  svg.append(svgNode('text',{x:50,y:yy+4,'text-anchor':'end',fill:'#87938a','font-size':10},fmtNum(max*(1-i/4))));
+  svg.append(svgNode('text',{x:50,y:yy+4,'text-anchor':'end',fill:'#87938a','font-size':10},fmtNum(max-(max-min)*i/4)));
  }
  const defs=svgNode('defs'),grad=svgNode('linearGradient',{id:'daily-fill',x1:'0',x2:'0',y1:'0',y2:'1'});
  grad.append(svgNode('stop',{offset:'0%','stop-color':'#2889ff','stop-opacity':'.22'}),svgNode('stop',{offset:'100%','stop-color':'#2889ff','stop-opacity':'.015'}));defs.append(grad);svg.append(defs);
  for(let i=0;i<30;i++){
   const x0=x(i),bar=5;
-  svg.append(svgNode('rect',{x:x0-bar-1,y:y(days[i].income),width:bar,height:Math.max(0,bottom-y(days[i].income)),fill:'#277a49',rx:1}));
-  svg.append(svgNode('rect',{x:x0+1,y:y(days[i].paid),width:bar,height:Math.max(0,bottom-y(days[i].paid)),fill:'#f5b669',rx:1}));
+  svg.append(svgNode('rect',{x:x0-bar-1,y:Math.min(y(0),y(days[i].income)),width:bar,height:Math.abs(y(0)-y(days[i].income)),fill:'#277a49',rx:1}));
+  svg.append(svgNode('rect',{x:x0+1,y:Math.min(y(0),y(days[i].paid)),width:bar,height:Math.abs(y(0)-y(days[i].paid)),fill:'#f5b669',rx:1}));
   if(i%5===0||i===29)svg.append(svgNode('text',{x:x0,y:244,'text-anchor':'middle',fill:'#77867c','font-size':10},days[i].date.slice(8,10)+'.'+days[i].date.slice(5,7)));
  }
  const path=days.map((d,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(d.total).toFixed(1)).join(' ');
@@ -259,8 +264,10 @@ function renderBranches(orders){
  const result=new Map(branches.map(b=>[b.id,{name:b.name,revenue:0,paid:0}]));
  for(const o of orders){
   if(!result.has(o.branch_id))result.set(o.branch_id,{name:'Şube belirtilmedi',revenue:0,paid:0});
-  const b=result.get(o.branch_id);b.revenue+=Number(o.total_amount||0);b.paid+=Number(o.paid_amount||0);
+  const b=result.get(o.branch_id);b.paid+=Number(o.paid_amount||0);
  }
+ for(const s of selectedSales()){if(result.has(s.branch_id))result.get(s.branch_id).revenue+=saleAmount(s);}
+ if(salesError){$('branches-body').innerHTML='<tr><td colspan="4">Ciro verisi okunamadı.</td></tr>';return;}
  $('branches-body').innerHTML=[...result.values()].filter(b=>b.revenue||b.paid).sort((a,b)=>b.revenue-a.revenue).map(b=>'<tr><td class="product-name">'+esc(b.name)+'</td><td class="num">'+fmtMoney(b.revenue)+'</td><td class="num">'+fmtMoney(b.paid)+'</td><td class="num"><span class="performance-pill">'+(b.revenue?(100*b.paid/b.revenue).toLocaleString('tr-TR',{maximumFractionDigits:1}):'0')+'%</span></td></tr>').join('')||'<tr><td colspan="4">Bu filtrede şube satışı bulunamadı.</td></tr>';
 }
 function renderProducts(){

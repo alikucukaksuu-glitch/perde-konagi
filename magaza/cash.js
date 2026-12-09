@@ -6,7 +6,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const dateTR=v=>v?new Date(v).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'short',timeStyle:'short'}):'—';
 const localDate=v=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(v));
 const methodLabel={cash:'Nakit',card:'Kart',transfer:'Havale/EFT'};
-let user=null,orgs=[],branches=[],orders=[],payments=[],moves=[],members=[],rows=[],filtered=[],selectedOrg='',page=0,entryType='income',loading=false,actorNames={},canEditExpense=false,canEditReceipt=false,editingExpense=null;
+let user=null,orgs=[],branches=[],orders=[],payments=[],moves=[],members=[],rows=[],filtered=[],selectedOrg='',page=0,entryType='income',loading=false,actorNames={},canEditExpense=false,canEditReceipt=false,editingExpense=null,salesDays=[],salesError=null;
 function feedback(t,error=false){$('feedback').textContent=t;$('feedback').style.color=error?'#bd4431':'#547b62'}
 async function readAll(table,columns,filter){
  let result=[];
@@ -78,14 +78,14 @@ function renderDailyCard(){
  const byMethod=method=>incomes.filter(r=>r.method===method).reduce((total,r)=>total+Number(r.amount||0),0);
  const income=incomes.reduce((total,r)=>total+Number(r.amount||0),0);
  const expense=expenses.reduce((total,r)=>total+Number(r.amount||0),0);
- const sales=orders.filter(o=>o.branch_id===branch&&o.status!=='cancelled'&&localDate(o.created_at)===day).reduce((total,o)=>total+Number(o.total_amount||0),0);
+ const sale=salesDays.find(r=>r.branch_id===branch&&r.day===day); const initial=Number(sale?.initial||0), adjustment=Number(sale?.adjustment||0); const sales=initial+adjustment;
  const b=branches.find(x=>x.id===branch);
  $('daily-print-subtitle').textContent=(b?.name||'Şube seçilmedi')+' · '+day.split('-').reverse().join('.');
  $('daily-cash').textContent=money(byMethod('cash'));
  $('daily-card-amount').textContent=money(byMethod('card'));
  $('daily-transfer').textContent=money(byMethod('transfer'));
  $('daily-income').textContent=money(income);
- $('daily-sales').textContent=money(sales);
+ $('daily-sales').textContent=salesError?'Hesaplanamadı':money(sales); $('daily-new-sales').textContent=salesError?'—':money(initial); $('daily-adjustment').textContent=salesError?'—':money(adjustment);
  $('daily-expenses').textContent='−'+money(expense);
  $('daily-net').textContent=money(income-expense);
  $('daily-count').textContent=items.length+' işlem';
@@ -158,14 +158,15 @@ async function load(){
  $('expense-btn').disabled=!expenseAllowed;
  $('expense-btn').title=expenseAllowed?'Kasadan ödeme/gider kaydı ekle':'Ödeme eklemek için Kasa görüntüleme yetkisi gereklidir';
  try{
-  const [b,o,p,m,names]=await Promise.all([
+  const [b,o,p,m,names,salesResult]=await Promise.all([
    readAll('erp_branches','id,name',q=>q.eq('organization_id',selectedOrg)),
    readAll('erp_orders','id,organization_id,branch_id,order_number,customer_name,total_amount,paid_amount,payment_method,created_at,status,created_by',q=>q.eq('organization_id',selectedOrg)),
    readAll('erp_order_payments','id,order_id,amount,method,note,recorded_at,recorded_by',q=>q.eq('organization_id',selectedOrg)),
    readAll('erp_cash_movements','id,organization_id,branch_id,order_id,direction,amount,method,description,counterparty,created_by,created_at,movement_at,updated_by,updated_at',q=>q.eq('organization_id',selectedOrg)),
-   sb.rpc('erp_cash_actor_names',{p_org:selectedOrg}).then(({data,error})=>{if(error)throw error;return data||{}})
+   sb.rpc('erp_cash_actor_names',{p_org:selectedOrg}).then(({data,error})=>{if(error)throw error;return data||{}}),
+   sb.rpc('erp_revenue_by_day_v1',{p_org:selectedOrg,p_menu:'cash'})
   ]);
-  branches=b;orders=o;payments=p;moves=m;actorNames=names;rows=makeRows();
+  branches=b;orders=o;payments=p;moves=m;actorNames=names;salesError=salesResult.error;salesDays=Array.isArray(salesResult.data)?salesResult.data:[];rows=makeRows();
   const old=$('branch').value;
   $('branch').innerHTML='<option value="">Tüm Şubeler</option>'+branches.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
   if(branches.some(b=>b.id===old))$('branch').value=old;
