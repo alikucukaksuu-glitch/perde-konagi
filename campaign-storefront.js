@@ -85,12 +85,12 @@ function quoteOptions(){
 }
 async function refreshQuote(){
  if(!promosReady||!window.pkCatalogValidated)return;
- const seq=++quotes,inputs=quoteOptions();
- if(!Number.isInteger(inputs.p_width_cm)||!Number.isInteger(inputs.p_height_cm)||inputs.p_width_cm<50||inputs.p_height_cm<50)return;
+ const seq=++quotes,inputs=quoteOptions();const trims=window.pkZebraTrimSelection?.()||{};const hasTrims=Object.values(trims).some(Boolean);if(hasTrims)Object.assign(inputs,trims);
+ if(!Number.isInteger(inputs.p_width_cm)||!Number.isInteger(inputs.p_height_cm)||inputs.p_width_cm<50||inputs.p_height_cm<50||inputs.p_width_cm>(window.pkMeasureBounds?.max_width??280)||inputs.p_height_cm>(window.pkMeasureBounds?.max_height??280)||inputs.p_width_cm<(window.pkMeasureBounds?.min_width??50)||inputs.p_height_cm<(window.pkMeasureBounds?.min_height??50))return;
  const add=document.getElementById('add-cart'),box=document.getElementById('breakdown');if(!add||!box)return;
  add.disabled=true;add.textContent='İndirimli fiyat doğrulanıyor…';box.hidden=true;
  try{
-  const response=await fetch(base+'/rest/v1/rpc/shop_quote_with_promo',{method:'POST',headers:{'Content-Type':'application/json',apikey:key},body:JSON.stringify(inputs),cache:'no-store'});
+  const response=await fetch(base+'/rest/v1/rpc/'+(hasTrims?'shop_quote_zebra_with_promo':'shop_quote_with_promo'),{method:'POST',headers:{'Content-Type':'application/json',apikey:key},body:JSON.stringify(inputs),cache:'no-store'});
   if(!response.ok)throw new Error('Fiyat doğrulanamadı');
   const q=await response.json();if(seq!==quotes)return;
   const total=Number(q.unit_total),diff=Number(q.discount_amount)||0;
