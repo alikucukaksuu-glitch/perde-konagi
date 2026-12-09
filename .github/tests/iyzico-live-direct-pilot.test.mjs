@@ -54,3 +54,51 @@ test('a signed provider result for the wrong amount is rejected', async () => {
   })});
   assert.equal(await client.reconcile(attempt,paymentId),null);
 });
+
+import {completeDirectPilot} from '../../supabase/functions/perde-iyzico-live-callback/direct-pilot.mjs';
+import {directCard} from '../../supabase/functions/perde-iyzico-live-start/direct-pilot.mjs';
+
+test('direct pilot callback settles the original order once and never sends card data to storage', async () => {
+  const id = '42e10600-8053-464e-829c-91ddcaafb321';
+  const orderId = '23e15f12-dcaf-4b82-94a2-82be1aec75a7';
+  const signed = new URLSearchParams({conversationId:id,paymentId,mdStatus:'1',status:'success',
+    signature:sign(['',id,'1',paymentId,'success'])});
+  let state = 'awaiting', authorizations = 0, settlements = 0;
+  const options = {
+    body:signed.toString(), apiKey:'test-key', secret, plain:(status,body)=>new Response(body,{status}),
+    patch:async (path,patch)=>{
+      if (!path.endsWith('state=eq.'+state)) return false;
+      state=patch.state;
+      return true;
+    },
+    storage:async (path,data)=>{
+      if (path.startsWith('shop_iyzico_direct_pilot_sessions')) return [{provider_payment_id:paymentId,state}];
+      if (path.startsWith('shop_payment_transactions')) return [{order_id:orderId,amount:'20.00',currency:'TRY'}];
+      assert.equal(path,'rpc/shop_settle_iyzico_card_plan');
+      assert.deepEqual(data,{p_transaction_id:id,p_order_id:orderId,p_provider_payment_id:paymentId,
+        p_paid_cents:2000,p_currency:'TRY',p_installments:1});
+      settlements++;
+      return 'paid';
+    },
+    fetcher:async (url)=>{
+      assert.ok(url.endsWith('/payment/v2/3dsecure/auth'));
+      authorizations++;
+      return Response.json({status:'success',fraudStatus:1,paymentId,currency:'TRY',basketId:orderId,
+        conversationId:id,paidPrice:20,price:20,installment:1,signature:sign([paymentId,'TRY',orderId,id,20,20])});
+    }
+  };
+  const forged = await completeDirectPilot({...options,body:signed.toString().replace('mdStatus=1','mdStatus=0')});
+  assert.equal(forged.status,400);
+  assert.equal((await completeDirectPilot(options)).status,200);
+  assert.equal((await completeDirectPilot(options)).status,200);
+  assert.equal(state,'paid');
+  assert.equal(authorizations,1);
+  assert.equal(settlements,1);
+});
+
+test('direct card validation drops extraneous fields and disallows expired cards', () => {
+  const card={cardHolderName:'Sandbox Example',cardNumber:'4111111111111111',expireMonth:'12',expireYear:'99',cvc:'123',unexpected:true};
+  assert.equal(directCard(card).registerCard,0);
+  assert.equal(Object.hasOwn(directCard(card),'unexpected'),false);
+  assert.equal(directCard({...card,expireYear:'00'}),null);
+});
