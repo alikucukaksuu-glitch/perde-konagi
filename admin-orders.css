@@ -49,3 +49,6 @@
  .od-print-instructions p::before{content:"•  ";font-weight:bold}
  .od-print-thanks{text-align:center;font:bold 10pt Georgia,serif!important;color:#000!important;margin:4mm 0 2mm!important}
 }
+
+.od-payment-groups { display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 14px }
+.od-payment-groups [aria-pressed="true"] { background:#765839; border-color:#765839; color:#fff }

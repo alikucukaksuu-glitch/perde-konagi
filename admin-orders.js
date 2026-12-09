@@ -3,7 +3,7 @@ import {productionStage, orderStatusLabel, stages, stageLabels as labels} from '
 (()=>{'use strict';
 const sb=window.supabase?.createClient('https://rwylhxrtggsicieuyjrm.supabase.co','sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA');
 const $=id=>document.getElementById(id);
-let orders=[],items=[],progress=[],selected=null,query='',statusFilter='all',loading=false,initialized=false;
+let orders=[],items=[],progress=[],selected=null,query='',statusFilter='all',group='approved',loading=false,initialized=false;
 const money=n=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(Number(n)||0);
 const date=v=>v?new Date(v).toLocaleDateString('tr-TR'):'—';
 const h=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=String(text);return e};
@@ -12,6 +12,32 @@ const step=o=>productionStage(o.status,prog(o)?.stage);
 const own=o=>items.filter(i=>i.order_id===o.id);
 const no=o=>'PK-'+o.id.slice(0,8).toUpperCase();
 const allowed=o=>step(o)!==null;
+const approvedStatuses=['paid','processing','shipped','completed'];
+const groupNames={
+ approved:'Ödemesi Onaylanan Siparişler',
+ unconfirmed:'Ödemesi Onaylanmayan Siparişler',
+ closed:'İptal ve İade Geçmişi'
+};
+function orderGroup(o){
+ if(approvedStatuses.includes(o.status))return 'approved';
+ if(o.status==='refunded' || (o.status==='cancelled' && Number(o.card_paid_amount)>0))return 'closed';
+ return 'unconfirmed';
+}
+function changeGroup(next){
+ group=next;statusFilter='all';selected=null;
+ render();
+}
+function groupControls(pool){
+ document.querySelectorAll('[data-order-group]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.orderGroup===group)));
+ $('od-list-title').textContent=groupNames[group];
+ const choices=group==='approved' ? stages : [...new Set(pool.map(o=>o.status))].sort();
+ const select=$('od-status');
+ select.replaceChildren(new Option('Tüm Durumlar','all'),...choices.map((value,i)=>
+   new Option(group==='approved'?labels[i]:orderStatusLabel(value),value)));
+ if(!choices.includes(statusFilter))statusFilter='all';
+ select.value=statusFilter;
+ $('od-print-all').hidden=group!=='approved';
+}
 const orderName=o=>own(o).map(i=>i.product_title).join(' • ')||'Ürün bilgisi bulunamadı';
 function summary(){const target=$('od-summary');if(!target)return;target.replaceChildren();for(const [name,test] of [['Yeni Siparişler',o=>o.status==='paid'&&step(o)==='received'],['Üretimde',o=>['preparing','production'].includes(step(o))&&allowed(o)],['Kargoya Hazır',o=>step(o)==='ready'],['Teslim Edilen',o=>step(o)==='delivered']]){const c=h('div','od-stat');c.append(h('span','',name),h('strong','',orders.filter(test).length+' sipariş'));target.append(c)}}
 function miniStep(o){const wrap=h('div','od-steps');stages.forEach((s,i)=>{const x=h('i','od-step '+(i<stages.indexOf(step(o))?'passed':i===stages.indexOf(step(o))?'current':''));x.title=labels[i];wrap.append(x)});return wrap}
@@ -22,10 +48,10 @@ function orderCard(o){
  top.append(h('strong','',no(o)),h('span','od-chip'+(stage==='delivered'?' done':''),labels[stages.indexOf(stage)] ?? orderStatusLabel(o.status)));
  b.append(top,h('div','od-sub',orderName(o)),h('div','od-sub',date(o.created_at)+' · '+money(o.total_amount)));
  if(stage)b.append(miniStep(o));
- b.onclick=()=>{selected=o.id;if(!$('view-production').hidden){document.querySelector('[data-section="orders"]')?.click()}render()};
+ b.onclick=()=>{if(!$('view-production').hidden){document.querySelector('[data-section="orders"]')?.click();changeGroup('approved')}selected=o.id;render()};
  return b;
 }
-function filtered(){return orders.filter(o=>(statusFilter==='all'||(step(o) ?? o.status)===statusFilter)&&(!query||[no(o),orderName(o),o.id].join(' ').toLocaleLowerCase('tr-TR').includes(query))).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))}
+function filtered(pool){return pool.filter(o=>(statusFilter==='all'||(step(o) ?? o.status)===statusFilter)&&(!query||[no(o),orderName(o),o.id].join(' ').toLocaleLowerCase('tr-TR').includes(query))).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))}
 function timeline(o){const w=h('div','od-timeline'),index=stages.indexOf(step(o));labels.forEach((label,i)=>{const c=h('div',i<index?'passed':i===index?'current':'');c.append(h('i','',i<index?'✓':String(i+1)),h('span','',label));w.append(c)});return w}
 function summaryField(title,lines){const div=h('div','od-field');div.append(h('b','',title));lines.forEach(t=>div.append(h('p','',t)));return div}
 function measurement(item) {
@@ -94,12 +120,21 @@ function printOrder(o){
  root.append(workshop,customer);
  window.print();
 }
-function render(){summary();const list=$('od-list');if(list){list.replaceChildren();let data=filtered();if(!data.length)list.append(h('div','od-empty',orders.length?'Filtreye uygun sipariş yok.':'Henüz gerçek sipariş yok. Ödeme ve sipariş oluşturma altyapısı açıldığında burada görüntülenecek.'));else data.forEach(o=>list.append(orderCard(o)))}detail();const board=$('od-board');if(board){board.replaceChildren();[['Hazırlanıyor',['received','measure_approved','preparing']],['Üretimde',['production']],['Kargoya Hazır',['ready']],['Tamamlandı',['shipped','delivered']]].forEach(([name,s])=>{const col=h('div','od-column');const pool=orders.filter(o=>allowed(o)&&s.includes(step(o)));col.append(h('h3','',name+' · '+pool.length));pool.forEach(o=>col.append(orderCard(o)));board.append(col)})}}
+function render(){summary();const list=$('od-list');if(list){
+ const pool=orders.filter(o=>orderGroup(o)===group);
+ groupControls(pool);
+ const data=filtered(pool);
+ if(!data.some(o=>o.id===selected))selected=data[0]?.id||null;
+ list.replaceChildren();
+ if(!data.length)list.append(h('div','od-empty',pool.length?'Filtreye uygun sipariş yok.':'Bu bölümde sipariş yok.'));
+ else data.forEach(o=>list.append(orderCard(o)));
+}detail();const board=$('od-board');if(board){board.replaceChildren();[['Hazırlanıyor',['received','measure_approved','preparing']],['Üretimde',['production']],['Kargoya Hazır',['ready']],['Tamamlandı',['shipped','delivered']]].forEach(([name,s])=>{const col=h('div','od-column');const pool=orders.filter(o=>allowed(o)&&s.includes(step(o)));col.append(h('h3','',name+' · '+pool.length));pool.forEach(o=>col.append(orderCard(o)));board.append(col)})}}
 async function load(silent=false){if(loading||!sb)return;loading=true;try{const {data:{user}}=await sb.auth.getUser();if(!user)return;const access=await sb.from('admin_access').select('role').eq('user_id',user.id).maybeSingle();if(!['owner','admin','staff'].includes(access.data?.role))return;
-const res=await Promise.all([sb.from('shop_orders').select('id,customer_id,status,total_amount,card_installments,card_paid_amount,card_financing_fee,customer_note,created_at').order('created_at',{ascending:false}).limit(500),sb.from('shop_order_items').select('order_id,product_title,width_cm,height_cm,quantity,options,unit_price,line_total').limit(1000),sb.from('shop_order_progress').select('*').limit(500)]);
-for(const x of res)if(x.error)throw x.error;[orders,items,progress]=res.map(x=>x.data||[]);if(!orders.some(o=>o.id===selected))selected=orders[0]?.id||null;render();}catch(e){if(!silent)alert('Sipariş verileri yüklenemedi: '+e.message)}finally{loading=false}}
-function init(){if(initialized)return;initialized=true;const q=$('od-search'),f=$('od-status');if(q)q.oninput=e=>{query=e.target.value.toLocaleLowerCase('tr-TR');render()};if(f)f.onchange=e=>{statusFilter=e.target.value;render()};$('od-refresh')?.addEventListener('click',()=>load());$('od-print-all')?.addEventListener('click',()=>{const o=orders.find(x=>x.id===selected);if(o)printOrder(o);else alert('Yazdırılacak bir sipariş seçin.')});load()}
-document.addEventListener('click',e=>{if(e.target.closest('[data-section="orders"],[data-section="production"]'))setTimeout(()=>{init();load(true)},30)});
+const orderQuery=()=>sb.from('shop_orders').select('id,customer_id,status,total_amount,card_installments,card_paid_amount,card_financing_fee,customer_note,created_at').order('created_at',{ascending:false}).limit(500);
+const res=await Promise.all([orderQuery().in('status',approvedStatuses),orderQuery().not('status','in','('+approvedStatuses.join(',')+')'),sb.from('shop_order_items').select('order_id,product_title,width_cm,height_cm,quantity,options,unit_price,line_total').limit(1000),sb.from('shop_order_progress').select('*').limit(500)]);
+for(const x of res)if(x.error)throw x.error;const [approved,other,lineItems,stagesByOrder]=res.map(x=>x.data||[]);const approvedIds=new Set(approved.map(o=>o.id));orders=[...approved,...other.filter(o=>!approvedIds.has(o.id))];items=lineItems;progress=stagesByOrder;render();}catch(e){if(!silent)alert('Sipariş verileri yüklenemedi: '+e.message)}finally{loading=false}}
+function init(){if(initialized)return;initialized=true;document.querySelectorAll('[data-order-group]').forEach(button=>button.addEventListener('click',()=>changeGroup(button.dataset.orderGroup)));const q=$('od-search'),f=$('od-status');if(q)q.oninput=e=>{query=e.target.value.toLocaleLowerCase('tr-TR');render()};if(f)f.onchange=e=>{statusFilter=e.target.value;render()};$('od-refresh')?.addEventListener('click',()=>load());$('od-print-all')?.addEventListener('click',()=>{const o=orders.find(x=>x.id===selected);if(o)printOrder(o);else alert('Yazdırılacak bir sipariş seçin.')});load()}
+document.addEventListener('click',e=>{if(e.target.closest('[data-section="orders"],[data-section="production"],[data-goto="orders"]'))setTimeout(()=>{init();load(true)},30)});
 window.addEventListener('hashchange',()=>{if(['#orders','#production'].includes(location.hash)){init();load(true)}});
 sb?.auth.onAuthStateChange((event,session)=>{if(session?.user&&['SIGNED_IN','INITIAL_SESSION'].includes(event))setTimeout(()=>{if(['#orders','#production'].includes(location.hash))init()},50)});
 if(['#orders','#production'].includes(location.hash))setTimeout(init,350);
