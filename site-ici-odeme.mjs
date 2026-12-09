@@ -33,7 +33,7 @@ export function providerUrl(raw, sandbox) {
   return url;
 }
 
-function thumbnail(product) {
+export function thumbnail(product) {
   if (typeof product.image !== 'string' || !product.image) return null;
   try {
     const url = new URL(product.image, location.href);

@@ -1,5 +1,7 @@
 import {directPaymentLabels, readDirectPayment} from './direct-payment-status.mjs?v=2';
 
+import {thumbnail} from './site-ici-odeme.mjs?v=card-summary-1';
+
 const field = id => document.getElementById(id);
 const form = field('payment');
 const status = field('status');
@@ -162,7 +164,23 @@ async function initialize() {
   if (Number.isSafeInteger(state.summary?.shipping)) field('shipping').textContent=money(state.summary.shipping);
   for (const product of state.summary?.products || []) {
     const row=document.createElement('li');
-    row.textContent=product.name+' × '+product.quantity+' · '+money(product.amount);
+    row.className='pk-product';
+    const src=thumbnail(product);
+    if (src) {
+      const image=document.createElement('img');
+      image.className='pk-thumb';
+      image.alt='';
+      image.src=src;
+      image.addEventListener('error',()=>image.remove(),{once:true});
+      row.append(image);
+    }
+    const description=document.createElement('div');
+    const name=document.createElement('strong');
+    name.textContent=product.name+' × '+product.quantity;
+    const detail=document.createElement('small');
+    detail.textContent=[product.size,money(product.amount)].filter(Boolean).join(' · ');
+    description.append(name,detail);
+    row.append(description);
     field('products').append(row);
   }
   form.hidden=false;
@@ -184,8 +202,33 @@ async function initialize() {
     expiry.value=value.length>2?value.slice(0,2)+'/'+value.slice(2):value;
     updateCardPreview();
   }
+  const selectedPlan=()=>Number(plans.querySelector('input:checked')?.value);
+  function addPlan(count,amount) {
+    const row=document.createElement('label');
+    row.className='pk-plan-row';
+    const choice=document.createElement('input');
+    choice.type='radio';
+    choice.name='payment-plan';
+    choice.value=count;
+    choice.checked=count===1;
+    const name=document.createElement('strong');
+    name.textContent=count===1?'Tek çekim':count+' taksit';
+    const amounts=document.createElement('span');
+    amounts.className='pk-plan-amounts';
+    const monthly=document.createElement('strong');
+    monthly.textContent=count===1?money(amount):
+      (amount%count===0?'Ayda ':'Ayda yaklaşık ')+money(Math.round(amount/count));
+    amounts.append(monthly);
+    if (count>1) {
+      const total=document.createElement('small');
+      total.textContent='Toplam '+money(amount);
+      amounts.append(total);
+    }
+    row.append(choice,name,amounts);
+    field('plan-list').append(row);
+  }
   const update=()=>{
-    const amount=approved[plans.value];
+    const amount=approved[selectedPlan()];
     field('total').textContent=Number.isSafeInteger(amount) ? money(amount) : '—';
     submit.disabled=busy || !Number.isSafeInteger(amount);
   };
@@ -194,11 +237,14 @@ async function initialize() {
     if (bin===activeBin || busy) return;
     activeBin=bin;
     approved=Object.create(null);
-    plans.replaceChildren();
+    field('plan-list').replaceChildren();
     plans.disabled=true;
     update();
     const request=++sequence;
-    if (bin.length!==8) return;
+    if (bin.length!==8) {
+      status.textContent='Taksit seçeneklerini görmek için kart numarasını girin.';
+      return;
+    }
     status.textContent='Kartınıza uygun ödeme seçenekleri alınıyor…';
     try {
       const details=await call('&quote_only=1',{...state.body,cardBin:bin});
@@ -209,7 +255,7 @@ async function initialize() {
         const amount=details.plans[count];
         if (!Number.isSafeInteger(amount)) continue;
         approved[count]=amount;
-        plans.add(new Option((count===1?'Tek çekim':count+' taksit')+' · '+money(amount),count));
+        addPlan(count,amount);
       }
       plans.disabled=false;
       status.textContent='Ödenecek toplamı kontrol edip banka doğrulamasına geçin.';
@@ -236,7 +282,7 @@ async function initialize() {
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     if (busy || digits().length<13 || digits().slice(0,8)!==activeBin) return;
-    const count=Number(plans.value), paid=approved[count];
+    const count=selectedPlan(), paid=approved[count];
     if (!Number.isSafeInteger(paid)) return;
     busy=true;
     update();

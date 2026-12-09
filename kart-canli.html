@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src https://rwylhxrtggsicieuyjrm.supabase.co; img-src 'self' https://rwylhxrtggsicieuyjrm.supabase.co; frame-src https: about:; base-uri 'none'; form-action https:">
   <title>Kart ile 3D Secure ödeme | Perde Konağı</title>
-  <link rel="stylesheet" href="kart-canli.css?v=5">
+  <link rel="stylesheet" href="kart-canli.css?v=6">
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/dist/umd/supabase.js"></script>
-  <script type="module" src="kart-canli.mjs?v=6"></script>
+  <script type="module" src="kart-canli.mjs?v=7"></script>
 </head>
 <body>
 <main class="pk-screen" aria-label="Perde Konağı güvenli ödeme">
@@ -50,7 +50,10 @@
       <h2>Sipariş özeti</h2>
       <ul id="products" class="pk-products"></ul>
       <dl class="pk-totals"><div><dt>Ürün toplamı</dt><dd id="subtotal">—</dd></div><div><dt>Kargo</dt><dd id="shipping">—</dd></div><div><dt>Sepet toplamı</dt><dd id="base"></dd></div></dl>
-      <label class="pk-offer">Ödeme seçeneği<select id="plans" disabled></select></label>
+      <fieldset class="pk-offer" id="plans" disabled>
+        <legend>Ödeme seçenekleri</legend>
+        <div class="pk-plan-list" id="plan-list"></div>
+      </fieldset>
       <p class="pk-total">Ödenecek tutar <strong id="total">—</strong></p>
       <button id="submit" class="pk-pay" disabled>Banka doğrulamasına geç</button>
       <div class="pk-logos">Ödeme altyapısı<strong>iyzico</strong><div class="pk-brands" aria-label="Visa, Mastercard, Troy"><span class="pk-visa">VISA</span><span class="pk-master" role="img" aria-label="Mastercard"></span><span class="pk-troy">TROY</span></div></div>

@@ -10,6 +10,7 @@ const routes = [
   ["/checkout-iyzico.js", "checkout-iyzico.js"],
   ["/kart-canli.html", "kart-canli.html"], ["/kart-canli.mjs", "kart-canli.mjs"],
   ["/kart-canli-banka.js", "kart-canli-banka.js"],
+  ["/site-ici-odeme.mjs", "site-ici-odeme.mjs"],
   ["/direct-payment-status.mjs", "direct-payment-status.mjs"],
   ["/kart-canli.css", "kart-canli.css"], ["/teslimat-odeme.css", "teslimat-odeme.css"],
   ["/kart-sonuc-arka-plan.webp", "kart-sonuc-arka-plan.webp"],

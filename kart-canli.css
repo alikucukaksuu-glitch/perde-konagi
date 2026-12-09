@@ -43,8 +43,23 @@ body { margin:0 }
 .pk-totals div { display:flex; justify-content:space-between; gap:12px } .pk-totals dt { color:#68635d } .pk-totals dd { margin:0 }
 .pk-total { margin:18px 0 11px; color:#6e6760; font-size:13px }
 .pk-total strong { display:block; color:#5c422e; font-weight:600; font-size:clamp(26px,3.6vw,30px); line-height:1.2; margin-top:13px; font-variant-numeric:tabular-nums }
-.pk-offer { display:grid; gap:3px; background:var(--cream); border-radius:7px; padding:8px 9px; font-size:13px; color:#66543f }
-.pk-offer strong { font-weight:600 } .pk-offer span { color:#6e665b }
+.pk-offer { min-width:0; border:0; margin:16px 0 0; padding:0 }
+.pk-offer legend { padding:0; margin-bottom:8px; font-size:15px; font-weight:700 }
+.pk-plan-list { display:grid; gap:7px }
+.pk-plan-row {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center;
+  gap:8px; min-height:46px; padding:8px 10px;
+  border:1px solid #ded4c8; border-radius:8px; cursor:pointer; font-size:13px;
+}
+.pk-plan-row input { margin:0; accent-color:var(--coffee) }
+.pk-plan-row:has(:checked) { border-color:var(--coffee); background:var(--cream) }
+.pk-plan-row:focus-within { outline:2px solid #956b46; outline-offset:2px }
+.pk-plan-amounts { text-align:right; font-variant-numeric:tabular-nums }
+.pk-plan-amounts small { display:block; color:#655f57; font-size:11px }
+.pk-totals div:last-child { font-weight:700 }
+@media(max-width:360px) {
+  .pk-plan-row { padding-inline:7px; gap:5px; font-size:12px }
+}
 .pk-pay { display:flex; width:100%; align-items:center; justify-content:center; gap:5px; min-height:44px; border:0; border-radius:7px; background:var(--coffee); color:white; font:600 14px "Segoe UI",Arial,sans-serif; margin:12px 0 0; padding:11px; cursor:pointer }
 .pk-pay:hover { background:#4e3626 } .pk-pay:focus-visible,.pk-link:focus-visible { outline:3px solid #b48a50; outline-offset:3px }
 .pk-pay:disabled { opacity:.65; cursor:wait }
@@ -67,8 +82,8 @@ body { margin:0 }
 body{background:#f6f1e9}
 .pk-screen{margin:24px auto 0;max-width:904px}
 .pk-box{padding:22px}
-.pk-field input,.pk-offer select{display:block;width:100%;margin-top:5px;padding:10px 12px;border:1px solid #d7cabe;border-radius:7px;background:#fff;color:#28231f;font:inherit}
-.pk-field input:focus-visible,.pk-offer select:focus-visible{outline:2px solid #956b46;outline-offset:2px}
+.pk-field input{display:block;width:100%;margin-top:5px;padding:10px 12px;border:1px solid #d7cabe;border-radius:7px;background:#fff;color:#28231f;font:inherit}
+.pk-field input:focus-visible{outline:2px solid #956b46;outline-offset:2px}
 .pk-card{max-width:360px;margin-inline:auto}
 .pk-product[hidden],.pk-products:empty{display:none}
 .pk-status-actions{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;padding:14px 0 22px}
