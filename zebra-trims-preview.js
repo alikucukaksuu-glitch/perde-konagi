@@ -34,17 +34,17 @@ function mount(){
  });
  details.append(summary,selected,grid);root.append(details);
  });
- const note=document.createElement('p');note.className='pk-trim-note';note.textContent='Önizleme: krem boncuk rengi temsili. Ek seçenekler metrekareye göre hesaplanır.';root.append(note);
+ const note=document.createElement('p');note.className='pk-trim-note';note.textContent='Krem boncuk rengi temsili görseldir. Ek ücretler gerçek en × boy ölçüsüne göre hesaplanır.';root.append(note);
  button.before(root);
  const original=window.calc;
  window.calc=function(){
  original();
  const box=document.getElementById('breakdown');
  if(!box||box.hidden||typeof current==='undefined'||!current)return;
- const rows=fees(current.sqm);let total=0;
+ const rows=fees(current.en*current.boy/10000);let total=0;
  for(const row of rows){if(!row.value)continue;total+=row.fee;const div=document.createElement('div');div.className='break-row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=row.label+' — '+row.value;b.textContent=money(row.fee);div.append(a,b);box.querySelector('.break-total')?.before(div);}
  const totalNode=box.querySelector('.break-total b:last-child');if(totalNode)totalNode.textContent=money(current.total+total);
- if(total){button.disabled=true;button.textContent=money(current.total+total)+' — Önizleme (satış kapalı)';} 
+ if(total)button.textContent=money(current.total+total)+' — Sepete Ekle'; 
  };
  window.calc();
 }
@@ -52,7 +52,6 @@ const slug=location.pathname.split('/').pop().replace(/\.html$/,'');
 if(slug.includes('zebra'))mount();
 else if(slug==='urun'){
  const p=document.querySelector('#pk-collection-link');
- const watch=new MutationObserver(()=>{if(window.pkCatalogValidated&&p?.getAttribute('href')==='zebra-perde.html'){watch.disconnect();mount();}});
- if(p){watch.observe(p,{attributes:true,childList:true});if(window.pkCatalogValidated&&p.getAttribute('href')==='zebra-perde.html'){watch.disconnect();mount();}}
+ const check=()=>{if(window.pkCatalogValidated&&p?.getAttribute('href')==='zebra-perde.html')mount();};window.addEventListener('pk-catalog-ready',check);check();
 }
 })();
