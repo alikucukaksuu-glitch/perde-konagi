@@ -1,4 +1,4 @@
-import {directPaymentLabels, readDirectPayment} from './direct-payment-status.mjs';
+import {directPaymentLabels, readDirectPayment} from './direct-payment-status.mjs?v=2';
 import {describeMeasurement, describeSelections} from './supabase/functions/perde-iyzico-live-start/item-details.mjs?v=zebra-trim-20261209';
 import {productionStage, orderStatusLabel, stages, stageLabels as titles} from './order-status.mjs';
 (()=>{'use strict';
@@ -54,7 +54,7 @@ function orderUI(){const target=$('ac-order-list');target.replaceChildren();
      directStates[o.id]=state;
      badge.textContent=directPaymentLabels[state];
     }
-    if(state==='paid')await loadData();
+    if(['paid','declined','insufficient_funds'].includes(state))await loadData();
     else result.textContent=state==='expired_unconfirmed'?'Tahsilat henüz doğrulanmadı.':'Ödeme durumu güncellendi.';
    }catch(error){result.textContent=error.message}
    finally{check.disabled=false}

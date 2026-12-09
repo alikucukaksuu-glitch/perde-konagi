@@ -28,11 +28,17 @@ export async function completeDirectPilot({body, reference, apiKey, secret, stor
     return plain(400,'Banka doğrulaması tamamlanmadı. Sipariş durumunu kontrol edin.');
   }
   if (direct.state === 'paid') return plain(200,'Ödemeniz doğrulandı.');
+  if (direct.state === 'insufficient_funds') return plain(200,'Kart bakiyesi veya limiti yetersiz. Ödeme alınmadı.');
   if (direct.state === 'declined') return plain(409,'Bu ödeme denemesi sona erdi.');
   const claimed = direct.state === 'awaiting' &&
     await patch(path+'&state=eq.awaiting',{state:'authorizing'});
   const result = claimed ? await iyzico.authorize(attempt,callback) :
     await iyzico.reconcile(attempt,direct.provider_payment_id);
+  if (result?.status==='insufficient_funds') {
+    if (await patch(path+'&state=eq.authorizing',{state:'insufficient_funds'}))
+      return plain(200,'Kart bakiyesi veya limiti yetersiz. Ödeme alınmadı.');
+    return plain(202,'Sipariş durumunu kontrol edin.');
+  }
   if (!result) return plain(202,'Ödeme sonucu henüz kesinleşmedi. Yeniden ödeme yapmadan sipariş durumunu kontrol edin.');
   const outcome = await storage('rpc/shop_settle_iyzico_card_plan',{
     p_transaction_id:id, p_order_id:transaction.order_id, p_provider_payment_id:result.paymentId,

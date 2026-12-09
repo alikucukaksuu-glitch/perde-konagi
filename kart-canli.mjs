@@ -1,4 +1,4 @@
-import {directPaymentLabels, readDirectPayment} from './direct-payment-status.mjs';
+import {directPaymentLabels, readDirectPayment} from './direct-payment-status.mjs?v=2';
 
 const field = id => document.getElementById(id);
 const form = field('payment');
@@ -39,7 +39,9 @@ async function checkPayment(manual=false) {
         'Bankanızın ekranında doğrulamayı tamamlayın. Sonuç burada otomatik güncellenir.';
       return;
     }
+    status.dataset.result=state;
     if (state==='under_review') {
+      field('challenge').hidden=true;
       status.textContent='Ödeme sonucu doğrulanıyor. Bu sırada yeni bir ödeme başlatmayın.';
       return;
     }
@@ -49,7 +51,9 @@ async function checkPayment(manual=false) {
     challenge.removeAttribute('srcdoc');
     status.textContent=state==='expired_unconfirmed' ?
       'Doğrulama süresi doldu. Tahsilat henüz doğrulanmadı. Tekrar ödeme yapmadan önce sipariş durumunu kontrol edin.' :
+      state==='insufficient_funds' ? 'Kart bakiyesi veya limiti yetersiz. Ödeme alınmadı. Başka bir kartla denemek için teslimat adımına dönün.' :
       directPaymentLabels[state]+'.';
+    if (['insufficient_funds','declined'].includes(state)) field('back-delivery').hidden=false;
     if (state==='paid') {
       field('account-order').textContent='Sipariş onayını görüntüle';
       field('account-order').href='siparis-onayi.html?siparis='+active.orderId;

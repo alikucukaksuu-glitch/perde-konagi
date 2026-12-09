@@ -75,3 +75,6 @@ body{background:#f6f1e9}
 .pk-return{margin:12px 0 0}.pk-pay:disabled{cursor:default}
 #challenge{border-radius:9px;margin-inline:auto}
 @media(max-width:760px){.pk-screen{margin:0 auto}.pk-box{padding:16px}.pk-provider{height:min(72vh,650px)}}
+
+.pk-provider { width:min(100%, 430px); margin:14px auto 0; border:1px solid #e3d5c6; border-radius:14px; }
+.pk-note[data-result="insufficient_funds"], .pk-note[data-result="declined"] { max-width:620px; margin-inline:auto; background:#fff4ef; border:1px solid #e4ad98; color:#7d3021; font-weight:600; }

@@ -1,6 +1,7 @@
 export const directPaymentLabels = Object.freeze({
   awaiting: 'Banka onayı bekleniyor',
   under_review: 'Ödeme doğrulanıyor',
+  insufficient_funds: 'Kart bakiyesi veya limiti yetersiz',
   declined: 'Ödeme doğrulanmadı',
   expired_unconfirmed: 'Doğrulama süresi doldu',
   paid: 'Ödeme alındı',

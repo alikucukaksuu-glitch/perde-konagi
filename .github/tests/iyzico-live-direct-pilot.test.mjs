@@ -166,3 +166,31 @@ test('only matched and signed final provider details decide a pending payment', 
     assert.equal((await client.inspect(attempt,paymentId)).status,status);
   }
 });
+
+test('insufficient funds ends an authorizing session with no settlement', async () => {
+  const id='42e10600-8053-464e-829c-91ddcaafb321';
+  const orderId='23e15f12-dcaf-4b82-94a2-82be1aec75a7';
+  const body=new URLSearchParams({conversationId:id,paymentId,mdStatus:'1',status:'success',
+    signature:sign(['',id,'1',paymentId,'success'])});
+  let state='awaiting';
+  const response=await completeDirectPilot({
+    body:body.toString(),apiKey:'test-key',secret,plain:(status,text)=>new Response(text,{status}),
+    storage:async path=>{
+      if(path.startsWith('shop_iyzico_direct_pilot_sessions')) return [{provider_payment_id:paymentId,state}];
+      if(path.startsWith('shop_payment_transactions')) return [{order_id:orderId,amount:20,currency:'TRY'}];
+      assert.fail('A rejected charge must not settle');
+    },
+    patch:async (path,value)=>{
+      assert.ok(path.endsWith('state=eq.'+state));
+      state=value.state;
+      return true;
+    },
+    fetcher:async()=>Response.json({status:'failure',errorCode:'10051',conversationId:id})
+  });
+  assert.equal(state,'insufficient_funds');
+  assert.match(await response.text(),/yetersiz/);
+  const mismatch=createDirect3dsClient({apiKey:'test-key',secret,fetcher:async()=>Response.json({
+    status:'failure',errorCode:'10051',conversationId:'another-attempt'
+  })});
+  assert.deepEqual(await mismatch.inspect(attempt,paymentId),{status:'pending'});
+});

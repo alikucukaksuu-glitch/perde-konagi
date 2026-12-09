@@ -72,6 +72,15 @@ export function createDirect3dsClient({apiKey, secret, fetcher = fetch, mode = '
     return {paymentId,basketId:attempt.basketId,paidCents:attempt.paidCents,currency:attempt.currency,installments:attempt.installments};
   }
 
+  function insufficientFunds(result, attempt, paymentId) {
+    // Error envelopes from the authenticated API may omit a response signature.
+    return (result.status==='failure' || result.paymentStatus==='FAILURE') &&
+      (String(result.errorCode)==='10051' || result.errorGroup==='NOT_SUFFICIENT_FUNDS') &&
+      result.conversationId===attempt.conversationId &&
+      (result.paymentId==null || String(result.paymentId)===paymentId) &&
+      (result.basketId==null || result.basketId===attempt.basketId);
+  }
+
   return {
     async initialize(attempt, checkout, paymentCard) {
       checkAttempt(attempt, mode);
@@ -117,6 +126,7 @@ export function createDirect3dsClient({apiKey, secret, fetcher = fetch, mode = '
         const payment=await paymentResult(result,attempt,paymentId);
         if (payment) return {status:'paid',payment};
       }
+      if (insufficientFunds(result,attempt,paymentId)) return {status:'insufficient_funds'};
       if (result.paymentStatus==='FAILURE' && await matchesPayment(result,attempt,paymentId))
         return {status:'declined'};
       return {status:'pending'};
@@ -130,6 +140,7 @@ export function createDirect3dsClient({apiKey, secret, fetcher = fetch, mode = '
         paidPrice: money(attempt.paidCents), paymentId: callback.paymentId,
         ...(callback.conversationData ? {conversationData: callback.conversationData} : {})
       });
+      if (insufficientFunds(result,attempt,callback.paymentId)) return {status:'insufficient_funds'};
       return paymentResult(result, attempt, callback.paymentId);
     },
     async reconcile(attempt, paymentId) {

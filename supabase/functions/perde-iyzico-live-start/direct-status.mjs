@@ -45,7 +45,7 @@ export async function directStatus({backend,reply,user,orderId,apiKey,secret}) {
             body:JSON.stringify({state:to})});
           return res.ok && (await res.json()).length===1;
         }
-        if (observed.status==='declined' && state==='awaiting' && await mark('awaiting','declined')) state='declined';
+        if (['declined','insufficient_funds'].includes(observed.status) && await mark(state,observed.status)) state=observed.status;
         if (observed.status==='paid' && (state==='authorizing' || await mark('awaiting','authorizing'))) {
           const result=observed.payment;
           const res=await backend('rpc/shop_settle_iyzico_card_plan',{method:'POST',body:JSON.stringify({
@@ -59,7 +59,7 @@ export async function directStatus({backend,reply,user,orderId,apiKey,secret}) {
         }
       } catch { /* An unavailable provider result leaves the payment open for reconciliation. */ }
     }
-    statuses[id]=state==='paid' ? 'paid' : state==='declined' || transaction.status==='failed' ? 'declined' :
+    statuses[id]=['paid','insufficient_funds'].includes(state) ? state : state==='declined' || transaction.status==='failed' ? 'declined' :
       Date.now()-Date.parse(direct.created_at) >= verificationWindow ? 'expired_unconfirmed' :
       state==='authorizing' ? 'under_review' : 'awaiting';
   }
