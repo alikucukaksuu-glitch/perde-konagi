@@ -69,6 +69,7 @@ Deno.serve(async request => {
   const pickupRequested = params.get('owner_pickup') === '1';
   const directRequested = params.get('direct_pilot') === '1';
   const storefrontDirect = params.get('direct_checkout') === '1';
+  const storefrontQuoteOnly = storefrontDirect && params.get('quote_only') === '1';
   const directEnabled = Deno.env.get('PERDE_IYZICO_STOREFRONT_DIRECT_ENABLED') === 'true';
   if (storefrontDirect && (!directEnabled || directRequested || pickupRequested || params.has('owner_pilot')))
     return reply(503,{error:'direct_checkout_disabled'});
@@ -162,8 +163,10 @@ Deno.serve(async request => {
     const body = await request.text();
     if (body.length > 50000) return reply(413,{error:'request_too_large'});
     const data = JSON.parse(body);
-    const card = directRequested || storefrontDirect ? directCard(data.paymentCard) : null;
-    if ((directRequested || storefrontDirect) && !card) return reply(400,{error:'invalid_card'});
+    const card = directRequested || (storefrontDirect && !storefrontQuoteOnly) ? directCard(data.paymentCard) : null;
+    if ((directRequested || (storefrontDirect && !storefrontQuoteOnly)) && !card) return reply(400,{error:'invalid_card'});
+    const bin = storefrontQuoteOnly ? data.cardBin : card?.cardNumber.slice(0,8);
+    if (storefrontDirect && (typeof bin !== 'string' || !/^\d{8}$/.test(bin))) return reply(400,{error:'invalid_card'});
     const delivery = readDelivery(data.delivery);
     const idNumber = clean(data.identityNumber,20);
     if (!delivery || !/^\d{11}$/.test(idNumber)) return reply(400,{error:'invalid_delivery'});
@@ -202,7 +205,7 @@ Deno.serve(async request => {
         !item.unit_cents || item.unit_cents * item.quantity !== cents(quote.items[i].line_amount)) ||
         items.reduce((n,item)=>n+item.unit_cents*item.quantity,0) !== subtotal) return reply(422,{error:'quote_failed'});
     const installmentPath = '/payment/iyzipos/installment';
-    const installmentBody = JSON.stringify({locale:'tr', conversationId:crypto.randomUUID(), price:total / 100, ...(storefrontDirect ? {binNumber:card.cardNumber.slice(0,8)} : {})});
+    const installmentBody = JSON.stringify({locale:'tr', conversationId:crypto.randomUUID(), price:total / 100, ...(storefrontDirect ? {binNumber:bin} : {})});
     const installmentNonce = crypto.randomUUID();
     const {hash: installmentHash} = await signature(secret, installmentNonce + installmentPath + installmentBody);
     const installmentResponse = await fetch('https://api.iyzipay.com' + installmentPath, {
@@ -218,6 +221,10 @@ Deno.serve(async request => {
 
     const plans = offer ? {1:total} : installmentTotals(details, total);
     if (plans[1] !== total) return reply(503,{error:'installment_quote_unavailable'});
+    if (storefrontQuoteOnly) {
+      const offeredPlans = Object.fromEntries(Object.entries(plans).filter(([, value]) => Number.isSafeInteger(value)));
+      return reply(200,{currency:'TRY',baseCents:total,plans:offeredPlans});
+    }
     let storefrontQuote;
     if (storefrontDirect) {
       const count = data.installments;

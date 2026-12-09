@@ -7,6 +7,8 @@ const routes = [
   ["/erp/", "erp/index.html"], ["/magaza/", "magaza/index.html"],
   ["/sepet.html", "sepet.html"], ["/bambu-beyaz-zebra-perde.html", "bambu-beyaz-zebra-perde.html"],
   ["/checkout-iyzico.js", "checkout-iyzico.js"],
+  ["/kart-canli.html", "kart-canli.html"], ["/kart-canli.mjs", "kart-canli.mjs"],
+  ["/kart-canli-banka.js", "kart-canli-banka.js"],
   ["/supabase/functions/perde-iyzico-live-start/item-details.mjs", "supabase/functions/perde-iyzico-live-start/item-details.mjs"],
   ["/supabase/functions/perde-iyzico-live-start/terms.js", "supabase/functions/perde-iyzico-live-start/terms.js"],
   ["/magaza/hub.html", "magaza/hub.html"], ["/magaza/hub.js", "magaza/hub.js"],
