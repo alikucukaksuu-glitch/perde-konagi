@@ -7,6 +7,8 @@ const routes = [
   ["/erp/", "erp/index.html"], ["/magaza/", "magaza/index.html"],
   ["/sepet.html", "sepet.html"], ["/bambu-beyaz-zebra-perde.html", "bambu-beyaz-zebra-perde.html"],
   ["/checkout-iyzico.js", "checkout-iyzico.js"],
+  ["/supabase/functions/perde-iyzico-live-start/item-details.mjs", "supabase/functions/perde-iyzico-live-start/item-details.mjs"],
+  ["/supabase/functions/perde-iyzico-live-start/terms.js", "supabase/functions/perde-iyzico-live-start/terms.js"],
   ["/magaza/hub.html", "magaza/hub.html"], ["/magaza/hub.js", "magaza/hub.js"],
   ["/magaza/order-new.html", "magaza/order-new.html"],
   ["/magaza/order-new.js", "magaza/order-new.js"]
@@ -23,7 +25,7 @@ await Promise.all(routes.map(async ([route, asset]) => {
   console.log(`Verified ${route}`);
 }));
 
-for (const path of ["/supabase/migrations/", "/admin/", "/admin/index.html"]) {
+for (const path of ["/supabase/migrations/", "/supabase/functions/perde-iyzico-live-start/index.js", "/admin/", "/admin/index.html"]) {
   const missing = await fetch(new URL(path, base), { signal: AbortSignal.timeout(12000) });
   assert.equal(missing.status, 404, path);
 }

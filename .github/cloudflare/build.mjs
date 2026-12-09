@@ -4,6 +4,11 @@ import { dirname, extname, join } from "node:path";
 
 const destination = ".cloudflare-assets";
 const publicDirectories = new Set(["admin", "erp", "magaza", "yonetici"]);
+// Shared browser modules used by checkout; keep all other backend sources out.
+const checkoutModules = new Set([
+  "supabase/functions/perde-iyzico-live-start/item-details.mjs",
+  "supabase/functions/perde-iyzico-live-start/terms.js"
+]);
 const publicExtensions = new Set([
   ".html", ".css", ".js", ".mjs", ".png", ".jpg", ".jpeg", ".webp",
   ".svg", ".gif", ".ico", ".woff", ".woff2", ".txt", ".xml", ".avif"
@@ -14,7 +19,7 @@ const assets = tracked.filter(path => {
   if (path === "admin/index.html") return false;
   const parts = path.split("/");
   return parts.every(part => !part.startsWith(".")) &&
-    (parts.length === 1 || publicDirectories.has(parts[0])) &&
+    (parts.length === 1 || publicDirectories.has(parts[0]) || checkoutModules.has(path)) &&
     publicExtensions.has(extname(path).toLowerCase());
 });
 
