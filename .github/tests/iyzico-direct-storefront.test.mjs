@@ -9,7 +9,7 @@ test('customer checkout quotes without writing and initializes only the accepted
   const userId='550e8400-e29b-41d4-a716-446655440000';
   const orderId='550e8400-e29b-41d4-a716-446655440001';
   const transactionId='550e8400-e29b-41d4-a716-446655440002';
-  const env = {PERDE_IYZICO_STOREFRONT_DIRECT_ENABLED:'true',PERDE_IYZICO_LIVE_START_ENABLED:'true',
+  const env = {PERDE_IYZICO_LIVE_START_ENABLED:'true',
     PERDE_IYZICO_LIVE_CALLBACK_ENABLED:'true',PERDE_IYZICO_LIVE_API_KEY:'test',PERDE_IYZICO_LIVE_SECRET_KEY:secret,
     SUPABASE_SERVICE_ROLE_KEY:'mock-service',SUPABASE_ANON_KEY:'mock-anon'};
   const previousDeno=globalThis.Deno;
@@ -23,7 +23,7 @@ test('customer checkout quotes without writing and initializes only the accepted
     delivery:{name:'Test',surname:'Alıcı',phone:'+905555555555',city:'İstanbul',district:'Fatih',address:'Deneme adresi'}};
   t.mock.method(globalThis,'fetch',async (input,options={})=>{
     const pathname=new URL(input).pathname;
-    if (pathname.endsWith('/shop_checkout_config')) return Response.json([{checkout_enabled:true}]);
+    if (pathname.endsWith('/shop_checkout_config')) return Response.json([{checkout_enabled:true,iyzico_direct_checkout_enabled:true}]);
     if (pathname.endsWith('/site_maintenance')) return Response.json([{enabled:maintenance}]);
     if (pathname==='/auth/v1/user') return Response.json({id:userId,email:'owner@example.test',email_confirmed_at:'2026-01-01'});
     const data=options.body ? JSON.parse(options.body) : {};

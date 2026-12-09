@@ -70,8 +70,7 @@ Deno.serve(async request => {
   const directRequested = params.get('direct_pilot') === '1';
   const storefrontDirect = params.get('direct_checkout') === '1';
   const storefrontQuoteOnly = storefrontDirect && params.get('quote_only') === '1';
-  const directEnabled = Deno.env.get('PERDE_IYZICO_STOREFRONT_DIRECT_ENABLED') === 'true';
-  if (storefrontDirect && (!directEnabled || directRequested || pickupRequested || params.has('owner_pilot')))
+  if (storefrontDirect && (directRequested || pickupRequested || params.has('owner_pilot')))
     return reply(503,{error:'direct_checkout_disabled'});
   const readinessRequested = params.get('direct_readiness') === '1';
   if (readinessRequested && request.method !== 'GET') return reply(405,{error:'method_not_allowed'});
@@ -85,8 +84,10 @@ Deno.serve(async request => {
       'content-type':'application/json',...options.headers}
   });
   try {
-    const configResponse = await backend('shop_checkout_config?select=checkout_enabled,iyzico_owner_pilot&id=eq.1');
+    const configResponse = await backend('shop_checkout_config?select=checkout_enabled,iyzico_owner_pilot,iyzico_direct_checkout_enabled&id=eq.1');
     const config = configResponse.ok ? (await configResponse.json())[0] : null;
+    const directEnabled = config?.iyzico_direct_checkout_enabled === true;
+    if (storefrontDirect && !directEnabled) return reply(503,{error:'direct_checkout_disabled'});
     const maintenance = await backend('site_maintenance?id=eq.1&select=enabled');
     const maintenanceRows = maintenance.ok ? await maintenance.json() : [];
     const customerCheckout = productionEnabled && config?.checkout_enabled === true && maintenanceRows[0]?.enabled === false;
