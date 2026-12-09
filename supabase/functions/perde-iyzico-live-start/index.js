@@ -1,3 +1,4 @@
+import {directCard, initializeDirectPilot} from './direct-pilot.mjs';
 import {installmentTotals} from './installments.mjs';
 import {describeOptions} from './item-details.mjs';
 import {termsVersion, disclosure, agreement} from './terms.js';
@@ -66,6 +67,9 @@ Deno.serve(async request => {
     Deno.env.get('PERDE_IYZICO_LIVE_CALLBACK_ENABLED') === 'true';
   const params = new URL(request.url).searchParams;
   const pickupRequested = params.get('owner_pickup') === '1';
+  const directRequested = params.get('direct_pilot') === '1';
+  if (directRequested && (!pickupRequested || Deno.env.get('PERDE_IYZICO_DIRECT_PILOT_ENABLED') !== 'true'))
+    return reply(503,{error:'direct_pilot_disabled'});
   const pilotRequested = pickupRequested || params.get('owner_pilot') === '1';
   if ((!productionEnabled && !pilotRequested) || !apiKey || !secret || !serviceKey || !anon)
     return request.method === 'GET' ? reply(200,{enabled:false}) : reply(503,{error:'checkout_disabled'});
@@ -114,6 +118,7 @@ Deno.serve(async request => {
       if (payment && !['created','pending_3ds','pending_confirmation'].includes(payment.status))
         return reply(409,{error:'offer_already_used'});
       if (request.method === 'GET') {
+        if (directRequested && payment) return reply(409,{error:'payment_initialization_pending'});
         let paymentPageUrl;
         if (payment) {
           const sessions = await backend('shop_iyzico_checkout_sessions?select=payment_page_url&owner_pilot=eq.true&transaction_id=eq.' + encodeURIComponent(payment.id));
@@ -122,13 +127,15 @@ Deno.serve(async request => {
           paymentPageUrl = session?.payment_page_url || undefined;
         }
         return reply(200,{enabled:true,termsVersion:sampleTermsVersion,terms:sampleTerms(offer),quote:sampleQuote(offer),
-          title:offer.title,pickupAddress:offer.pickup_address,email:user.email,paymentPageUrl});
+          title:offer.title,pickupAddress:offer.pickup_address,email:user.email,paymentPageUrl,directPilot:directRequested});
       }
     }
     if (request.method === 'GET') return reply(200,{enabled:true,termsVersion,pilot});
     const body = await request.text();
     if (body.length > 50000) return reply(413,{error:'request_too_large'});
     const data = JSON.parse(body);
+    const card = directRequested ? directCard(data.paymentCard) : null;
+    if (directRequested && !card) return reply(400,{error:'invalid_card'});
     const delivery = readDelivery(data.delivery);
     const idNumber = clean(data.identityNumber,20);
     if (!delivery || !/^\d{11}$/.test(idNumber)) return reply(400,{error:'invalid_delivery'});
@@ -194,6 +201,21 @@ Deno.serve(async request => {
     if (!['created','existing'].includes(order.status)) return reply(409,{error:order.status});
     if (cents(Number(order.amount)) !== total) return reply(409,{error:'quote_changed'});
 
+    const address = providerAddress(delivery);
+    const checkout = {
+      locale:'tr',conversationId:order.transaction_id,basketId:order.order_id,currency:'TRY',price:money(total),
+      paidPrice:money(total),paymentGroup:'PRODUCT',enabledInstallments:Object.keys(plans).map(Number),
+      callbackUrl:project+'/functions/v1/perde-iyzico-live-callback',
+      buyer:{id:user.id,name:delivery.first_name,surname:delivery.surname,identityNumber:idNumber,
+        gsmNumber:delivery.phone,email:user.email,registrationAddress:address.address,city:delivery.city,country:'Turkey'},
+      shippingAddress:offer ? {contactName:delivery.name,city:'İstanbul',country:'Turkey',address:offer.pickup_address} : address,billingAddress:address,
+      basketItems:items.map((item,i)=>({id:String(i+1),name:offer?.title || item.slug,category1:'Perde',
+        itemType:'PHYSICAL',price:money(item.unit_cents*item.quantity)})).concat(shipping > 0 ? [{
+        id:'shipping',name:'Kargo',category1:'Teslimat',itemType:'VIRTUAL',price:money(shipping)
+      }] : [])
+    };
+    if (directRequested)
+      return await initializeDirectPilot({apiKey,secret,backend,reply,order,payload:checkout,card,project});
     const claim = await backend('shop_iyzico_checkout_sessions?on_conflict=transaction_id',{
       method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},
       body:JSON.stringify({transaction_id:order.transaction_id,owner_pilot:pilot || pickupRequested,installment_totals_cents:plans})
@@ -206,19 +228,7 @@ Deno.serve(async request => {
       return session?.payment_page_url ? reply(200,{paymentPageUrl:session.payment_page_url,orderId:order.order_id,
         installments:Object.keys(session.installment_totals_cents || {}).map(Number)}) : reply(409,{error:'payment_initialization_pending'});
     }
-    const address = providerAddress(delivery);
-    const payload = JSON.stringify({
-      locale:'tr',conversationId:order.transaction_id,basketId:order.order_id,currency:'TRY',price:money(total),
-      paidPrice:money(total),paymentGroup:'PRODUCT',enabledInstallments:Object.keys(plans).map(Number),
-      callbackUrl:project+'/functions/v1/perde-iyzico-live-callback',
-      buyer:{id:user.id,name:delivery.first_name,surname:delivery.surname,identityNumber:idNumber,
-        gsmNumber:delivery.phone,email:user.email,registrationAddress:address.address,city:delivery.city,country:'Turkey'},
-      shippingAddress:offer ? {contactName:delivery.name,city:'İstanbul',country:'Turkey',address:offer.pickup_address} : address,billingAddress:address,
-      basketItems:items.map((item,i)=>({id:String(i+1),name:offer?.title || item.slug,category1:'Perde',
-        itemType:'PHYSICAL',price:money(item.unit_cents*item.quantity)})).concat(shipping > 0 ? [{
-        id:'shipping',name:'Kargo',category1:'Teslimat',itemType:'VIRTUAL',price:money(shipping)
-      }] : [])
-    });
+    const payload = JSON.stringify(checkout);
     const nonce = crypto.randomUUID();
     const {key,hash} = await signature(secret,nonce+endpoint+payload);
     const provider = await fetch('https://api.iyzipay.com'+endpoint,{

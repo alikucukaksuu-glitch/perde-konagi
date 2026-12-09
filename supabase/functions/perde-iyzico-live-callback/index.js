@@ -1,3 +1,4 @@
+import {completeDirectPilot} from './direct-pilot.mjs';
 import {cents, verifiedPayment, receiptText} from './verified-payment.mjs';
 const project = 'https://rwylhxrtggsicieuyjrm.supabase.co';
 const endpoint = '/payment/iyzipos/checkoutform/auth/ecom/detail';
@@ -80,6 +81,19 @@ Deno.serve(async request => {
   try {
     const body = await request.text();
     if (body.length > 4096) return plain(400, 'Geçersiz ödeme bildirimi.');
+    if (new URL(request.url).searchParams.get('direct_pilot') === '1') {
+      const patch = async (path, data) => {
+        const response = await fetch(project + '/rest/v1/' + path, {
+          method:'PATCH',redirect:'error',signal:AbortSignal.timeout(8000),
+          headers:{apikey:serviceKey,authorization:'Bearer '+serviceKey,
+            'content-type':'application/json',Prefer:'return=representation'},
+          body:JSON.stringify(data)
+        });
+        if (!response.ok) throw Error('direct_state_write_failed');
+        return (await response.json()).length === 1;
+      };
+      return await completeDirectPilot({body,apiKey,secret,plain,patch,storage:(path,data)=>storage(serviceKey,path,data)});
+    }
     const tokens = new URLSearchParams(body).getAll('token');
     if (tokens.length !== 1 || !/^[A-Za-z0-9_-]{1,256}$/.test(tokens[0])) return plain(400, 'Geçersiz ödeme bildirimi.');
     const token = tokens[0];
