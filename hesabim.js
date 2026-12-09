@@ -1,4 +1,4 @@
-import {describeMeasurement} from './supabase/functions/perde-iyzico-live-start/item-details.mjs';
+import {describeMeasurement, describeSelections} from './supabase/functions/perde-iyzico-live-start/item-details.mjs?v=zebra-trim-20261209';
 import {productionStage, orderStatusLabel, stages, stageLabels as titles} from './order-status.mjs';
 (()=>{'use strict';
 const sb=window.supabase?.createClient('https://rwylhxrtggsicieuyjrm.supabase.co','sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA');
@@ -34,7 +34,7 @@ function orderUI(){const target=$('ac-order-list');target.replaceChildren();
  card.id='siparis-'+o.id;
  const image=make('img');image.alt='Sipariş ürünü';image.loading='lazy';image.src=fallback(lines[0]?.product_slug);image.onerror=()=>{image.src='zebra-koleksiyon.png';image.onerror=null};
  const main=make('div');const top=make('div','ac-order-top'),title=make('h3','', 'Sipariş #PK-'+o.id.slice(0,8).toUpperCase()),badge=make('span','ac-status'+(idx===6?' done':''),titles[idx] ?? orderStatusLabel(o.status));
- top.append(title,badge);main.append(top,make('p','',lines.map(i=>i.product_title+' · '+(describeMeasurement({...i.options,width_cm:i.width_cm,height_cm:i.height_cm}) || '—')+' · '+i.quantity+' adet').join(' | ')||'Sipariş kalemi bulunamadı.'),make('p','','Sipariş Tarihi: '+day(o.created_at)+'　·　 Toplam: '+money(o.total_amount)));
+ top.append(title,badge);main.append(top,make('p','',lines.map(i=>i.product_title+' · '+(describeMeasurement({...i.options,width_cm:i.width_cm,height_cm:i.height_cm}) || '—')+' · '+i.quantity+' adet'+(describeSelections(i.options)?' · '+describeSelections(i.options):'')).join(' | ')||'Sipariş kalemi bulunamadı.'),make('p','','Sipariş Tarihi: '+day(o.created_at)+'　·　 Toplam: '+money(o.total_amount)));
  if(o.card_installments)main.append(make('p','', (o.card_installments===1?'Tek çekim':o.card_installments+' taksit')+' · Vade farkı: '+money(o.card_financing_fee)+' · Karttan tahsil edilen: '+money(o.card_paid_amount)));
  if(stage){
   const steps=make('div','ac-steps');

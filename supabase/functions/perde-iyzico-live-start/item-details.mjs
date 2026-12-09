@@ -5,6 +5,7 @@ const selectionFields = [
   ['p_yon', 'Zincir yönü', {sag: 'Sağ', sol: 'Sol'}],
   ['p_boru', 'Boru', {standart: 'Standart', jumbo: 'Jumbo'}],
   ['p_ayak', 'Yan ayak', {plastik: 'Plastik', metal: 'Metal'}],
+  ['p_etek_dilim', 'Etek dilim'], ['p_etek_isleme', 'Etek işleme (nakış)'], ['p_boncuk', 'Boncuk dilim'],
   ['p_fabric', 'Kumaş rengi'], ['p_profile', 'Profil rengi'],
   ['p_color', 'Ahşap rengi'], ['p_system', 'Sistem'],
   ['p_surface', 'Montaj yeri'], ['p_mounting', 'Montaj şekli'],
