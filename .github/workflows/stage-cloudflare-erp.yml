@@ -1,0 +1,82 @@
+name: Stage Cloudflare ERP correction
+on:
+  push:
+    branches: [ops/cloudflare-erp-staging]
+    paths: [.github/workflows/stage-cloudflare-erp.yml]
+permissions:
+  contents: read
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_ERP_DEPLOY_TOKEN }}
+      CF_WORKER_API: https://api.cloudflare.com/client/v4/accounts/e3918bd4e95503f146aa1046238e7290/workers/scripts/perde-konagi-guvenli-1406783
+      EXPECTED_LIVE: b6ad26f9-04b9-4ade-bd10-af69663f9322
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload unpromoted version, retaining existing static assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CF_TOKEN"
+          api() {
+            curl --silent --show-error --max-time 45 -H "Authorization: Bearer $CF_TOKEN" "$@"
+          }
+          live=$(api "$CF_WORKER_API/deployments" | jq -er '.result.deployments[0].versions | select(length == 1 and .[0].percentage == 100) | .[0].version_id')
+          test "$live" = "$EXPECTED_LIVE"
+          node --check magaza/order-new.js
+          test "$(git hash-object magaza/order-new.html)" = 6749cebdff4405f6098221c3c09ff51686f8dc12
+          test "$(git hash-object magaza/order-new.js)" = 098c906c10390b4be0daffb02901a18a24aefb57
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          api --fail -D "$tmp/headers" "$CF_WORKER_API/content/v2" -o "$tmp/original"
+          python3 - "$tmp" <<'PY'
+          import json, pathlib, re, sys
+          from email import policy
+          from email.parser import BytesParser
+          tmp = pathlib.Path(sys.argv[1])
+          raw = (tmp / 'original').read_bytes()
+          header = re.findall(r'^content-type: (.+)$', (tmp/'headers').read_text(), re.M | re.I)[-1].strip()
+          if header.startswith('multipart/'):
+              msg = BytesParser(policy=policy.default).parsebytes(('Content-Type: '+header+'\r\n\r\n').encode()+raw)
+              parts = [p.get_payload(decode=True) for p in msg.iter_parts() if p.get_filename() == 'cloudflare-release-router.js' or p.get_param('name', header='content-disposition') == 'cloudflare-release-router.js']
+              assert len(parts) == 1
+              raw = parts[0]
+          source = raw.decode()
+          for marker in ('env.ASSETS.fetch(request)', 'canonicalDestination', 'cloudflare_release_router_default as default'):
+              assert marker in source, marker
+          for suffix in ('html', 'js'):
+              text = pathlib.Path('magaza/order-new.'+suffix).read_text()
+              assert 'dynamic-product-slots-20261209' in text if suffix == 'html' else 'const MAX_ORDER_ITEMS=100;' in text
+          overrides = {p: pathlib.Path('.'+p).read_text() for p in ('/magaza/order-new.html', '/magaza/order-new.js')}
+          needle = '    return env.ASSETS.fetch(request);'
+          assert source.count(needle) == 1
+          source = source.replace(needle, '''    if (url.hostname === canonical && (request.method === "GET" || request.method === "HEAD")
+                && Object.hasOwn(erpOverrides, url.pathname)) {
+              const headers = new Headers(request.headers);
+              for (const key of ["if-none-match", "if-modified-since", "range", "if-range"]) headers.delete(key);
+              const base = await env.ASSETS.fetch(new Request(request, { headers }));
+              if (base.status !== 200) return base;
+              const output = new Headers(base.headers);
+              for (const key of ["content-length", "content-encoding", "etag", "last-modified", "accept-ranges"]) output.delete(key);
+              output.set("cache-control", "no-store");
+              return new Response(request.method === "HEAD" ? null : erpOverrides[url.pathname], { headers: output });
+            }
+          ''' + needle)
+          (tmp/'worker.mjs').write_text('const erpOverrides = '+json.dumps(overrides)+';\n'+source)
+          (tmp/'metadata.json').write_text(json.dumps({
+              'main_module':'worker.mjs', 'keep_assets':True, 'compatibility_date':'2026-12-08',
+              'compatibility_flags':[], 'bindings':[{'name':'ASSETS','type':'assets'}],
+              'assets':{'config':{'run_worker_first':True}},
+              'annotations':{'workers/message':'Stage ERP dynamic slots with existing static assets'}
+          }))
+          PY
+          node --check "$tmp/worker.mjs"
+          api -X POST "$CF_WORKER_API/versions" \
+            -F "metadata=@$tmp/metadata.json;type=application/json" \
+            -F "worker.mjs=@$tmp/worker.mjs;type=application/javascript+module" > "$tmp/response"
+          jq '{success, errors, version: (.result | {id, number, metadata})}' "$tmp/response"
+          jq -e '.success and (.result.id | type == "string")' "$tmp/response" > /dev/null
+          after=$(api "$CF_WORKER_API/deployments" | jq -er '.result.deployments[0].versions | select(length == 1 and .[0].percentage == 100) | .[0].version_id')
+          test "$after" = "$live"
