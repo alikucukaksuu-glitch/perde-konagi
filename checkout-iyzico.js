@@ -21,7 +21,7 @@ import {maintenanceCheckoutMode} from './checkout-maintenance.mjs';
     showUnavailable();
     return;
   }
-  let quote, attempt, termsVersion, starting = false, maintenancePreview = false;
+  let quote, attempt, termsVersion, starting = false, maintenancePreview = false, directCheckout = false;
   const client = window.supabase.createClient(base, key);
   window.addEventListener('pk-quote-verified', event => { quote = event.detail; });
   for (const event of ['pk-quote-invalidated','pk-checkout-cart-changed']) {
@@ -48,6 +48,7 @@ import {maintenanceCheckoutMode} from './checkout-maintenance.mjs';
   availability().then(data=>{
     if (data.enabled === true && data.termsVersion) {
       termsVersion = data.termsVersion;
+      directCheckout = data.directCheckout === true && !sandbox && !ownerPilot;
       root.hidden = false;
       if (data.maintenancePreview) {
         maintenancePreview=true;
@@ -60,7 +61,7 @@ import {maintenanceCheckoutMode} from './checkout-maintenance.mjs';
         start.textContent = 'Canlı test ödemesine geç';
         if (notice) notice.textContent = 'Mağaza sahibi testi. İyzico ekranında ödeme onaylanırsa karttan gerçek tahsilat yapılır.';
       } else if (notice) {
-        notice.textContent = 'Teslimat bilgilerinizi ve sipariş belgelerini kontrol edin. Kart bilgilerinizi bir sonraki adımda güvenli iyzico formuna girebilirsiniz.';
+        notice.textContent = directCheckout ? 'Teslimat bilgilerini ve sipariş belgelerini kontrol edin. Sonraki adım kart ödemesi.' : 'Teslimat bilgilerinizi ve sipariş belgelerini kontrol edin. Kart bilgilerinizi bir sonraki adımda güvenli iyzico formuna girebilirsiniz.';
       }
     } else {
       showUnavailable();
@@ -126,6 +127,16 @@ import {maintenanceCheckoutMode} from './checkout-maintenance.mjs';
       if (value('email').toLowerCase() !== data.session.user.email?.toLowerCase())
         throw Error('Teslimat e-postası olarak doğrulanmış hesap adresinizi kullanın.');
       const summary = checkoutSummary(verifiedQuote);
+      if (directCheckout) {
+        if (quote !== verifiedQuote) throw Error('Sepet değişti. Güncel tutarı yeniden doğrulayın.');
+        sessionStorage.setItem('pkDirectCheckout',JSON.stringify({
+          body:{...body,requestId:attempt.id,identityNumber}, userId:data.session.user.id,
+          totalCents:summary.total, createdAt:Date.now(),
+          cartFingerprint:JSON.stringify([localStorage.getItem('perdeKonagiCartV1'),localStorage.getItem('pkCouponCode')])
+        }));
+        location.assign('kart-canli.html');
+        return;
+      }
       const openScreen = await preparePaymentScreen(summary);
       if (quote !== verifiedQuote) throw Error('Sepet değişti. Güncel tutarı yeniden doğrulayın.');
       const headers = {apikey:key,authorization:'Bearer '+data.session.access_token,'content-type':'application/json'};

@@ -102,3 +102,38 @@ test('direct card validation drops extraneous fields and disallows expired cards
   assert.equal(Object.hasOwn(directCard(card),'unexpected'),false);
   assert.equal(directCard({...card,expireYear:'00'}),null);
 });
+
+test('storefront direct client submits the approved total and ties 3DS verification to the exact quote', async () => {
+  const checkout = {...attempt, baseCents:127550, paidCents:134950, installments:6};
+  let requests=0;
+  const client = createDirect3dsClient({apiKey:'test-key', secret, mode:'storefront', fetcher:async (url,options)=>{
+    const body=JSON.parse(options.body);
+    assert.equal(body.paidPrice,'1349.50');
+    assert.equal(body.basketId,checkout.basketId);
+    assert.equal(body.conversationId,checkout.conversationId);
+    requests++;
+    if (url.endsWith('/initialize')) {
+      assert.equal(body.price,'1275.50');
+      assert.equal(body.installment,6);
+      return Response.json({status:'success',paymentId,conversationId:checkout.conversationId,
+        threeDSHtmlContent:'dGVzdA==',signature:sign([paymentId,checkout.conversationId])});
+    }
+    return Response.json({status:'success',fraudStatus:1,paymentId,currency:'TRY',basketId:checkout.basketId,
+      conversationId:checkout.conversationId,paidPrice:'1349.50',price:'1275.50',installment:6,
+      signature:sign([paymentId,'TRY',checkout.basketId,checkout.conversationId,1349.5,1275.5])});
+  }});
+  assert.equal((await client.initialize(checkout,{paidPrice:1,installment:1},{})).paymentId,paymentId);
+  const callback=await client.verifyCallback(bankForm(),checkout,paymentId);
+  await assert.rejects(client.authorize({...checkout,paidCents:135000},callback),/unsigned_direct_callback/);
+  assert.equal((await client.authorize(checkout,callback)).installments,6);
+  assert.equal(requests,2);
+});
+
+test('storefront direct client rejects ambiguous and inconsistent payment quotes', async () => {
+  const client = createDirect3dsClient({apiKey:'test-key',secret,mode:'storefront',
+    fetcher:async ()=>assert.fail('Invalid quote must never reach iyzico')});
+  for (const quote of [{baseCents:0},{paidCents:2000.1},{currency:'USD'},{installments:5},
+    {installments:3,paidCents:2250},{installments:6,paidCents:1950}]) {
+    await assert.rejects(client.initialize({...attempt,...quote},{},{}),/invalid_direct_order_quote/);
+  }
+});
