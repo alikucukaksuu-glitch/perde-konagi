@@ -10,6 +10,8 @@ const publicExtensions = new Set([
 ]);
 const tracked = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0");
 const assets = tracked.filter(path => {
+  // The live admin entry point is /admin.html. Keep the Pages-only alias off Workers.
+  if (path === "admin/index.html") return false;
   const parts = path.split("/");
   return parts.every(part => !part.startsWith(".")) &&
     (parts.length === 1 || publicDirectories.has(parts[0])) &&

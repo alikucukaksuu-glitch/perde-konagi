@@ -7,7 +7,7 @@ const tab=['products','workshop','customers'].includes(qs.get('tab'))?qs.get('ta
 const categories=['TÜL PERDE','FON PERDE','GÜNEŞLİK','STOR PERDE','PLİSE PERDE','AHŞAP JALUZİ','AKSESUAR'];
 const fmt=x=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(Number(x)||0);
 const trDate=x=>x?new Date(x).toLocaleString('tr-TR'):'—';
-let user=null,org='',members=[],orgs=[],catalog=[],orders=[],items=[],branches=[],customers=[],productEditing=null,role='staff',canEditProducts=false,expanded=new Set(),working=false;
+let user=null,org='',members=[],orgs=[],catalog=[],orders=[],items=[],branches=[],customers=[],productEditing=null,role='staff',canEditProducts=false,canCreateCustomer=false,expanded=new Set(),working=false;
 const el=(tag,cls,text)=>{let n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text??'');return n};
 function put(parent,tag,cls,text){const n=el(tag,cls,text);parent.append(n);return n}
 function message(s){$('hub-message').textContent=s||''}
@@ -22,6 +22,7 @@ function settings(){
  $('hub-eyebrow').textContent=content[0];$('hub-title').textContent=content[1];$('hub-desc').textContent=content[2];
  document.querySelectorAll('[data-tab]').forEach(a=>a.classList.toggle('selected',a.dataset.tab===tab));
  $('product-add').hidden=tab!=='products'||!canEdit();
+ $('customer-add').hidden=tab!=='customers'||!canCreateCustomer;
  $('hub-category').hidden=tab!=='products';
  $('hub-archived-wrap').hidden=tab!=='products';
  $('hub-search').placeholder=tab==='products'?'Ürün veya kumaş ara...':tab==='workshop'?'Sipariş no, müşteri, ürün ara...':'Müşteri adı, telefon ara...';
@@ -47,12 +48,19 @@ async function initialize(){
 async function refresh(){
  role=members.find(m=>m.organization_id===org)?.role||'staff';
  canEditProducts=false;
+ canCreateCustomer=false;
+ settings();
  message('Veriler yükleniyor...');
  try{
   if(tab==='products'){
    const {data:granted,error:permissionError}=await sb.rpc('erp_has_menu_permission',{p_org:org,p_menu:'products',p_edit:true});
    if(permissionError)throw permissionError;
    canEditProducts=granted===true;
+  }
+  if(tab==='customers'){
+   const {data:granted,error}=await sb.rpc('erp_has_menu_permission',{p_org:org,p_menu:'customers',p_edit:true});
+   if(error)throw error;
+   canCreateCustomer=granted===true;
   }
   settings();
   if(tab==='products'){
@@ -70,8 +78,8 @@ async function refresh(){
     branches=await get('erp_branches','id,name',q=>q.eq('organization_id',org));
    }
   }
-  message('');render();
- }catch(e){message('Veriler yüklenemedi: '+e.message)}
+  message('');render();return true;
+ }catch(e){message('Veriler yüklenemedi: '+e.message);return false}
 }
 function productRow(p){
  const row=el('div','hub-product-row');
@@ -182,16 +190,57 @@ function renderWorkshop(){
  }
  if(!matching.length)put(list,'p','hub-muted','Barkodu basılmış sipariş bulunamadı.');
 }
+function normalizeCustomerPhone(raw){
+ let digits=(raw||'').replace(/\D/g,'');
+ if(digits.startsWith('90')&&digits.length===12)digits=digits.slice(2);
+ if(digits.startsWith('0')&&digits.length===11)digits=digits.slice(1);
+ return digits;
+}
+function openCustomer(){
+ if(!canCreateCustomer||working)return;
+ const form=$('customer-form');
+ form.reset();form.dataset.org=org;
+ $('customer-error').textContent='';
+ $('customer-dialog').showModal();
+ $('customer-name').focus();
+}
+async function saveCustomer(event){
+ event.preventDefault();
+ if(working||!canCreateCustomer||event.currentTarget.dataset.org!==org)return;
+ const value=id=>$(id).value.trim();
+ const name=value('customer-name'),phone=value('customer-phone'),normalized=normalizeCustomerPhone(phone);
+ if(name.length<2||(phone&&normalized.length!==10)){
+  $('customer-error').textContent='Adı kontrol edin. Telefon girildiyse 10 haneli bir Türkiye numarası kullanın.';
+  return;
+ }
+ working=true;
+ $('customer-save').disabled=true;
+ $('customer-error').textContent='Kaydediliyor…';
+ try{
+  const {error}=await sb.from('erp_customers').insert({
+   organization_id:org,customer_name:name,customer_phone:phone||null,normalized_phone:normalized||null,
+   email:value('customer-email')||null,address:value('customer-address')||null,notes:value('customer-notes')||null
+  });
+  if(error)throw error;
+  $('customer-dialog').close();
+  $('hub-search').value=name;
+  if(await refresh())message('Müşteri kartı kaydedildi.');
+ }catch(error){
+  $('customer-error').textContent=error.code==='23505'?'Bu telefon numarası bu işletmede zaten kayıtlı.':'Müşteri kartı kaydedilemedi: '+error.message;
+ }finally{
+  working=false;
+  $('customer-save').disabled=false;
+ }
+}
 function renderCustomers(){
  const list=$('hub-list');list.replaceChildren();
  const byCustomer=new Map();
- const normalize=raw=>{let d=(raw||'').replace(/\D/g,'');if(d.startsWith('90')&&d.length===12)d=d.slice(2);if(d.startsWith('0')&&d.length===11)d=d.slice(1);return d};
  for(const c of customers){
   const key=c.normalized_phone||('customer:'+c.id);
   byCustomer.set(key,{name:c.customer_name,phone:c.customer_phone||'',email:c.email||'',address:c.address||'',notes:c.notes||'',orders:[],amount:0,paid:0});
  }
  for(const o of orders.filter(o=>o.status!=='cancelled')){
-  const name=(o.customer_name||'').trim(),phone=normalize(o.customer_phone);
+  const name=(o.customer_name||'').trim(),phone=normalizeCustomerPhone(o.customer_phone);
   const key=phone||name.toLocaleLowerCase('tr-TR');if(!key)continue;
   if(!byCustomer.has(key))byCustomer.set(key,{name,phone:o.customer_phone||'',email:'',address:'',notes:'',orders:[],amount:0,paid:0});
   const c=byCustomer.get(key);c.orders.push(o);c.amount+=Number(o.total_amount)||0;c.paid+=Number(o.paid_amount)||0;
@@ -230,6 +279,10 @@ $('hub-search').oninput=render;
 $('hub-category').onchange=()=>{if($('hub-category').value)expanded.add($('hub-category').value);render()};
 $('hub-archived').onchange=render;
 $('product-add').onclick=()=>openProduct();
+$('customer-add').onclick=openCustomer;
+$('customer-form').onsubmit=saveCustomer;
+$('customer-cancel').onclick=()=>{if(!working)$('customer-dialog').close()};
+$('customer-dialog').addEventListener('cancel',event=>{if(working)event.preventDefault()});
 $('product-form').onsubmit=saveProduct;
 $('product-close').onclick=$('product-cancel').onclick=closeProduct;
 $('product-modal').addEventListener('click',e=>{if(e.target===$('product-modal'))closeProduct()});

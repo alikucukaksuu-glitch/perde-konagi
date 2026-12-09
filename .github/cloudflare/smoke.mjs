@@ -7,6 +7,7 @@ const routes = [
   ["/erp/", "erp/index.html"], ["/magaza/", "magaza/index.html"],
   ["/sepet.html", "sepet.html"], ["/bambu-beyaz-zebra-perde.html", "bambu-beyaz-zebra-perde.html"],
   ["/checkout-iyzico.js", "checkout-iyzico.js"],
+  ["/magaza/hub.html", "magaza/hub.html"], ["/magaza/hub.js", "magaza/hub.js"],
   ["/magaza/order-new.html", "magaza/order-new.html"],
   ["/magaza/order-new.js", "magaza/order-new.js"]
 ];
@@ -22,5 +23,7 @@ await Promise.all(routes.map(async ([route, asset]) => {
   console.log(`Verified ${route}`);
 }));
 
-const missing = await fetch(new URL("/supabase/migrations/", base), { signal: AbortSignal.timeout(12000) });
-assert.equal(missing.status, 404);
+for (const path of ["/supabase/migrations/", "/admin/", "/admin/index.html"]) {
+  const missing = await fetch(new URL(path, base), { signal: AbortSignal.timeout(12000) });
+  assert.equal(missing.status, 404, path);
+}
