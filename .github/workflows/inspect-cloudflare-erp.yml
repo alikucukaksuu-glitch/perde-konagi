@@ -1,0 +1,25 @@
+name: Inspect Cloudflare ERP release
+on:
+  push:
+    branches: [ops/cloudflare-erp-staging]
+    paths: [.github/workflows/inspect-cloudflare-erp.yml]
+permissions: {}
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_ERP_DEPLOY_TOKEN }}
+    steps:
+      - name: Inspect active release and asset settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CF_TOKEN"
+          base=https://api.cloudflare.com/client/v4/accounts/e3918bd4e95503f146aa1046238e7290/workers/scripts/perde-konagi-guvenli-1406783
+          api() {
+            curl --fail-with-body --silent --show-error --max-time 30 -H "Authorization: Bearer $CF_TOKEN" "$base/$1"
+          }
+          api deployments | jq '{deployments: [.result.deployments[:2][] | {id, versions}]}'
+          api settings | jq '.result | {compatibility_date, compatibility_flags, assets, bindings: [.bindings[]? | {name,type}]}'
+          api versions | jq '.result.items[:3] | map({id, number, metadata: {source: .metadata.source}})'
