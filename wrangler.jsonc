@@ -1,0 +1,13 @@
+{
+  "name": "perde-konagi-guvenli-1406783",
+  "account_id": "e3918bd4e95503f146aa1046238e7290",
+  "main": ".github/cloudflare/router.mjs",
+  "compatibility_date": "2026-12-08",
+  "assets": {
+    "directory": ".cloudflare-assets",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
+  }
+}
