@@ -70,7 +70,7 @@ Deno.serve(async request => {
   const directRequested = params.get('direct_pilot') === '1';
   const readinessRequested = params.get('direct_readiness') === '1';
   if (readinessRequested && request.method !== 'GET') return reply(405,{error:'method_not_allowed'});
-  if (directRequested && (!pickupRequested || Deno.env.get('PERDE_IYZICO_DIRECT_PILOT_ENABLED') !== 'true'))
+  if (directRequested && !pickupRequested)
     return reply(503,{error:'direct_pilot_disabled'});
   const pilotRequested = readinessRequested || pickupRequested || params.get('owner_pilot') === '1';
   if ((!productionEnabled && !pilotRequested) || !apiKey || !secret || !serviceKey || !anon)
@@ -118,9 +118,12 @@ Deno.serve(async request => {
       const result = response.ok ? await response.json() : null;
       const reachable = result?.status === 'success' && result.conversationId === nonce &&
         Array.isArray(result.installmentDetails) && result.installmentDetails.length > 0;
+      const testOffer = await backend('shop_owner_pickup_offers?select=unit_cents&enabled=eq.true&direct_pilot=eq.true' +
+        '&owner_id=eq.' + encodeURIComponent(user.id));
+      const offers = testOffer.ok ? await testOffer.json() : [];
       return reply(reachable ? 200 : 502,{
         liveProviderReachable:reachable,
-        directPilotEnabled:Deno.env.get('PERDE_IYZICO_DIRECT_PILOT_ENABLED') === 'true',
+        directPilotEnabled:offers.length === 1 && offers[0].unit_cents === 2000,
         directPaymentVerified:false
       });
     }
@@ -128,7 +131,7 @@ Deno.serve(async request => {
     if (pickupRequested) {
       if (!config) return reply(503,{error:'offer_unavailable'});
       const offerResponse = await backend('shop_owner_pickup_offers?select=request_id,product_slug,title,unit_cents,pickup_address' +
-        '&enabled=eq.true&owner_id=eq.' + encodeURIComponent(user.id));
+        '&enabled=eq.true&direct_pilot=eq.' + directRequested + '&owner_id=eq.' + encodeURIComponent(user.id));
       if (!offerResponse.ok) return reply(503,{error:'offer_unavailable'});
       [offer] = await offerResponse.json();
       if (!offer || offer.unit_cents !== 2000) return reply(403,{error:'offer_unavailable'});

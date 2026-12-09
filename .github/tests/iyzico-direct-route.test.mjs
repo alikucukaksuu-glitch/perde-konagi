@@ -5,7 +5,7 @@ const source = '../../supabase/functions/perde-iyzico-live-start/index.js';
 const endpoint = 'https://example.test/live-start?owner_pickup=1&direct_pilot=1';
 const origin = 'https://www.perdekonagi.com';
 
-test('direct endpoint is off by default and rejects a non-owner before quoting or writing', async t => {
+test('direct endpoint rejects a non-owner and requires a separate enabled 20 TL offer', async t => {
   let handler;
   const env = new Map([['PERDE_IYZICO_LIVE_API_KEY','sandbox-test-key'],
     ['PERDE_IYZICO_LIVE_SECRET_KEY','sandbox-test-secret'],['SUPABASE_SERVICE_ROLE_KEY','mock-service'],
@@ -18,6 +18,7 @@ test('direct endpoint is off by default and rejects a non-owner before quoting o
   let calls = 0;
   const ownerId = '550e8400-e29b-41d4-a716-446655440000';
   let isOwner = false;
+  let hasOffer = false;
   t.mock.method(globalThis,'fetch',async (input, options={}) => {
     assert.ok(!options.method || options.method === 'GET','the readiness endpoint must be read-only');
     calls++;
@@ -27,23 +28,24 @@ test('direct endpoint is off by default and rejects a non-owner before quoting o
     if (url.pathname.endsWith('/site_maintenance')) return Response.json([{enabled:true}]);
     if (url.pathname === '/auth/v1/user') return Response.json({id:ownerId,email:'owner@example.test',email_confirmed_at:'2026-01-01'});
     if (url.pathname.endsWith('/admin_access')) return Response.json(isOwner ? [{role:'owner'}] : []);
-    if (url.pathname.endsWith('/shop_owner_pickup_offers')) return Response.json([{request_id:ownerId,
-      title:'Numune',product_slug:'sample',unit_cents:2000,pickup_address:'Test mağazası'}]);
+    if (url.pathname.endsWith('/shop_owner_pickup_offers')) {
+      assert.equal(url.searchParams.get('direct_pilot'),'eq.true');
+      return Response.json(hasOffer ? [{request_id:ownerId,
+        title:'Numune',product_slug:'sample',unit_cents:2000,pickup_address:'Test mağazası'}] : []);
+    }
     if (url.pathname.endsWith('/shop_payment_transactions')) return Response.json([]);
     assert.fail('Unexpected network call');
   });
 
   const request = () => new Request(endpoint,{headers:{origin,authorization:'Bearer mock-user'}});
-  const disabled = await handler(request());
-  assert.equal(disabled.status,503);
-  assert.equal(calls,0);
-
-  env.set('PERDE_IYZICO_DIRECT_PILOT_ENABLED','true');
   const nonOwner = await handler(request());
   assert.deepEqual(await nonOwner.json(),{enabled:false});
   assert.equal(calls,4);
 
   isOwner = true;
+  const disabled = await handler(request());
+  assert.equal(disabled.status,403);
+  hasOffer = true;
   const prepared = await handler(request());
   assert.equal(prepared.status,200);
   const offer = await prepared.json();
