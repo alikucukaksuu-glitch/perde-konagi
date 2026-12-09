@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src https://rwylhxrtggsicieuyjrm.supabase.co; img-src 'self' https://rwylhxrtggsicieuyjrm.supabase.co; frame-src https: about:; base-uri 'none'; form-action https:">
   <title>Kart ile 3D Secure ödeme | Perde Konağı</title>
-  <link rel="stylesheet" href="kart-canli.css?v=4">
+  <link rel="stylesheet" href="kart-canli.css?v=5">
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/dist/umd/supabase.js"></script>
   <script type="module" src="kart-canli.mjs?v=5"></script>
@@ -23,9 +23,18 @@
   <form id="payment" class="pk-grid" hidden>
     <section class="pk-box">
       <h2>Kart ile ödeme</h2>
-      <div class="pk-card" aria-hidden="true">
-        <span class="pk-card-brand">PERDE KONAĞI</span><span class="pk-chip"></span><span id="card-preview-number" class="pk-dots">•••• •••• •••• ••••</span>
-        <div class="pk-card-last"><span><small>KART SAHİBİ</small><span id="card-preview-holder">AD SOYAD</span></span><span><small>SON KULLANMA</small><span id="card-preview-expiry">AA/YY</span></span></div>
+      <div class="pk-card-scene" aria-hidden="true">
+        <div class="pk-card-turn">
+          <div class="pk-card pk-card-front">
+            <span class="pk-card-brand">PERDE KONAĞI</span><span class="pk-chip"></span><span id="card-preview-number" class="pk-dots">•••• •••• •••• ••••</span>
+            <div class="pk-card-last"><span><small>KART SAHİBİ</small><span id="card-preview-holder">AD SOYAD</span></span><span><small>SON KULLANMA</small><span id="card-preview-expiry">AA/YY</span></span></div>
+          </div>
+          <div class="pk-card pk-card-back">
+            <span class="pk-card-stripe"></span>
+            <span class="pk-card-signature"><small>GÜVENLİK KODU</small><span class="pk-card-code-slot"></span></span>
+            <span class="pk-card-brand">PERDE KONAĞI</span>
+          </div>
+        </div>
       </div>
       <div class="pk-fields">
         <label class="pk-field">Kart üzerindeki isim <input id="holder" autocomplete="cc-name" maxlength="100" required></label>
