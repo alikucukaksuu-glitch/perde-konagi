@@ -1,3 +1,4 @@
+import {directStatus} from './direct-status.mjs';
 import {directCard, initializeDirectPayment} from './direct-pilot.mjs';
 import {installmentTotals} from './installments.mjs';
 import {describeOptions} from './item-details.mjs';
@@ -72,12 +73,14 @@ Deno.serve(async request => {
   const storefrontQuoteOnly = storefrontDirect && params.get('quote_only') === '1';
   if (storefrontDirect && (directRequested || pickupRequested || params.has('owner_pilot')))
     return reply(503,{error:'direct_checkout_disabled'});
+  const statusRequested = params.get('direct_status') === '1';
+  if (statusRequested && request.method !== 'GET') return reply(405,{error:'method_not_allowed'});
   const readinessRequested = params.get('direct_readiness') === '1';
   if (readinessRequested && request.method !== 'GET') return reply(405,{error:'method_not_allowed'});
   if (directRequested && !pickupRequested)
     return reply(503,{error:'direct_pilot_disabled'});
   const pilotRequested = readinessRequested || pickupRequested || params.get('owner_pilot') === '1';
-  if ((!productionEnabled && !pilotRequested) || !apiKey || !secret || !serviceKey || !anon)
+  if ((!productionEnabled && !pilotRequested && !statusRequested) || !apiKey || !secret || !serviceKey || !anon)
     return request.method === 'GET' ? reply(200,{enabled:false}) : reply(503,{error:'checkout_disabled'});
   const backend = (path, options={}) => fetch(project + '/rest/v1/' + path,{
     ...options,signal:AbortSignal.timeout(7000),headers:{apikey:serviceKey,authorization:'Bearer '+serviceKey,
@@ -92,9 +95,9 @@ Deno.serve(async request => {
     const maintenanceRows = maintenance.ok ? await maintenance.json() : [];
     const customerCheckout = productionEnabled && config?.checkout_enabled === true && maintenanceRows[0]?.enabled === false;
     const pilot = pilotRequested && config?.iyzico_owner_pilot === true;
-    if (storefrontDirect && !customerCheckout || (!customerCheckout && !pilot && !pickupRequested && !readinessRequested)) return request.method === 'GET'
+    if (storefrontDirect && !customerCheckout || (!customerCheckout && !pilot && !pickupRequested && !readinessRequested && !statusRequested)) return request.method === 'GET'
       ? reply(200,{enabled:false}) : reply(503,{error:'checkout_disabled'});
-    if (request.method === 'GET' && !pilotRequested) return reply(200,{enabled:customerCheckout,termsVersion,directCheckout:directEnabled && customerCheckout});
+    if (request.method === 'GET' && !pilotRequested && !statusRequested) return reply(200,{enabled:customerCheckout,termsVersion,directCheckout:directEnabled && customerCheckout});
     if (!corsGuard(cors)) return reply(403,{error:'origin_not_allowed'});
     const auth = request.headers.get('authorization') || '';
     if (!auth.startsWith('Bearer ')) return request.method === 'GET'
@@ -105,6 +108,7 @@ Deno.serve(async request => {
     if (!identity.ok) return reply(401,{error:'login_required'});
     const user = await identity.json();
     if (!user.id || !user.email || !user.email_confirmed_at) return reply(403,{error:'confirmed_email_required'});
+    if (statusRequested) return await directStatus({backend,reply,user,orderId:params.get('order'),apiKey,secret});
     if (pilotRequested) {
       if (!pilot && !pickupRequested && !readinessRequested) return reply(503,{error:'checkout_disabled'});
       const roles = await backend('admin_access?select=role&role=eq.owner&user_id=eq.' + encodeURIComponent(user.id));

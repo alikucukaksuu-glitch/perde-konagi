@@ -1,0 +1,77 @@
+
+:root { color-scheme:light; background:#fffdf9 }
+body { margin:0 }
+.pk-screen, .pk-screen * { box-sizing:border-box }
+.pk-screen {
+  --cream:#f6f1e9; --ink:#28231f; --coffee:#624630; --line:#ece8e2;
+  width:min(100%,904px); margin:0 auto; padding:0 clamp(14px,2.6vw,24px);
+  background:var(--cream); border-radius:9px; color:var(--ink);
+  font:normal 15px/1.45 "Segoe UI",Arial,sans-serif; text-align:left;
+}
+.pk-screen [hidden] { display:none!important }
+.pk-head { text-align:center; padding:18px 0 19px; border-bottom:1px solid #d2c9be }
+.pk-head h1 { color:#543a27; font-size:clamp(25px,3.5vw,30px); line-height:1.2; font-weight:600; margin:0; letter-spacing:.015em }
+.pk-head p { color:#625d54; margin:10px 0 0; font-size:13px }
+.pk-steps { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:11px; padding:22px 0 15px; font-size:13px; color:#5b5044 }
+.pk-steps b { font-weight:650 } .pk-steps i { font-style:normal; color:#8b7d6b }
+.pk-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:stretch }
+.pk-box { min-width:0; padding:15px 13px 14px; background:white; border:1px solid #f5f2eb; border-radius:9px }
+.pk-box h2 { display:flex; align-items:center; gap:8px; font-size:15px; line-height:1.4; font-weight:650; margin:0 0 15px }
+.pk-icon { width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round }
+.pk-card { position:relative; overflow:hidden; isolation:isolate; display:flex; flex-direction:column; justify-content:space-between;
+  aspect-ratio:1.86; max-height:210px; padding:clamp(15px,2.6vw,23px); border-radius:14px; color:white;
+  background:radial-gradient(80% 135% at 103% 110%,#b49a7c36 0 56%,transparent 57%),radial-gradient(68% 137% at 92% 0%,#ab927923 0 49%,transparent 50%),linear-gradient(122deg,#32271f,#624c39 57%,#87694f);
+  box-shadow:inset 0 0 0 1px #ffffff12 }
+.pk-card-brand { font-size:13px; letter-spacing:.16em; color:#f0e6d5 }
+.pk-chip { width:32px; height:25px; display:block; border-radius:5px; border:1px solid #796641;
+  background:linear-gradient(90deg,transparent 33%,#8d754a 34% 36%,transparent 37% 66%,#8d754a 67% 69%,transparent 70%),linear-gradient(0deg,transparent 32%,#8d754a 33% 36%,transparent 37% 65%,#8d754a 66% 69%,transparent 70%),linear-gradient(125deg,#d4be89,#b59a68) }
+.pk-dots { font-family:Arial,sans-serif; font-size:16px; white-space:nowrap; letter-spacing:.17em; word-spacing:.11em }
+.pk-card-last { display:flex; align-items:flex-end; justify-content:space-between; padding-right:5%; font-size:12px; line-height:1.3 }
+.pk-card-last small { display:block; font-size:9px; color:#e7ddcf; margin-bottom:1px }
+.pk-fields { margin-top:13px; display:grid; gap:12px }
+.pk-field { min-width:0; color:#67615a; font-size:13px }
+.pk-field > span { display:flex; align-items:center; min-height:38px; margin-top:6px; padding:7px 9px; border:1px solid #e7e5e1; border-radius:5px; color:#79736d; background:white }
+.pk-pair { display:grid; grid-template-columns:1fr 1fr; gap:9px }
+.pk-security { display:flex; align-items:center; gap:5px; margin:14px 0 0; font-size:12px }
+.pk-security svg { color:#297053 }
+.pk-products { padding:0 0 19px; border-bottom:1px solid var(--line); margin:0 }
+.pk-product { display:flex; gap:9px; align-items:center; min-width:0 } .pk-product+.pk-product { margin-top:12px }
+.pk-thumb { width:56px; height:74px; flex:none; object-fit:cover; border-radius:13px; color:#817567; background:#efeae2 }
+.pk-product div { min-width:0; overflow-wrap:anywhere; font-size:13px }
+.pk-product strong { display:block; font-weight:600; margin-bottom:4px } .pk-product small { display:block; font-size:12px; color:#655f57 }
+.pk-totals { display:grid; gap:9px; margin:0; padding:19px 0; border-bottom:1px solid var(--line); font-size:13px }
+.pk-totals div { display:flex; justify-content:space-between; gap:12px } .pk-totals dt { color:#68635d } .pk-totals dd { margin:0 }
+.pk-total { margin:18px 0 11px; color:#6e6760; font-size:13px }
+.pk-total strong { display:block; color:#5c422e; font-weight:600; font-size:clamp(26px,3.6vw,30px); line-height:1.2; margin-top:13px; font-variant-numeric:tabular-nums }
+.pk-offer { display:grid; gap:3px; background:var(--cream); border-radius:7px; padding:8px 9px; font-size:13px; color:#66543f }
+.pk-offer strong { font-weight:600 } .pk-offer span { color:#6e665b }
+.pk-pay { display:flex; width:100%; align-items:center; justify-content:center; gap:5px; min-height:44px; border:0; border-radius:7px; background:var(--coffee); color:white; font:600 14px "Segoe UI",Arial,sans-serif; margin:12px 0 0; padding:11px; cursor:pointer }
+.pk-pay:hover { background:#4e3626 } .pk-pay:focus-visible,.pk-link:focus-visible { outline:3px solid #b48a50; outline-offset:3px }
+.pk-pay:disabled { opacity:.65; cursor:wait }
+.pk-logos { text-align:center; margin-top:11px; color:#66615c; font-size:13px }
+.pk-logos strong { display:block; margin:9px 0; font:600 28px/1.25 "Segoe UI",Arial,sans-serif; color:#2469b8; letter-spacing:-.045em }
+.pk-brands { display:flex; align-items:center; justify-content:center; gap:10px; height:20px; font:800 13px Arial,sans-serif }
+.pk-visa { color:#223e7e; font-style:italic } .pk-troy { color:#138797 }
+.pk-master { display:block; width:31px; height:18px; background:radial-gradient(circle at 68% 50%,#f6a51a 0 38%,transparent 41%),radial-gradient(circle at 32% 50%,#e82132 0 38%,transparent 41%) }
+.pk-foot { display:flex; align-items:center; justify-content:center; gap:8px; text-align:center; padding:14px 0 15px; font-size:12px; color:#554737 }
+.pk-note { color:#5c5248; font-size:13px; margin:10px 0 0; overflow-wrap:anywhere } .pk-note:empty { display:none }
+.pk-tools { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:13px; padding-bottom:13px; text-align:center; font-size:12px; color:#655e55 }
+.pk-link { border:0; background:none; color:#624630; text-decoration:underline; font:inherit; padding:6px 4px; cursor:pointer }
+.pk-provider { width:100%; height:690px; max-width:100%; border:0; margin-top:12px; display:block; background:white }
+@media (max-width:760px) {
+  .pk-screen { padding-inline:12px; border-radius:0 } .pk-grid { grid-template-columns:minmax(0,1fr); gap:10px }
+  .pk-box { padding:15px } .pk-head { padding-block:18px } .pk-steps { padding:15px 0 12px } .pk-card { max-height:182px }
+  .pk-pay { min-height:48px } .pk-foot { font-size:11.5px } .pk-provider { height:740px }
+}
+
+body{background:#f6f1e9}
+.pk-screen{margin:24px auto 0;max-width:904px}
+.pk-box{padding:22px}
+.pk-field input,.pk-offer select{display:block;width:100%;margin-top:5px;padding:10px 12px;border:1px solid #d7cabe;border-radius:7px;background:#fff;color:#28231f;font:inherit}
+.pk-field input:focus-visible,.pk-offer select:focus-visible{outline:2px solid #956b46;outline-offset:2px}
+.pk-card{max-width:360px;margin-inline:auto}
+.pk-product[hidden],.pk-products:empty{display:none}
+.pk-status-actions{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;padding:14px 0 22px}
+.pk-return{margin:12px 0 0}.pk-pay:disabled{cursor:default}
+#challenge{border-radius:9px;margin-inline:auto}
+@media(max-width:760px){.pk-screen{margin:0 auto}.pk-box{padding:16px}.pk-provider{height:min(72vh,650px)}}

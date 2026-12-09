@@ -3,9 +3,9 @@ import {directAttempt, directSessionTable} from '../perde-iyzico-live-start/dire
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-export async function completeDirectPilot({body, apiKey, secret, storage, patch, plain, fetcher}) {
+export async function completeDirectPilot({body, reference, apiKey, secret, storage, patch, plain, fetcher}) {
   const form = new URLSearchParams(body);
-  const id = form.get('conversationId');
+  const id = form.get('conversationId') || reference;
   if (!uuid.test(id || '')) return plain(400,'Geçersiz ödeme bildirimi.');
   const path = directSessionTable+'?transaction_id=eq.'+encodeURIComponent(id);
   const [direct] = await storage(path+'&select=provider_payment_id,state,checkout_mode,base_cents,paid_cents,installment_count');
@@ -20,8 +20,15 @@ export async function completeDirectPilot({body, apiKey, secret, storage, patch,
   } : {})};
   const iyzico = createDirect3dsClient({apiKey,secret,fetcher,mode:storefront ? 'storefront' : 'pilot'});
   const callback = await iyzico.verifyCallback(form,attempt,direct.provider_payment_id);
-  if (!callback) return plain(400,'Banka doğrulaması tamamlanmadı. Sipariş durumunu kontrol edin.');
+  if (!callback) {
+    if (direct.state==='awaiting' && await iyzico.verifyDecline(form,attempt,direct.provider_payment_id)) {
+      await patch(path+'&state=eq.awaiting',{state:'declined'});
+      return plain(200,'Banka doğrulaması tamamlanmadı. Ödeme alınmadı.');
+    }
+    return plain(400,'Banka doğrulaması tamamlanmadı. Sipariş durumunu kontrol edin.');
+  }
   if (direct.state === 'paid') return plain(200,'Ödemeniz doğrulandı.');
+  if (direct.state === 'declined') return plain(409,'Bu ödeme denemesi sona erdi.');
   const claimed = direct.state === 'awaiting' &&
     await patch(path+'&state=eq.awaiting',{state:'authorizing'});
   const result = claimed ? await iyzico.authorize(attempt,callback) :

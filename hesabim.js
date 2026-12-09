@@ -1,7 +1,12 @@
+import {directPaymentLabels, readDirectPayment} from './direct-payment-status.mjs';
 import {describeMeasurement, describeSelections} from './supabase/functions/perde-iyzico-live-start/item-details.mjs?v=zebra-trim-20261209';
 import {productionStage, orderStatusLabel, stages, stageLabels as titles} from './order-status.mjs';
 (()=>{'use strict';
-const sb=window.supabase?.createClient('https://rwylhxrtggsicieuyjrm.supabase.co','sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA');
+const endpoint='https://rwylhxrtggsicieuyjrm.supabase.co';
+const key='sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA';
+const sb=window.supabase?.createClient(endpoint,key);
+let directStates={};
+const paymentStates=(id)=>readDirectPayment(sb,endpoint,key,id);
 const $=id=>document.getElementById(id);
 const linkedOrder = /^#siparis-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.exec(location.hash)?.[1]?.toLowerCase();
 const make=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=String(value);return e};
@@ -33,8 +38,29 @@ function orderUI(){const target=$('ac-order-list');target.replaceChildren();
  const card=make('article','ac-order');
  card.id='siparis-'+o.id;
  const image=make('img');image.alt='Sipariş ürünü';image.loading='lazy';image.src=fallback(lines[0]?.product_slug);image.onerror=()=>{image.src='zebra-koleksiyon.png';image.onerror=null};
- const main=make('div');const top=make('div','ac-order-top'),title=make('h3','', 'Sipariş #PK-'+o.id.slice(0,8).toUpperCase()),badge=make('span','ac-status'+(idx===6?' done':''),titles[idx] ?? orderStatusLabel(o.status));
+ const main=make('div');const top=make('div','ac-order-top'),title=make('h3','', 'Sipariş #PK-'+o.id.slice(0,8).toUpperCase()),badge=make('span','ac-status'+(idx===6?' done':''),titles[idx] ?? (Object.hasOwn(directPaymentLabels,directStates[o.id]) ? directPaymentLabels[directStates[o.id]] : orderStatusLabel(o.status)));
  top.append(title,badge);main.append(top,make('p','',lines.map(i=>i.product_title+' · '+(describeMeasurement({...i.options,width_cm:i.width_cm,height_cm:i.height_cm}) || '—')+' · '+i.quantity+' adet'+(describeSelections(i.options)?' · '+describeSelections(i.options):'')).join(' | ')||'Sipariş kalemi bulunamadı.'),make('p','','Sipariş Tarihi: '+day(o.created_at)+'　·　 Toplam: '+money(o.total_amount)));
+ if(!stage && ['awaiting','under_review','expired_unconfirmed'].includes(directStates[o.id])){
+  const check=make('button','ac-text-button','Ödeme durumunu kontrol et');
+  const result=make('p');
+  result.setAttribute('role','status');
+  check.type='button';
+  check.onclick=async()=>{
+   check.disabled=true;
+   try{
+    const states=await paymentStates(o.id);
+    const state=states[o.id];
+    if(Object.hasOwn(directPaymentLabels,state)) {
+     directStates[o.id]=state;
+     badge.textContent=directPaymentLabels[state];
+    }
+    if(state==='paid')await loadData();
+    else result.textContent=state==='expired_unconfirmed'?'Tahsilat henüz doğrulanmadı.':'Ödeme durumu güncellendi.';
+   }catch(error){result.textContent=error.message}
+   finally{check.disabled=false}
+  };
+  main.append(check,result);
+ }
  if(o.card_installments)main.append(make('p','', (o.card_installments===1?'Tek çekim':o.card_installments+' taksit')+' · Vade farkı: '+money(o.card_financing_fee)+' · Karttan tahsil edilen: '+money(o.card_paid_amount)));
  if(stage){
   const steps=make('div','ac-steps');
@@ -80,6 +106,10 @@ async function loadData(){if(!user||busy)return;busy=true;const version=++reques
    const specific=await sb.from('shop_orders').select('id,customer_id,status,total_amount,card_installments,card_paid_amount,card_financing_fee,created_at')
      .eq('customer_id',user.id).eq('id',linkedOrder).maybeSingle();
    if(specific.data)orders.push(specific.data);
+ }
+ directStates=await paymentStates().catch(()=>({}));
+ if(linkedOrder && ['awaiting','under_review','expired_unconfirmed'].includes(directStates[linkedOrder])){
+   Object.assign(directStates,await paymentStates(linkedOrder).catch(()=>({})));
  }
  const ids=orders.map(x=>x.id);
  if(ids.length){const b=await Promise.all([sb.from('shop_order_items').select('order_id,product_slug,product_title,width_cm,height_cm,quantity,options').in('order_id',ids),sb.from('shop_order_progress').select('order_id,stage,due_date,tracking_no').in('order_id',ids)]);for(const x of b)if(x.error)throw x.error;items=b[0].data||[];progress=b[1].data||[]}else{items=[];progress=[]}

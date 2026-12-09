@@ -1,3 +1,5 @@
+import {directPaymentLabels, readDirectPayment} from './direct-payment-status.mjs';
+
 const field = id => document.getElementById(id);
 const form = field('payment');
 const status = field('status');
@@ -6,6 +8,61 @@ const submit = field('submit');
 const endpoint = 'https://rwylhxrtggsicieuyjrm.supabase.co';
 const key = 'sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA';
 const storageKey = 'pkDirectCheckout';
+const activeKey = 'pkDirectActivePayment';
+const orderPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const client = window.supabase.createClient(endpoint,key);
+const refresh = field('refresh-payment');
+let active, timer, checking = false;
+
+function showPaymentStatus(attempt) {
+  active=attempt;
+  field('account-order').href='hesabim.html#siparis-'+attempt.orderId;
+  field('back-delivery').hidden=true;
+  refresh.hidden=false;
+  clearInterval(timer);
+  timer=setInterval(()=>{if (!document.hidden) void checkPayment();},12000);
+  void checkPayment();
+}
+
+async function checkPayment(manual=false) {
+  if (!active || checking) return;
+  checking=true;
+  refresh.disabled=true;
+  try {
+    const {data:{session}}=await client.auth.getSession();
+    if (session?.user.id!==active.userId) throw Error('Sipariş durumunu görmek için giriş yapın.');
+    const states=await readDirectPayment(client,endpoint,key,active.orderId);
+    const state=states?.[active.orderId];
+    if (!Object.hasOwn(directPaymentLabels,state)) throw Error('Ödeme durumu henüz alınamadı.');
+    if (state==='awaiting') {
+      status.textContent=field('challenge').hidden ? 'Bankadan doğrulama sonucu bekleniyor.' :
+        'Bankanızın ekranında doğrulamayı tamamlayın. Sonuç burada otomatik güncellenir.';
+      return;
+    }
+    if (state==='under_review') {
+      status.textContent='Ödeme sonucu doğrulanıyor. Bu sırada yeni bir ödeme başlatmayın.';
+      return;
+    }
+    clearInterval(timer);
+    const challenge=field('challenge');
+    challenge.hidden=true;
+    challenge.removeAttribute('srcdoc');
+    status.textContent=state==='expired_unconfirmed' ?
+      'Doğrulama süresi doldu. Tahsilat henüz doğrulanmadı. Tekrar ödeme yapmadan önce sipariş durumunu kontrol edin.' :
+      directPaymentLabels[state]+'.';
+    if (state==='paid') {
+      field('account-order').textContent='Sipariş onayını görüntüle';
+      field('account-order').href='siparis-onayi.html?siparis='+active.orderId;
+    }
+  } catch(error) {
+    if (manual || field('challenge').hidden) status.textContent=error.message;
+  } finally {
+    checking=false;
+    refresh.disabled=false;
+  }
+}
+refresh.addEventListener('click',()=>void checkPayment(true));
+document.addEventListener('visibilitychange',()=>{if (!document.hidden && active) void checkPayment();});
 const money = cents => new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(cents/100);
 const cartFingerprint = () => JSON.stringify([localStorage.getItem('perdeKonagiCartV1'),localStorage.getItem('pkCouponCode')]);
 const counts = [1,2,3,6,9,12];
@@ -36,12 +93,19 @@ function bankDocument(encoded) {
   return '<!doctype html>'+safe.documentElement.outerHTML;
 }
 
-try {
+async function initialize() {
   const state = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+  if (!state) {
+    const attempt=JSON.parse(sessionStorage.getItem(activeKey)||'null');
+    if (attempt && orderPattern.test(attempt.orderId)) {
+      showPaymentStatus(attempt);
+      return;
+    }
+  }
   if (!state || Date.now() - state.createdAt > 15 * 60 * 1000 || state.cartFingerprint !== cartFingerprint() ||
       !Number.isSafeInteger(state.totalCents) || state.totalCents <= 0)
     throw Error('Sepeti ve teslimat bilgilerini yeniden doğrulayın.');
-  const client = window.supabase.createClient(endpoint,key);
+
   async function call(params, data) {
     const {data:{session}} = await client.auth.getSession();
     if (session?.user.id !== state.userId) throw Error('Ödeme için doğrulanmış hesabınıza giriş yapın.');
@@ -60,6 +124,17 @@ try {
   const readiness=await call('');
   if (!readiness.enabled || !readiness.directCheckout) throw Error('Sade kartlı ödeme şu anda kullanılamıyor.');
   field('base').textContent=money(state.totalCents);
+  if (Number.isSafeInteger(state.summary?.subtotal)) field('subtotal').textContent=money(state.summary.subtotal);
+  if (Number.isSafeInteger(state.summary?.shipping)) field('shipping').textContent=money(state.summary.shipping);
+  for (const product of state.summary?.products || []) {
+    const row=document.createElement('li');
+    row.textContent=product.name+' × '+product.quantity+' · '+money(product.amount);
+    field('products').append(row);
+  }
+  field('expiry').addEventListener('input',event=>{
+    const digits=event.target.value.replace(/\D/g,'').slice(0,4);
+    event.target.value=digits.length>2?digits.slice(0,2)+'/'+digits.slice(2):digits;
+  });
   form.hidden=false;
   status.textContent='Taksit seçeneklerini görmek için kart numarasını girin.';
   let activeBin='', approved=Object.create(null), sequence=0, busy=false;
@@ -113,17 +188,22 @@ try {
     busy=true;
     update();
     status.textContent='Banka doğrulaması hazırlanıyor…';
+    const [expireMonth,expireYear]=field('expiry').value.split('/');
     const card={cardHolderName:field('holder').value.trim(),cardNumber:digits(),
-      expireMonth:field('month').value,expireYear:field('year').value,cvc:field('security').value};
+      expireMonth,expireYear,cvc:field('security').value};
     try {
       const result=await call('',{...state.body,installments:count,expectedPaidCents:paid,paymentCard:card});
       if (result.currency!=='TRY' || result.installments!==count || result.amountCents!==paid ||
           typeof result.challenge!=='string' || result.challenge.length>262144)
         throw Error('Bankaya gönderilecek ödeme tutarı doğrulanamadı.');
       const challenge=field('challenge');
-      const html=bankDocument(result.challenge);
+      if (!orderPattern.test(result.orderId)) throw Error('Sipariş numarası alınamadı.');
+      const attempt={orderId:result.orderId,userId:state.userId};
+      sessionStorage.setItem(activeKey,JSON.stringify(attempt));
       sessionStorage.removeItem(storageKey);
       form.hidden=true;
+      showPaymentStatus(attempt);
+      const html=bankDocument(result.challenge);
       // An isolated frame prevents the provider challenge from reading the merchant's session.
       challenge.srcdoc=html;
       challenge.hidden=false;
@@ -131,9 +211,9 @@ try {
     } catch(error) {
       status.textContent=error.message;
     } finally {
-      for (const id of ['holder','number','month','year','security']) field(id).value='';
+      for (const id of ['holder','number','expiry','security']) field(id).value='';
     }
   });
-} catch(error) {
-  status.textContent=error.message;
 }
+
+initialize().catch(error=>{status.textContent=error.message;});

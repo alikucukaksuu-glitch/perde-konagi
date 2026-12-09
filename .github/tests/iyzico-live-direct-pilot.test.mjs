@@ -137,3 +137,32 @@ test('storefront direct client rejects ambiguous and inconsistent payment quotes
     await assert.rejects(client.initialize({...attempt,...quote},{},{}),/invalid_direct_order_quote/);
   }
 });
+
+test('a signed 3DS rejection can end only the matching attempt', async () => {
+  const client=createDirect3dsClient({apiKey:'test-key',secret});
+  const rejected=bankForm();
+  rejected.set('mdStatus','0');
+  rejected.set('status','failure');
+  assert.equal(await client.verifyDecline(rejected,attempt,paymentId),false);
+  rejected.set('signature',sign(['bank-data',attempt.conversationId,'0',paymentId,'failure']));
+  assert.equal(await client.verifyDecline(rejected,attempt,paymentId),true);
+  assert.equal(await client.verifyDecline(rejected,attempt,'456'),false);
+});
+
+test('only matched and signed final provider details decide a pending payment', async () => {
+  const detail={status:'success',fraudStatus:1,paymentId,currency:'TRY',basketId:attempt.basketId,
+    conversationId:attempt.conversationId,paidPrice:20,price:20,installment:1,
+    signature:sign([paymentId,'TRY',attempt.basketId,attempt.conversationId,20,20])};
+  for(const [override,status] of [
+    [{paymentStatus:'FAILURE'},'declined'],
+    [{paymentStatus:'SUCCESS'},'paid'],
+    [{paymentStatus:'INIT_THREEDS'},'pending'],
+    [{paymentStatus:'FAILURE',signature:'invalid'},'pending']
+  ]){
+    const client=createDirect3dsClient({apiKey:'test-key',secret,fetcher:async url=>{
+      assert.equal(new URL(url).pathname,'/payment/detail');
+      return Response.json({...detail,...override});
+    }});
+    assert.equal((await client.inspect(attempt,paymentId)).status,status);
+  }
+});

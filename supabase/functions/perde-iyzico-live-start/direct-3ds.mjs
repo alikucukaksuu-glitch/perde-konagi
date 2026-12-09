@@ -57,14 +57,19 @@ export function createDirect3dsClient({apiKey, secret, fetcher = fetch, mode = '
     return response.json();
   }
 
-  async function paymentResult(result, attempt, paymentId) {
+  async function matchesPayment(result, attempt, paymentId) {
     const {conversationId, currency, basketId, paidPrice, price} = result;
-    if (result.status !== 'success' || result.fraudStatus !== 1 || result.paymentStatus === 'FAILURE' ||
-        currency !== attempt.currency || conversationId !== attempt.conversationId || basketId !== attempt.basketId ||
+    if (currency !== attempt.currency || conversationId !== attempt.conversationId || basketId !== attempt.basketId ||
         String(result.paymentId) !== paymentId || result.installment !== attempt.installments ||
         amount(paidPrice) !== attempt.paidCents || amount(price) !== attempt.baseCents ||
         !await verified(result.signature, [paymentId, currency, basketId, conversationId, Number(paidPrice), Number(price)])) return null;
-    return {paymentId, basketId, paidCents: attempt.paidCents, currency, installments: attempt.installments};
+    return true;
+  }
+
+  async function paymentResult(result, attempt, paymentId) {
+    if (result.status !== 'success' || result.fraudStatus !== 1 || result.paymentStatus === 'FAILURE' ||
+        !await matchesPayment(result,attempt,paymentId)) return null;
+    return {paymentId,basketId:attempt.basketId,paidCents:attempt.paidCents,currency:attempt.currency,installments:attempt.installments};
   }
 
   return {
@@ -93,6 +98,28 @@ export function createDirect3dsClient({apiKey, secret, fetcher = fetch, mode = '
       const callback = Object.freeze({paymentId, conversationData});
       approvedCallbacks.set(callback, attemptKey(attempt));
       return callback;
+    },
+    async verifyDecline(form, attempt, paymentId) {
+      checkAttempt(attempt, mode);
+      const fields = ['conversationData','conversationId','mdStatus','paymentId','status','signature'];
+      if (fields.some(k=>form.getAll(k).length>1)) return false;
+      const data=form.get('conversationData')||'', conversation=form.get('conversationId')||'';
+      const md=form.get('mdStatus')||'', ref=form.get('paymentId')||'', status=form.get('status');
+      return data.length<=4096 && status==='failure' && /^(?:-1|[02-8])$/.test(md) &&
+        !!(conversation||ref) && (!conversation||conversation===attempt.conversationId) &&
+        (!ref||ref===paymentId) && await verified(form.get('signature'),[data,conversation,md,ref,status]);
+    },
+    async inspect(attempt,paymentId) {
+      checkAttempt(attempt,mode);
+      if (!validPaymentId(paymentId)) return {status:'pending'};
+      const result=await post(detailPath,{locale:'tr',conversationId:attempt.conversationId,paymentId});
+      if (result.paymentStatus==='SUCCESS') {
+        const payment=await paymentResult(result,attempt,paymentId);
+        if (payment) return {status:'paid',payment};
+      }
+      if (result.paymentStatus==='FAILURE' && await matchesPayment(result,attempt,paymentId))
+        return {status:'declined'};
+      return {status:'pending'};
     },
     async authorize(attempt, callback) {
       checkAttempt(attempt, mode);

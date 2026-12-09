@@ -37,7 +37,7 @@ export async function initializeDirectPayment({apiKey, secret, backend, reply, o
     if (!plan.ok || (await plan.json()).length !== 1) return reply(409,{error:'payment_initialization_pending'});
   }
   const iyzico = createDirect3dsClient({apiKey,secret,mode});
-  const checkout = {...payload, paymentChannel:'WEB', callbackUrl:project+'/functions/v1/perde-iyzico-live-callback?direct_pilot=1'};
+  const checkout = {...payload, paymentChannel:'WEB', callbackUrl:project+'/functions/v1/perde-iyzico-live-callback?direct_pilot=1&ref='+encodeURIComponent(id)};
   delete checkout.enabledInstallments;
   const payment = await iyzico.initialize(attempt, checkout, card);
   if (!payment) return reply(502,{error:'payment_session_failed'});

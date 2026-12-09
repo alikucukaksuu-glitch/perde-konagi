@@ -1,0 +1,32 @@
+:root{color:#30251e;background:#f8f4ed;font:16px/1.55 system-ui,Arial,sans-serif}
+body{background:#f8f4ed}
+body>header{background:#fffaf4;color:#59402e;border-bottom:1px solid #e7dbcf;text-align:center;padding:24px 14px;font-size:31px}
+body>header::before,body>header::after{content:none}
+body>main{max-width:1130px;margin:26px auto 60px;padding:0 22px}
+body>main>a:first-child{display:inline-flex;align-items:center;min-height:36px;color:#654733;font-size:.92rem}
+body>main h1{font:600 clamp(1.8rem,4vw,2.6rem)/1.15 Georgia,serif;margin:10px 0 16px}
+body>main .notice{font-size:.93rem;background:#eee7dc;border:0;border-radius:10px;padding:10px 14px;margin:0 0 20px}
+body>main .grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(280px,1fr);gap:24px;align-items:start}
+body>main .panel{border:1px solid #e6dace;border-radius:14px;padding:22px;background:#fff;box-shadow:0 3px 12px #37251708;margin-bottom:14px}
+body>main .panel h2{font:650 1.16rem/1.35 system-ui,sans-serif;margin:0 0 14px;color:#493328}
+body>main label{font-size:.9rem;color:#4f3c31;margin:8px 0 4px}
+body>main input:not([type=checkbox]),body>main select,body>main textarea{min-height:44px;background:#fffdf9;border:1px solid #cbbbab;border-radius:7px;font:inherit;padding:9px 11px;box-sizing:border-box}
+body>main input:focus-visible,body>main textarea:focus-visible,body>main select:focus-visible,body>main button:focus-visible{outline:2px solid #926644;outline-offset:2px}
+body>main .fields{gap:10px 14px}
+body>main aside{position:sticky;top:20px}
+body>main aside .panel{padding:0;overflow:hidden}
+body>main .summary-head{background:#624630;color:#fff;font-size:1.08rem;padding:16px 19px}
+body>main .summary-inner{padding:18px;font-size:.96rem}
+body>main .summary-items .line{margin:0 0 9px;min-height:0;background:#faf5ee;padding:12px;gap:10px;border-radius:8px}
+body>main .summary-items .line::before{content:none}
+body>main .summary-items .line span{font-size:.92rem;overflow-wrap:anywhere}
+body>main .summary-items .line strong{font-size:.94rem;background:none;padding:0}
+body>main .summary-inner>.line{font-size:.95rem;padding:10px 0}
+body>main .summary-inner #grand-row{background:#ede1d3;font-size:1.02rem;padding:13px}
+body>main .summary-inner #grand-row strong:last-child{background:none;color:#493328;padding:0}
+body>main .summary-status{padding:10px 12px;background:#faf5ee}
+body>main .summary-benefits{margin-top:14px;padding-top:12px}
+body>main #iyzico-live-start{width:100%;min-height:46px;background:#624630;color:#fff;font:650 .98rem system-ui,sans-serif;margin-top:8px;border-radius:8px}
+body>main #checkout-download,body>main #server-quote-refresh,body>main #checkout-form button[type=submit]{background:transparent;color:#624630;border:1px solid #c8b5a2;min-height:38px;font-size:.85rem}
+body>main #checkout-documents details{border-radius:6px;padding:9px 12px}
+@media(max-width:760px){body>main{padding-inline:14px;margin-top:12px}body>main .grid{grid-template-columns:minmax(0,1fr);gap:8px}body>main aside{position:static}body>main .panel{padding:16px}body>main aside .panel{padding:0}body>main .summary-inner{padding:14px}}

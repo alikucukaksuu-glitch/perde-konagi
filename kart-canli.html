@@ -5,38 +5,50 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src https://rwylhxrtggsicieuyjrm.supabase.co; frame-src https: about:; base-uri 'none'; form-action https:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src https://rwylhxrtggsicieuyjrm.supabase.co; img-src 'self' https://rwylhxrtggsicieuyjrm.supabase.co; frame-src https: about:; base-uri 'none'; form-action https:">
   <title>Kart ile 3D Secure ödeme | Perde Konağı</title>
-  <style>
-    :root{font:16px/1.5 system-ui,sans-serif;color:#322820;background:#f7f3ed}
-    body{margin:0}main{max-width:520px;margin:3rem auto;padding:0 1rem}
-    h1{font:700 2rem Georgia,serif}form{background:#fff;border:1px solid #ded4c7;border-radius:12px;padding:1.25rem}
-    label{display:block;margin:.6rem 0}input,select,button{box-sizing:border-box;font:inherit;border-radius:5px;padding:.55rem}
-    input,select{width:100%;border:1px solid #846e5e}button{border:0;background:#67472f;color:#fff}button:disabled{opacity:.65}
-    a{color:#67472f}.row{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}iframe{width:100%;min-height:520px;border:0}
-    [hidden]{display:none!important}
-  </style>
+  <link rel="stylesheet" href="kart-canli.css?v=1">
+
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/dist/umd/supabase.js"></script>
-  <script type="module" src="kart-canli.mjs"></script>
+  <script type="module" src="kart-canli.mjs?v=2"></script>
 </head>
-<body><main>
-  <a href="odeme-hazirlik.html">Teslimata dön</a>
-  <h1>Kart ile ödeme</h1>
-  <p id="status" role="status">Sepet ve ödeme bilgileri kontrol ediliyor…</p>
-  <form id="payment" hidden>
-    <p>Sepet toplamı <strong id="base"></strong></p>
-    <label>Kart üzerindeki isim <input id="holder" autocomplete="cc-name" maxlength="100" required></label>
-    <label>Kart numarası <input id="number" autocomplete="cc-number" inputmode="numeric" maxlength="23" required></label>
-    <div class="row">
-      <label>Son kullanma ayı <input id="month" autocomplete="cc-exp-month" inputmode="numeric" maxlength="2" pattern="[0-9]{2}" required></label>
-      <label>Son kullanma yılı (YY) <input id="year" autocomplete="cc-exp-year" inputmode="numeric" maxlength="2" pattern="[0-9]{2}" required></label>
-    </div>
-    <label>Güvenlik kodu <input id="security" type="password" autocomplete="off" inputmode="numeric" maxlength="4" pattern="[0-9]{3,4}" required></label>
-    <label>Ödeme seçeneği <select id="plans" disabled></select></label>
-    <p>Ödenecek toplam <strong id="total">—</strong></p>
-    <button id="submit" disabled>Banka doğrulamasına geç</button>
+<body>
+<main class="pk-screen" aria-label="Perde Konağı güvenli ödeme">
+  <header class="pk-head"><h1>PERDE KONAĞI</h1><p>Ölçünüze özel, evinize özel.</p></header>
+  <nav class="pk-steps" aria-label="Alışveriş adımları"><span>✓ Sepet</span><i aria-hidden="true">›</i><span>✓ Teslimat</span><i aria-hidden="true">›</i><b aria-current="step">◉ Ödeme</b></nav>
+  <p id="status" class="pk-note" role="status" aria-live="polite">Sepet ve ödeme bilgileri kontrol ediliyor…</p>
+  <form id="payment" class="pk-grid" hidden>
+    <section class="pk-box">
+      <h2>Kart ile ödeme</h2>
+      <div class="pk-card" aria-hidden="true">
+        <span class="pk-card-brand">PERDE KONAĞI</span><span class="pk-chip"></span><span class="pk-dots">•••• •••• •••• ••••</span>
+        <div class="pk-card-last"><span><small>KART SAHİBİ</small>AD SOYAD</span><span><small>SON KULLANMA</small>AA/YY</span></div>
+      </div>
+      <div class="pk-fields">
+        <label class="pk-field">Kart üzerindeki isim <input id="holder" autocomplete="cc-name" maxlength="100" required></label>
+        <label class="pk-field">Kart numarası <input id="number" autocomplete="cc-number" inputmode="numeric" maxlength="23" required></label>
+        <div class="pk-pair">
+          <label class="pk-field">Son kullanma tarihi (AA/YY) <input id="expiry" autocomplete="cc-exp" inputmode="numeric" placeholder="AA/YY" maxlength="5" pattern="[0-9]{2}/[0-9]{2}" required></label>
+          <label class="pk-field">Güvenlik kodu <input id="security" type="password" autocomplete="off" inputmode="numeric" maxlength="4" pattern="[0-9]{3,4}" required></label>
+        </div>
+      </div>
+      <p class="pk-security">3D Secure güvenli ödeme</p>
+    </section>
+    <section class="pk-box">
+      <h2>Sipariş özeti</h2>
+      <ul id="products" class="pk-products"></ul>
+      <dl class="pk-totals"><div><dt>Ürün toplamı</dt><dd id="subtotal">—</dd></div><div><dt>Kargo</dt><dd id="shipping">—</dd></div><div><dt>Sepet toplamı</dt><dd id="base"></dd></div></dl>
+      <label class="pk-offer">Ödeme seçeneği<select id="plans" disabled></select></label>
+      <p class="pk-total">Ödenecek tutar <strong id="total">—</strong></p>
+      <button id="submit" class="pk-pay" disabled>Banka doğrulamasına geç</button>
+      <div class="pk-logos">Ödeme altyapısı<strong>iyzico</strong><div class="pk-brands" aria-label="Visa, Mastercard, Troy"><span class="pk-visa">VISA</span><span class="pk-master" role="img" aria-label="Mastercard"></span><span class="pk-troy">TROY</span></div></div>
+    </section>
   </form>
-  <iframe id="challenge" title="Banka 3D Secure doğrulaması" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" hidden></iframe>
-  <a href="hesabim.html#my-orders">Sipariş durumunu kontrol et</a>
+  <iframe id="challenge" class="pk-provider" title="Banka 3D Secure doğrulaması" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" hidden></iframe>
+  <div class="pk-status-actions">
+    <a class="pk-link" href="odeme-hazirlik.html" id="back-delivery">Teslimata dön</a>
+    <button class="pk-link" type="button" id="refresh-payment" hidden>Sipariş durumunu kontrol et</button>
+    <a class="pk-link" id="account-order" href="hesabim.html#my-orders">Siparişlerim</a>
+  </div>
 </main></body>
 </html>

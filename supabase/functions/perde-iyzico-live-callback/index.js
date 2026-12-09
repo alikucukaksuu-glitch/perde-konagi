@@ -92,7 +92,7 @@ Deno.serve(async request => {
         if (!response.ok) throw Error('direct_state_write_failed');
         return (await response.json()).length === 1;
       };
-      return await completeDirectPilot({body,apiKey,secret,plain,patch,storage:(path,data)=>storage(serviceKey,path,data)});
+      return await completeDirectPilot({body,reference:new URL(request.url).searchParams.get('ref'),apiKey,secret,plain,patch,storage:(path,data)=>storage(serviceKey,path,data)});
     }
     const tokens = new URLSearchParams(body).getAll('token');
     if (tokens.length !== 1 || !/^[A-Za-z0-9_-]{1,256}$/.test(tokens[0])) return plain(400, 'Geçersiz ödeme bildirimi.');

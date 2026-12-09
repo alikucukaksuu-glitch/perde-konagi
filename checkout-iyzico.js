@@ -131,7 +131,7 @@ import {maintenanceCheckoutMode} from './checkout-maintenance.mjs';
         if (quote !== verifiedQuote) throw Error('Sepet değişti. Güncel tutarı yeniden doğrulayın.');
         sessionStorage.setItem('pkDirectCheckout',JSON.stringify({
           body:{...body,requestId:attempt.id,identityNumber}, userId:data.session.user.id,
-          totalCents:summary.total, createdAt:Date.now(),
+          totalCents:summary.total, summary, createdAt:Date.now(),
           cartFingerprint:JSON.stringify([localStorage.getItem('perdeKonagiCartV1'),localStorage.getItem('pkCouponCode')])
         }));
         location.assign('kart-canli.html');
