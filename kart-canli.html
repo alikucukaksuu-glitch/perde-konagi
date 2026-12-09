@@ -7,14 +7,17 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src https://rwylhxrtggsicieuyjrm.supabase.co; img-src 'self' https://rwylhxrtggsicieuyjrm.supabase.co; frame-src https: about:; base-uri 'none'; form-action https:">
   <title>Kart ile 3D Secure ödeme | Perde Konağı</title>
-  <link rel="stylesheet" href="kart-canli.css?v=2">
+  <link rel="stylesheet" href="kart-canli.css?v=3">
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/dist/umd/supabase.js"></script>
-  <script type="module" src="kart-canli.mjs?v=3"></script>
+  <script type="module" src="kart-canli.mjs?v=4"></script>
 </head>
 <body>
 <main class="pk-screen" aria-label="Perde Konağı güvenli ödeme">
   <header class="pk-head"><h1>PERDE KONAĞI</h1><p>Ölçünüze özel, evinize özel.</p></header>
+  <div class="pk-brand-ornament" aria-hidden="true">
+    <span class="pk-brand-curtain"></span>
+  </div>
   <nav class="pk-steps" aria-label="Alışveriş adımları"><span>✓ Sepet</span><i aria-hidden="true">›</i><span>✓ Teslimat</span><i aria-hidden="true">›</i><b aria-current="step">◉ Ödeme</b></nav>
   <p id="status" class="pk-note" role="status" aria-live="polite">Sepet ve ödeme bilgileri kontrol ediliyor…</p>
   <form id="payment" class="pk-grid" hidden>
@@ -44,6 +47,14 @@
       <div class="pk-logos">Ödeme altyapısı<strong>iyzico</strong><div class="pk-brands" aria-label="Visa, Mastercard, Troy"><span class="pk-visa">VISA</span><span class="pk-master" role="img" aria-label="Mastercard"></span><span class="pk-troy">TROY</span></div></div>
     </section>
   </form>
+  <section class="pk-result" id="payment-result" aria-labelledby="payment-result-title" hidden>
+    <span class="pk-result-icon" aria-hidden="true"><span></span><b>!</b></span>
+    <h2 id="payment-result-title" tabindex="-1">Ödeme alınamadı</h2>
+    <p id="payment-result-reason"></p>
+    <p class="pk-result-help">Başka bir kartla tekrar deneyebilirsiniz.</p>
+    <a class="pk-result-retry" href="odeme-hazirlik.html">Başka kartla dene</a>
+    <a class="pk-result-orders" id="payment-result-orders" href="hesabim.html#my-orders">Siparişlerime dön</a>
+  </section>
   <iframe id="challenge" class="pk-provider" title="Banka 3D Secure doğrulaması" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" hidden></iframe>
   <div class="pk-status-actions">
     <a class="pk-link" href="odeme-hazirlik.html" id="back-delivery">Teslimata dön</a>

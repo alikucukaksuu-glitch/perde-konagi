@@ -78,3 +78,138 @@ body{background:#f6f1e9}
 
 .pk-provider { width:min(100%, 430px); margin:14px auto 0; border:1px solid #e3d5c6; border-radius:14px; }
 .pk-note[data-result="insufficient_funds"], .pk-note[data-result="declined"] { max-width:620px; margin-inline:auto; background:#fff4ef; border:1px solid #e4ad98; color:#7d3021; font-weight:600; }
+
+.pk-brand-ornament { display:none }
+.pk-payment-failed {
+  min-height:100vh;
+  background:#f4ede5 url("kart-sonuc-arka-plan.webp") center/cover no-repeat;
+}
+.pk-payment-failed .pk-screen {
+  width:min(100%,1080px);
+  background:transparent;
+  padding:clamp(28px,5vh,54px) clamp(16px,4vw,44px) 48px;
+  color:#41271c;
+}
+.pk-payment-failed .pk-head { padding:0; border:0 }
+.pk-payment-failed .pk-head h1 {
+  color:inherit;
+  font:normal clamp(26px,4.55vw,58px)/1.1 Georgia,serif;
+  letter-spacing:.035em;
+}
+.pk-payment-failed .pk-head p,.pk-payment-failed .pk-status-actions { display:none }
+.pk-payment-failed #status {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+.pk-payment-failed .pk-brand-ornament {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  margin:12px auto 0;
+  color:#a75a34;
+}
+.pk-brand-ornament::before,.pk-brand-ornament::after {
+  content:"";
+  width:clamp(43px,8vw,90px);
+  height:1px;
+  background:currentColor;
+}
+.pk-brand-curtain {
+  width:27px;
+  height:23px;
+  border:1px solid currentColor;
+  border-bottom:0;
+  background:radial-gradient(ellipse at 4% 0%,transparent 51%,currentColor 53% 57%,transparent 59% 65%,currentColor 67% 71%,transparent 73%),
+             radial-gradient(ellipse at 96% 0%,transparent 51%,currentColor 53% 57%,transparent 59% 65%,currentColor 67% 71%,transparent 73%);
+}
+.pk-payment-failed .pk-steps {
+  padding:24px 0 28px;
+  font:normal clamp(16px,2vw,23px)/1.3 Georgia,serif;
+  color:inherit;
+}
+.pk-result {
+  display:grid;
+  justify-items:center;
+  text-align:center;
+  max-width:620px;
+  margin:0 auto;
+  padding:clamp(25px,4vw,35px) clamp(14px,4vw,40px);
+  border:1px solid #bf987d;
+  border-radius:13px;
+  background:#fffdfb;
+  box-shadow:0 12px 30px #4c291818;
+  font:normal clamp(17px,2.15vw,24px)/1.38 Georgia,serif;
+}
+.pk-result-icon {
+  position:relative;
+  display:grid;
+  place-items:center;
+  width:clamp(78px,10vw,112px);
+  aspect-ratio:1;
+  border-radius:50%;
+  color:#fffaf5;
+  background:linear-gradient(135deg,#bb7048,#a35636);
+}
+.pk-result-icon span {
+  position:relative;
+  width:56%;
+  height:36%;
+  border:3px solid;
+  border-radius:8px;
+}
+.pk-result-icon span::before,.pk-result-icon span::after {
+  content:"";
+  position:absolute;
+  inset:22% 0 auto;
+  border-top:2px solid;
+}
+.pk-result-icon span::after { inset:69% auto auto 12%; width:25% }
+.pk-result-icon b {
+  position:absolute;
+  right:15%;
+  bottom:21%;
+  display:grid;
+  place-items:center;
+  width:34%;
+  aspect-ratio:1;
+  border:2px solid;
+  border-radius:50%;
+  background:#a35636;
+  font:bold clamp(19px,3vw,28px)/1 Arial,sans-serif;
+}
+.pk-result h2 {
+  margin:14px 0 9px;
+  color:inherit;
+  font:bold clamp(31px,4.6vw,52px)/1.1 Georgia,serif;
+}
+.pk-result h2:focus { outline:none }
+.pk-result p { margin:8px 0 0 }
+.pk-result #payment-result-reason { font-weight:bold }
+.pk-result-retry {
+  width:100%;
+  margin-top:29px;
+  padding:13px 10px;
+  border-radius:9px;
+  background:#492a1c;
+  color:#fffaf5;
+  font-weight:bold;
+  text-decoration:none;
+}
+.pk-result-retry:hover { background:#382017 }
+.pk-result-orders {
+  width:100%;
+  margin-top:21px;
+  padding-top:12px;
+  border-top:1px solid #d4c1b0;
+  color:inherit;
+  text-underline-offset:3px;
+}
+@media(max-width:600px) {
+  .pk-payment-failed { background:#f4ede5 }
+  .pk-payment-failed .pk-screen { padding-inline:14px }
+}

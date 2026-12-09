@@ -12,6 +12,12 @@ const activeKey = 'pkDirectActivePayment';
 const orderPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const client = window.supabase.createClient(endpoint,key);
 const refresh = field('refresh-payment');
+const resultPanel = field('payment-result');
+const failedReasons = {
+  insufficient_funds: 'Kart bakiyesi veya limiti yetersiz.',
+  declined: 'Banka doğrulaması tamamlanamadı.',
+  cancelled: 'Ödeme işlemi iptal edildi.'
+};
 let active, timer, checking = false;
 
 function showPaymentStatus(attempt) {
@@ -40,6 +46,19 @@ async function checkPayment(manual=false) {
       return;
     }
     status.dataset.result=state;
+    if (Object.hasOwn(failedReasons,state)) {
+      clearInterval(timer);
+      const challenge=field('challenge');
+      challenge.hidden=true;
+      challenge.removeAttribute('srcdoc');
+      field('payment-result-reason').textContent=failedReasons[state];
+      field('payment-result-orders').href=field('account-order').href;
+      resultPanel.hidden=false;
+      status.textContent='Ödeme alınamadı. '+failedReasons[state];
+      document.body.classList.add('pk-payment-failed');
+      field('payment-result-title').focus({preventScroll:true});
+      return;
+    }
     if (state==='under_review') {
       field('challenge').hidden=true;
       status.textContent='Ödeme sonucu doğrulanıyor. Bu sırada yeni bir ödeme başlatmayın.';
@@ -51,9 +70,7 @@ async function checkPayment(manual=false) {
     challenge.removeAttribute('srcdoc');
     status.textContent=state==='expired_unconfirmed' ?
       'Doğrulama süresi doldu. Tahsilat henüz doğrulanmadı. Tekrar ödeme yapmadan önce sipariş durumunu kontrol edin.' :
-      state==='insufficient_funds' ? 'Kart bakiyesi veya limiti yetersiz. Ödeme alınmadı. Başka bir kartla denemek için teslimat adımına dönün.' :
       directPaymentLabels[state]+'.';
-    if (['insufficient_funds','declined'].includes(state)) field('back-delivery').hidden=false;
     if (state==='paid') {
       field('account-order').textContent='Sipariş onayını görüntüle';
       field('account-order').href='siparis-onayi.html?siparis='+active.orderId;
@@ -66,7 +83,7 @@ async function checkPayment(manual=false) {
   }
 }
 refresh.addEventListener('click',()=>void checkPayment(true));
-document.addEventListener('visibilitychange',()=>{if (!document.hidden && active) void checkPayment();});
+document.addEventListener('visibilitychange',()=>{if (!document.hidden && active && resultPanel.hidden) void checkPayment();});
 const money = cents => new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(cents/100);
 const cartFingerprint = () => JSON.stringify([localStorage.getItem('perdeKonagiCartV1'),localStorage.getItem('pkCouponCode')]);
 const counts = [1,2,3,6,9,12];

@@ -11,6 +11,7 @@ const routes = [
   ["/kart-canli-banka.js", "kart-canli-banka.js"],
   ["/direct-payment-status.mjs", "direct-payment-status.mjs"],
   ["/kart-canli.css", "kart-canli.css"], ["/teslimat-odeme.css", "teslimat-odeme.css"],
+  ["/kart-sonuc-arka-plan.webp", "kart-sonuc-arka-plan.webp"],
   ["/supabase/functions/perde-iyzico-live-start/item-details.mjs", "supabase/functions/perde-iyzico-live-start/item-details.mjs"],
   ["/supabase/functions/perde-iyzico-live-start/terms.js", "supabase/functions/perde-iyzico-live-start/terms.js"],
   ["/magaza/hub.html", "magaza/hub.html"], ["/magaza/hub.js", "magaza/hub.js"],
