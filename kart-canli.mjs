@@ -152,14 +152,25 @@ async function initialize() {
     row.textContent=product.name+' × '+product.quantity+' · '+money(product.amount);
     field('products').append(row);
   }
-  field('expiry').addEventListener('input',event=>{
-    const digits=event.target.value.replace(/\D/g,'').slice(0,4);
-    event.target.value=digits.length>2?digits.slice(0,2)+'/'+digits.slice(2):digits;
-  });
   form.hidden=false;
   status.textContent='Taksit seçeneklerini görmek için kart numarasını girin.';
   let activeBin='', approved=Object.create(null), sequence=0, busy=false;
   const digits=()=>field('number').value.replace(/\D/g,'');
+  function updateCardPreview() {
+    const number=digits();
+    const expiry=field('expiry').value;
+    field('card-preview-holder').textContent=field('holder').value.trim() || 'AD SOYAD';
+    field('card-preview-number').textContent='•••• •••• •••• '+(number.length>=13?number.slice(-4):'••••');
+    field('card-preview-expiry').textContent=expiry || 'AA/YY';
+  }
+  function formatExpiry() {
+    const expiry=field('expiry');
+    const autofilled=expiry.value.match(/^(\d{1,2})\s*\/\s*(\d{4})$/);
+    const value=autofilled ? autofilled[1].padStart(2,'0')+autofilled[2].slice(-2) :
+      expiry.value.replace(/\D/g,'').slice(0,4);
+    expiry.value=value.length>2?value.slice(0,2)+'/'+value.slice(2):value;
+    updateCardPreview();
+  }
   const update=()=>{
     const amount=approved[plans.value];
     field('total').textContent=Number.isSafeInteger(amount) ? money(amount) : '—';
@@ -196,10 +207,18 @@ async function initialize() {
       status.textContent=error.message;
     }
   }
-  field('number').addEventListener('input',()=>{
+  function updateNumber() {
     field('number').value=(digits().slice(0,19).match(/.{1,4}/g)||[]).join(' ');
+    updateCardPreview();
     void quote();
-  });
+  }
+  for (const event of ['input','change']) {
+    field('holder').addEventListener(event,updateCardPreview);
+    field('expiry').addEventListener(event,formatExpiry);
+    field('number').addEventListener(event,updateNumber);
+  }
+  formatExpiry();
+  updateNumber();
   plans.addEventListener('change',update);
   form.addEventListener('submit',async event=>{
     event.preventDefault();
@@ -233,6 +252,7 @@ async function initialize() {
       status.textContent=error.message;
     } finally {
       for (const id of ['holder','number','expiry','security']) field(id).value='';
+      updateCardPreview();
     }
   });
 }

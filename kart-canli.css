@@ -213,3 +213,14 @@ body{background:#f6f1e9}
   .pk-payment-failed { background:#f4ede5 }
   .pk-payment-failed .pk-screen { padding-inline:14px }
 }
+
+.pk-card-last { gap:12px }
+.pk-card-last > span:first-child { min-width:0 }
+.pk-card-last > span:last-child { flex:none }
+#card-preview-holder {
+  display:block;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  text-transform:uppercase;
+}
