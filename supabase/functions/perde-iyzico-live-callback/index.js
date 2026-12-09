@@ -6,6 +6,24 @@ const encoder = new TextEncoder();
 const plain = (status, body) => new Response(body, {
   status, headers: {'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store'}
 });
+const checkoutOrigin = 'https://www.perdekonagi.com';
+function directReturn(status) {
+  const nonce = crypto.randomUUID();
+  return new Response(`<!doctype html><html lang="tr"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ödeme sonucu</title>
+    <style>body{font:16px system-ui,sans-serif;text-align:center;margin:2rem;color:#493126}</style>
+    <p>Ödeme sonucu alınıyor…</p>
+    <script nonce="${nonce}">
+      for (const origin of ['${checkoutOrigin}','https://perdekonagi.com']) {
+        parent.postMessage('pk-direct-result-ready', origin);
+      }
+    </script></html>`, {
+    status,
+    headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store',
+      'content-security-policy':`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; frame-ancestors ${checkoutOrigin} https://perdekonagi.com`}
+  });
+}
 const hex = buffer => Array.from(new Uint8Array(buffer), b => b.toString(16).padStart(2, '0')).join('');
 
 async function hmac(secret, data) {
@@ -92,7 +110,7 @@ Deno.serve(async request => {
         if (!response.ok) throw Error('direct_state_write_failed');
         return (await response.json()).length === 1;
       };
-      return await completeDirectPilot({body,reference:new URL(request.url).searchParams.get('ref'),apiKey,secret,plain,patch,storage:(path,data)=>storage(serviceKey,path,data)});
+      return await completeDirectPilot({body,reference:new URL(request.url).searchParams.get('ref'),apiKey,secret,plain,frame:directReturn,patch,storage:(path,data)=>storage(serviceKey,path,data)});
     }
     const tokens = new URLSearchParams(body).getAll('token');
     if (tokens.length !== 1 || !/^[A-Za-z0-9_-]{1,256}$/.test(tokens[0])) return plain(400, 'Geçersiz ödeme bildirimi.');

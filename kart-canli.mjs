@@ -18,7 +18,7 @@ const failedReasons = {
   declined: 'Banka doğrulaması tamamlanamadı.',
   cancelled: 'Ödeme işlemi iptal edildi.'
 };
-let active, timer, checking = false;
+let active, timer, checking = false, refreshQueued = false;
 
 function showPaymentStatus(attempt) {
   active=attempt;
@@ -80,9 +80,22 @@ async function checkPayment(manual=false) {
   } finally {
     checking=false;
     refresh.disabled=false;
+    if (refreshQueued) {
+      refreshQueued=false;
+      if (resultPanel.hidden) void checkPayment();
+    }
   }
 }
 refresh.addEventListener('click',()=>void checkPayment(true));
+window.addEventListener('message',event=>{
+  const challenge=field('challenge');
+  if (!active || challenge.hidden || event.source!==challenge.contentWindow ||
+      event.origin!=='null' || event.data!=='pk-direct-result-ready') return;
+  challenge.hidden=true;
+  status.textContent='Ödeme sonucu alınıyor…';
+  if (checking) refreshQueued=true;
+  else void checkPayment();
+});
 document.addEventListener('visibilitychange',()=>{if (!document.hidden && active && resultPanel.hidden) void checkPayment();});
 const money = cents => new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(cents/100);
 const cartFingerprint = () => JSON.stringify([localStorage.getItem('perdeKonagiCartV1'),localStorage.getItem('pkCouponCode')]);
