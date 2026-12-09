@@ -1,0 +1,120 @@
+name: Promote validated Cloudflare ERP version
+on:
+  push:
+    branches: [ops/cloudflare-erp-staging]
+    paths: [.github/workflows/promote-cloudflare-erp.yml]
+permissions:
+  contents: read
+concurrency:
+  group: production-cloudflare-erp
+  cancel-in-progress: false
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_ERP_DEPLOY_TOKEN }}
+      CF_API: https://api.cloudflare.com/client/v4/accounts/e3918bd4e95503f146aa1046238e7290/workers/scripts/perde-konagi-guvenli-1406783
+      PREVIOUS: b6ad26f9-04b9-4ade-bd10-af69663f9322
+      CANDIDATE: 830edda4-4a58-429b-944a-6ffb4590ff77
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test slot allocation, verify live routes, and promote with rollback
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check magaza/order-new.js
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const source = readFileSync('magaza/order-new.js', 'utf8').split('\n');
+          const lines = source.filter(line => /^const (categories|key|MAX_ORDER_ITEMS)=|^function (firstFreeSlot|slotCount|loadedSlot)\(/.test(line));
+          const {categories, firstFreeSlot, slotCount, loadedSlot, key, MAX_ORDER_ITEMS} = new Function(lines.join('\n') + '\nreturn {categories, firstFreeSlot, slotCount, loadedSlot, key, MAX_ORDER_ITEMS}')();
+          assert.equal(MAX_ORDER_ITEMS, 100);
+          const wood = categories.find(g => g.name === 'AHŞAP JALUZİ');
+          const pleated = categories.find(g => g.name === 'PLİSE PERDE');
+          for (const [count, groups] of [[25,[[wood,12],[pleated,13]]],[50,[[wood,50]]],[100,[[pleated,100]]]]) {
+            for (const useLegacyKey of [false,true]) {
+              const occupied = new Map();
+              for (const [group, amount] of groups) {
+                for (let n=0; n<amount; n++) {
+                  const next = loadedSlot(group, {slot_key: useLegacyKey ? group.name+'|0-'+n : ''}, occupied);
+                  occupied.set(key(group.name,next), true);
+                  assert.equal(next,n);
+                }
+                assert.ok(slotCount(group,occupied) > amount);
+                assert.equal(firstFreeSlot(group.name,occupied),amount);
+              }
+              assert.equal(occupied.size,count);
+            }
+          }
+          assert.equal(source.filter(line => line.includes('const idx=loadedSlot(group,line,taken)')).length,2);
+          console.log('25, 50 and 100 slots validated for the shared order and quote allocation.');
+          JS
+          temp=$(mktemp -d)
+          armed=0
+          api() { curl -fsS --max-time 12 -H "Authorization: Bearer $CF_TOKEN" "$@"; }
+          deploy() {
+            local payload
+            payload=$(jq -nc --arg v "$1" '{strategy:"percentage",versions:[{version_id:$v,percentage:100}]}')
+            api -X POST -H 'Content-Type: application/json' --data "$payload" "$CF_API/deployments" | jq -e '.success and (.result.id | type == "string")'
+          }
+          active() {
+            api "$CF_API/deployments" | jq -er '.result.deployments[0].versions | select(length == 1 and .[0].percentage == 100) | .[0].version_id'
+          }
+          finish() {
+            local result=$?
+            trap - EXIT
+            if [[ "$armed" = 1 ]]; then
+              echo 'Release checks failed. Restoring the previous version.'
+              if [[ "$(active || true)" != "$PREVIOUS" ]]; then
+                deploy "$PREVIOUS" || { echo 'Rollback request failed'; exit 1; }
+              fi
+              test "$(active)" = "$PREVIOUS" || exit 1
+              echo "Restored $PREVIOUS"
+            fi
+            rm -rf "$temp"
+            exit "$result"
+          }
+          trap finish EXIT
+          get() {
+            curl -fsS --retry 1 --max-time 15 -L -H 'Accept-Encoding: identity' "https://www.perdekonagi.com$1"
+          }
+          redirect() {
+            curl -sS --max-time 12 -o /dev/null -w '%{http_code} %{redirect_url}' "$1"
+          }
+          test "$(active)" = "$PREVIOUS"
+          api "$CF_API/versions/$CANDIDATE" | jq -e --arg version "$CANDIDATE" '.success and .result.id == $version and any(.result.resources.bindings[]?; .type == "assets" and .name == "ASSETS")'
+          paths=(/ /admin.html /magaza/ /erp/ /sepet.html /bambu-beyaz-zebra-perde.html /style.css)
+          for i in "${!paths[@]}"; do get "${paths[$i]}" > "$temp/base-$i"; test -s "$temp/base-$i"; done
+          canonical=$(redirect 'https://perdekonagi.com/magaza')
+          [[ "$canonical" == 3??' https://www.perdekonagi.com/magaza/' ]]
+          get /magaza/order-new.html | tr -d '\r' > "$temp/old.html"
+          get /magaza/order-new.js | tr -d '\r' > "$temp/old.js"
+          test "$(git hash-object "$temp/old.html")" = c5c8adc371204d1da113478a9ce5407b3d644a3a
+          test "$(git hash-object "$temp/old.js")" = a878c1253b0712d67bb2e1273c19e8ca139c913f
+          test "$(active)" = "$PREVIOUS"
+          armed=1
+          deploy "$CANDIDATE"
+          ready=0
+          for attempt in {1..8}; do
+            probe="?erp_deploy_verify=$GITHUB_RUN_ID-$attempt"
+            if get "/magaza/order-new.html$probe" > "$temp/new.html" &&
+               get "/magaza/order-new.js$probe" > "$temp/new.js" &&
+               cmp -s magaza/order-new.html "$temp/new.html" &&
+               cmp -s magaza/order-new.js "$temp/new.js"; then
+              ready=1
+              break
+            fi
+            sleep 3
+          done
+          test "$ready" = 1
+          for i in "${!paths[@]}"; do
+            get "${paths[$i]}" > "$temp/live-$i"
+            cmp -s "$temp/base-$i" "$temp/live-$i"
+            echo "Verified ${paths[$i]}"
+          done
+          test "$(redirect 'https://perdekonagi.com/magaza')" = "$canonical"
+          test "$(active)" = "$CANDIDATE"
+          armed=0
+          echo "Verified production deployment $CANDIDATE"
