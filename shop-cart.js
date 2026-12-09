@@ -19,12 +19,12 @@ function safeCart(){try{let parsed=JSON.parse(localStorage.getItem(CART_KEY)||'[
 window.addCart=async function(){
  const btn=document.getElementById('add-cart'),msg=document.getElementById('cart-message');
  if(!btn||!msg)return;
- const p=parameters();
+ const p=parameters();const trims=window.pkZebraTrimSelection?.()||{};const hasTrims=Object.values(trims).some(Boolean);if(hasTrims)Object.assign(p,trims);
  if(!Number.isInteger(p.p_width_cm)||!Number.isInteger(p.p_height_cm)||p.p_width_cm<50||p.p_height_cm<50){msg.textContent='Lütfen geçerli en ve boy ölçüleri girin.';return}
  const sb=client();if(!sb){msg.textContent='Bağlantı kurulamadı. Lütfen sayfayı yenileyin.';return}
  btn.disabled=true;msg.textContent='Fiyat Supabase üzerinde doğrulanıyor…';
  try{
- const {data,error}=await sb.rpc('shop_quote_with_promo',p);
+ const {data,error}=await sb.rpc(hasTrims?'shop_quote_zebra_with_promo':'shop_quote_with_promo',p);
  if(error||!data)throw Error(error?.message||'Fiyat alınamadı');
  const cart=safeCart();if(cart.length>=50)throw Error('Sepet dolu. Önce sepetinizi düzenleyin.');
  cart.push({id:crypto.randomUUID(),options:p,quote:data,quantity:1,variantSelections:{...(window.pkVariantSelections||{})},productImage:window.pkProductImage||null,added_at:new Date().toISOString()});
