@@ -68,9 +68,11 @@ Deno.serve(async request => {
   const params = new URL(request.url).searchParams;
   const pickupRequested = params.get('owner_pickup') === '1';
   const directRequested = params.get('direct_pilot') === '1';
+  const readinessRequested = params.get('direct_readiness') === '1';
+  if (readinessRequested && request.method !== 'GET') return reply(405,{error:'method_not_allowed'});
   if (directRequested && (!pickupRequested || Deno.env.get('PERDE_IYZICO_DIRECT_PILOT_ENABLED') !== 'true'))
     return reply(503,{error:'direct_pilot_disabled'});
-  const pilotRequested = pickupRequested || params.get('owner_pilot') === '1';
+  const pilotRequested = readinessRequested || pickupRequested || params.get('owner_pilot') === '1';
   if ((!productionEnabled && !pilotRequested) || !apiKey || !secret || !serviceKey || !anon)
     return request.method === 'GET' ? reply(200,{enabled:false}) : reply(503,{error:'checkout_disabled'});
   const backend = (path, options={}) => fetch(project + '/rest/v1/' + path,{
@@ -84,7 +86,7 @@ Deno.serve(async request => {
     const maintenanceRows = maintenance.ok ? await maintenance.json() : [];
     const customerCheckout = productionEnabled && config?.checkout_enabled === true && maintenanceRows[0]?.enabled === false;
     const pilot = pilotRequested && config?.iyzico_owner_pilot === true;
-    if (!customerCheckout && !pilot && !pickupRequested) return request.method === 'GET'
+    if (!customerCheckout && !pilot && !pickupRequested && !readinessRequested) return request.method === 'GET'
       ? reply(200,{enabled:false}) : reply(503,{error:'checkout_disabled'});
     if (request.method === 'GET' && !pilotRequested) return reply(200,{enabled:customerCheckout,termsVersion});
     if (!corsGuard(cors)) return reply(403,{error:'origin_not_allowed'});
@@ -98,10 +100,29 @@ Deno.serve(async request => {
     const user = await identity.json();
     if (!user.id || !user.email || !user.email_confirmed_at) return reply(403,{error:'confirmed_email_required'});
     if (pilotRequested) {
-      if (!pilot && !pickupRequested) return reply(503,{error:'checkout_disabled'});
+      if (!pilot && !pickupRequested && !readinessRequested) return reply(503,{error:'checkout_disabled'});
       const roles = await backend('admin_access?select=role&role=eq.owner&user_id=eq.' + encodeURIComponent(user.id));
       if (!roles.ok || !(await roles.json()).length) return request.method === 'GET'
         ? reply(200,{enabled:false}) : reply(403,{error:'owner_required'});
+    }
+    if (readinessRequested) {
+      const path = '/payment/iyzipos/installment';
+      const nonce = crypto.randomUUID();
+      const body = JSON.stringify({locale:'tr',conversationId:nonce,price:20});
+      const {hash} = await signature(secret,nonce+path+body);
+      const response = await fetch('https://api.iyzipay.com'+path,{
+        method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),body,
+        headers:{'content-type':'application/json','x-iyzi-rnd':nonce,
+          authorization:'IYZWSv2 '+btoa('apiKey:'+apiKey+'&randomKey:'+nonce+'&signature:'+hash)}
+      });
+      const result = response.ok ? await response.json() : null;
+      const reachable = result?.status === 'success' && result.conversationId === nonce &&
+        Array.isArray(result.installmentDetails) && result.installmentDetails.length > 0;
+      return reply(reachable ? 200 : 502,{
+        liveProviderReachable:reachable,
+        directPilotEnabled:Deno.env.get('PERDE_IYZICO_DIRECT_PILOT_ENABLED') === 'true',
+        directPaymentVerified:false
+      });
     }
     let offer;
     if (pickupRequested) {

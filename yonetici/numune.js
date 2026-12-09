@@ -2,8 +2,10 @@
   'use strict';
   const base = 'https://rwylhxrtggsicieuyjrm.supabase.co';
   const key = 'sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA';
-  const direct = new URLSearchParams(location.search).get('direct') === '1';
-  const endpoint = base + '/functions/v1/perde-iyzico-live-start?owner_pickup=1' + (direct ? '&direct_pilot=1' : '');
+  const directMode = new URLSearchParams(location.search).get('direct');
+  const direct = directMode === '1';
+  const readiness = directMode === 'check';
+  const endpoint = base + '/functions/v1/perde-iyzico-live-start?owner_pickup=1' + (direct ? '&direct_pilot=1' : readiness ? '&direct_readiness=1' : '');
   const field = id => document.getElementById(id);
   const form = field('form');
   const status = field('status');
@@ -40,6 +42,12 @@
       return result;
     }
     const offer = await request();
+    if (readiness) {
+      status.textContent = offer.liveProviderReachable
+        ? 'İyzico canlı API bağlantısı doğrulandı. Doğrudan 3DS tahsilatı henüz sınanmadı. Pilot: '+(offer.directPilotEnabled ? 'açık.' : 'kapalı.')
+        : 'İyzico canlı API bağlantısı doğrulanamadı.';
+      return;
+    }
     const quote = offer.quote;
     if (!offer.enabled || !quote || quote.currency !== 'TRY' || quote.items_total !== 20 ||
         quote.shipping_amount !== 0 || quote.grand_total !== 20)
