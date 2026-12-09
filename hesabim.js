@@ -1,4 +1,4 @@
-import {describeMeasurement, describeSelections} from './supabase/functions/perde-iyzico-live-start/item-details.mjs';
+import {describeMeasurement, describeSelections} from './supabase/functions/perde-iyzico-live-start/item-details.mjs?v=zebra-trim-20261209';
 import {productionStage, orderStatusLabel, stages, stageLabels as titles} from './order-status.mjs';
 (()=>{'use strict';
 const sb=window.supabase?.createClient('https://rwylhxrtggsicieuyjrm.supabase.co','sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA');
