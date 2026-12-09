@@ -1,0 +1,29 @@
+name: Stage full Cloudflare package
+on:
+  push:
+    branches: [ops/cloudflare-main-autopublish]
+    paths: [.github/workflows/stage-cloudflare-main-package.yml]
+permissions:
+  contents: read
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node .github/cloudflare/build.mjs
+      - name: Upload non-active version and verify production pointer
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_ERP_DEPLOY_TOKEN }}
+        run: |
+          set -euo pipefail
+          api=https://api.cloudflare.com/client/v4/accounts/e3918bd4e95503f146aa1046238e7290/workers/scripts/perde-konagi-guvenli-1406783
+          active() { curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments" | jq -er '.result.deployments[0].versions[0].version_id'; }
+          previous=$(active)
+          export WRANGLER_OUTPUT_FILE_PATH=$(mktemp)
+          npx --yes wrangler@4.172.1 versions upload
+          jq -s 'map(select(.type == "version-upload") | {worker_name, version_id})' "$WRANGLER_OUTPUT_FILE_PATH"
+          test "$(active)" = "$previous"
