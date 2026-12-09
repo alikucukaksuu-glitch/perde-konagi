@@ -1,4 +1,4 @@
-import {directCard, initializeDirectPilot} from './direct-pilot.mjs';
+import {directCard, initializeDirectPayment} from './direct-pilot.mjs';
 import {installmentTotals} from './installments.mjs';
 import {describeOptions} from './item-details.mjs';
 import {termsVersion, disclosure, agreement} from './terms.js';
@@ -68,6 +68,10 @@ Deno.serve(async request => {
   const params = new URL(request.url).searchParams;
   const pickupRequested = params.get('owner_pickup') === '1';
   const directRequested = params.get('direct_pilot') === '1';
+  const storefrontDirect = params.get('direct_checkout') === '1';
+  const directEnabled = Deno.env.get('PERDE_IYZICO_STOREFRONT_DIRECT_ENABLED') === 'true';
+  if (storefrontDirect && (!directEnabled || directRequested || pickupRequested || params.has('owner_pilot')))
+    return reply(503,{error:'direct_checkout_disabled'});
   const readinessRequested = params.get('direct_readiness') === '1';
   if (readinessRequested && request.method !== 'GET') return reply(405,{error:'method_not_allowed'});
   if (directRequested && !pickupRequested)
@@ -86,9 +90,9 @@ Deno.serve(async request => {
     const maintenanceRows = maintenance.ok ? await maintenance.json() : [];
     const customerCheckout = productionEnabled && config?.checkout_enabled === true && maintenanceRows[0]?.enabled === false;
     const pilot = pilotRequested && config?.iyzico_owner_pilot === true;
-    if (!customerCheckout && !pilot && !pickupRequested && !readinessRequested) return request.method === 'GET'
+    if (storefrontDirect && !customerCheckout || (!customerCheckout && !pilot && !pickupRequested && !readinessRequested)) return request.method === 'GET'
       ? reply(200,{enabled:false}) : reply(503,{error:'checkout_disabled'});
-    if (request.method === 'GET' && !pilotRequested) return reply(200,{enabled:customerCheckout,termsVersion});
+    if (request.method === 'GET' && !pilotRequested) return reply(200,{enabled:customerCheckout,termsVersion,directCheckout:directEnabled && customerCheckout});
     if (!corsGuard(cors)) return reply(403,{error:'origin_not_allowed'});
     const auth = request.headers.get('authorization') || '';
     if (!auth.startsWith('Bearer ')) return request.method === 'GET'
@@ -158,8 +162,8 @@ Deno.serve(async request => {
     const body = await request.text();
     if (body.length > 50000) return reply(413,{error:'request_too_large'});
     const data = JSON.parse(body);
-    const card = directRequested ? directCard(data.paymentCard) : null;
-    if (directRequested && !card) return reply(400,{error:'invalid_card'});
+    const card = directRequested || storefrontDirect ? directCard(data.paymentCard) : null;
+    if ((directRequested || storefrontDirect) && !card) return reply(400,{error:'invalid_card'});
     const delivery = readDelivery(data.delivery);
     const idNumber = clean(data.identityNumber,20);
     if (!delivery || !/^\d{11}$/.test(idNumber)) return reply(400,{error:'invalid_delivery'});
@@ -198,7 +202,7 @@ Deno.serve(async request => {
         !item.unit_cents || item.unit_cents * item.quantity !== cents(quote.items[i].line_amount)) ||
         items.reduce((n,item)=>n+item.unit_cents*item.quantity,0) !== subtotal) return reply(422,{error:'quote_failed'});
     const installmentPath = '/payment/iyzipos/installment';
-    const installmentBody = JSON.stringify({locale:'tr', conversationId:crypto.randomUUID(), price:total / 100});
+    const installmentBody = JSON.stringify({locale:'tr', conversationId:crypto.randomUUID(), price:total / 100, ...(storefrontDirect ? {binNumber:card.cardNumber.slice(0,8)} : {})});
     const installmentNonce = crypto.randomUUID();
     const {hash: installmentHash} = await signature(secret, installmentNonce + installmentPath + installmentBody);
     const installmentResponse = await fetch('https://api.iyzipay.com' + installmentPath, {
@@ -214,6 +218,14 @@ Deno.serve(async request => {
 
     const plans = offer ? {1:total} : installmentTotals(details, total);
     if (plans[1] !== total) return reply(503,{error:'installment_quote_unavailable'});
+    let storefrontQuote;
+    if (storefrontDirect) {
+      const count = data.installments;
+      const expected = plans[count];
+      if (!Number.isSafeInteger(count) || !Number.isSafeInteger(expected) || expected !== data.expectedPaidCents)
+        return reply(409,{error:'installment_quote_unavailable'});
+      storefrontQuote = {baseCents:total,paidCents:expected,installments:count};
+    }
     const orderDelivery = offer ? {...delivery,fulfillment:'store_pickup',billing_address:providerAddress(delivery),
       address:offer.pickup_address,city:'İstanbul',district:'Gaziosmanpaşa',postal:''} : delivery;
     const orderResponse = await backend('rpc/shop_place_verified_iyzico_order',{
@@ -238,8 +250,8 @@ Deno.serve(async request => {
         id:'shipping',name:'Kargo',category1:'Teslimat',itemType:'VIRTUAL',price:money(shipping)
       }] : [])
     };
-    if (directRequested)
-      return await initializeDirectPilot({apiKey,secret,backend,reply,order,payload:checkout,card,project});
+    if (directRequested || storefrontDirect)
+      return await initializeDirectPayment({apiKey,secret,backend,reply,order,payload:checkout,card,project,storefrontQuote});
     const claim = await backend('shop_iyzico_checkout_sessions?on_conflict=transaction_id',{
       method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},
       body:JSON.stringify({transaction_id:order.transaction_id,owner_pilot:pilot || pickupRequested,installment_totals_cents:plans})

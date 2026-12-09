@@ -8,16 +8,20 @@ export async function completeDirectPilot({body, apiKey, secret, storage, patch,
   const id = form.get('conversationId');
   if (!uuid.test(id || '')) return plain(400,'Geçersiz ödeme bildirimi.');
   const path = directSessionTable+'?transaction_id=eq.'+encodeURIComponent(id);
-  const [direct] = await storage(path+'&select=provider_payment_id,state');
+  const [direct] = await storage(path+'&select=provider_payment_id,state,checkout_mode,base_cents,paid_cents,installment_count');
   if (!direct?.provider_payment_id) return plain(404,'Ödeme kaydı bulunamadı.');
   const [transaction] = await storage('shop_payment_transactions?select=order_id,amount,currency&provider=eq.iyzico&id=eq.'+encodeURIComponent(id));
-  if (!transaction?.order_id || Number(transaction.amount) !== 20 || transaction.currency !== 'TRY')
+  const storefront = direct.checkout_mode === 'storefront';
+  const baseCents = storefront ? direct.base_cents : 2000;
+  if (!transaction?.order_id || Number(transaction.amount) !== baseCents / 100 || transaction.currency !== 'TRY')
     return plain(409,'Ödeme tutarı doğrulanamadı.');
-  const attempt = directAttempt(id,transaction.order_id);
-  const iyzico = createDirect3dsClient({apiKey,secret,fetcher});
+  const attempt = {...directAttempt(id,transaction.order_id), ...(storefront ? {
+    baseCents,paidCents:direct.paid_cents,installments:direct.installment_count
+  } : {})};
+  const iyzico = createDirect3dsClient({apiKey,secret,fetcher,mode:storefront ? 'storefront' : 'pilot'});
   const callback = await iyzico.verifyCallback(form,attempt,direct.provider_payment_id);
   if (!callback) return plain(400,'Banka doğrulaması tamamlanmadı. Sipariş durumunu kontrol edin.');
-  if (direct.state === 'paid') return plain(200,'20,00 TL ödemeniz doğrulandı.');
+  if (direct.state === 'paid') return plain(200,'Ödemeniz doğrulandı.');
   const claimed = direct.state === 'awaiting' &&
     await patch(path+'&state=eq.awaiting',{state:'authorizing'});
   const result = claimed ? await iyzico.authorize(attempt,callback) :
@@ -29,5 +33,5 @@ export async function completeDirectPilot({body, apiKey, secret, storage, patch,
   });
   if (!['paid','already_paid'].includes(outcome)) return plain(409,'Ödeme inceleniyor. Yeniden ödeme yapmayın.');
   await patch(path+'&state=eq.authorizing',{state:'paid'});
-  return plain(200,'20,00 TL ödemeniz doğrulandı.');
+  return plain(200,'Ödemeniz doğrulandı.');
 }

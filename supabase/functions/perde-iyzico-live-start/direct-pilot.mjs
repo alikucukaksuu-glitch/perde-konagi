@@ -17,23 +17,34 @@ export function directCard(value) {
   return {cardHolderName:cardHolderName.trim(), cardNumber, expireMonth, expireYear, cvc, registerCard:0};
 }
 
-export async function initializeDirectPilot({apiKey, secret, backend, reply, order, payload, card, project}) {
+export async function initializeDirectPayment({apiKey, secret, backend, reply, order, payload, card, project, storefrontQuote}) {
   const id = order.transaction_id;
+  const mode = storefrontQuote ? 'storefront' : 'pilot';
+  const attempt = {...directAttempt(id, order.order_id), ...storefrontQuote};
   const claim = await backend(directSessionTable + '?on_conflict=transaction_id', {
     method:'POST', headers:{Prefer:'resolution=ignore-duplicates,return=representation'},
-    body:JSON.stringify({transaction_id:id})
+    body:JSON.stringify({transaction_id:id,
+      ...(storefrontQuote ? {checkout_mode:mode,base_cents:attempt.baseCents,paid_cents:attempt.paidCents,
+        installment_count:attempt.installments} : {})})
   });
   if (!claim.ok) return reply(502,{error:'payment_session_failed'});
   if ((await claim.json()).length !== 1) return reply(409,{error:'payment_initialization_pending'});
-  const iyzico = createDirect3dsClient({apiKey,secret});
+  if (storefrontQuote) {
+    const plan = await backend('shop_iyzico_checkout_sessions?on_conflict=transaction_id',{
+      method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},
+      body:JSON.stringify({transaction_id:id,installment_totals_cents:{[attempt.installments]:attempt.paidCents}})
+    });
+    if (!plan.ok || (await plan.json()).length !== 1) return reply(409,{error:'payment_initialization_pending'});
+  }
+  const iyzico = createDirect3dsClient({apiKey,secret,mode});
   const checkout = {...payload, paymentChannel:'WEB', callbackUrl:project+'/functions/v1/perde-iyzico-live-callback?direct_pilot=1'};
   delete checkout.enabledInstallments;
-  const payment = await iyzico.initialize(directAttempt(id, order.order_id), checkout, card);
+  const payment = await iyzico.initialize(attempt, checkout, card);
   if (!payment) return reply(502,{error:'payment_session_failed'});
   const write = await backend(directSessionTable+'?transaction_id=eq.'+encodeURIComponent(id)+'&state=eq.initializing',{
     method:'PATCH',headers:{Prefer:'return=representation'},
     body:JSON.stringify({state:'awaiting',provider_payment_id:payment.paymentId})
   });
   if (!write.ok || (await write.json()).length !== 1) return reply(502,{error:'payment_session_failed'});
-  return reply(200,{challenge:payment.challenge,amountCents:2000,currency:'TRY',installments:1});
+  return reply(200,{challenge:payment.challenge,orderId:order.order_id,amountCents:attempt.paidCents,currency:'TRY',installments:attempt.installments});
 }
