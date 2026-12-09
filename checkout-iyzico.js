@@ -1,4 +1,4 @@
-import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-details.mjs';
+import {checkoutLine} from './supabase/functions/perde-iyzico-live-start/item-details.mjs?v=zebra-trim-20261209';
 import {termsVersion as testTerms} from './supabase/functions/perde-iyzico-live-start/terms.js';
 import {checkoutSummary, preparePaymentScreen, sandboxReceipt} from './site-ici-odeme.mjs?v=siparis-onayi-1';
 import {maintenanceCheckoutMode} from './checkout-maintenance.mjs';
