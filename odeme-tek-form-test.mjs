@@ -194,6 +194,10 @@ async function init() {
   preview.querySelector('.pk-card-faces').prepend(front);
   part('fields').replaceWith(clone('card-fields'));part('tools').replaceChildren();
   const pay=part('pay');pay.type='submit';pay.setAttribute('form','card-form');
+  pay.disabled=true;
+  part('products').hidden=true;
+  for(const key of ['subtotal','shipping','total'])part(key).textContent='—';
+  feedback('Sepet tutarı doğrulanıyor…');
   cart=readCart();coupon=cart[0]===sample?'':localStorage.getItem('pkCouponCode') || '';
   if (storefront) {
     if (!cart.length) {location.replace('sepet.html');return;}
@@ -213,10 +217,11 @@ async function init() {
   try {
     const quote=await request(base+'/functions/v1/qnbpay-cart-quote',cartBody());
     summary=checkoutSummary({result:quote,cart});showSummary(summary);
+    part('products').hidden=false;pay.disabled=false;feedback('');
     if(fixtureId()) await loadPlans();
   } catch(e){
     if (storefront) throw e;
-    part('total-label').textContent='Örnek sepet toplamı';feedback(e.message);
+    part('total-label').textContent='Sepet doğrulanamadı';feedback(e.message);
   }
   return true;
 }
