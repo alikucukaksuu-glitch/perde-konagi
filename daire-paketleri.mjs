@@ -10,6 +10,7 @@ async function rpc(name,args){
  if(!response.ok)throw Error('Fiyat doğrulanamadı.');
  return response.json();
 }
+let roomFilter='';
 const rooms=['Salon','Yatak Odası','Çocuk Odası','Misafir Odası','Oturma Odası','Mutfak','Çalışma Odası','Diğer'];
 const groups=[['tul','Tül','tulle_count'],['guneslik','Güneşlik','shade_count'],['fon','Fon','drape_count']];
 const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n};
@@ -76,10 +77,21 @@ function refresh(){quoteSummary();const count=lines.filter(l=>l.slug&&l.width>0&
 async function read(path){const r=await fetch(base+path,{headers:apiHeaders()});if(!r.ok)throw Error();return r.json()}
 function field(parent,title,input){const l=el('label',title);l.append(input);parent.append(l);return input}
 function select(options,value){const s=el('select');for(const [id,name] of options)s.add(new Option(name,id));s.value=value;return s}
-function edit(p,products){active=p;let saved;try{saved=JSON.parse(localStorage.getItem('pk-apartment-draft-'+p.id))}catch{}lines=Array.isArray(saved)?saved:groups.flatMap(([category,,key])=>Array.from({length:p[key]},(_,i)=>({category,room:rooms[i%rooms.length],slug:'',width:'',height:''})));$('editor').hidden=false;$('summary').textContent=p.layout+' '+p.title+' · %'+p.discount_percent;$('rooms').replaceChildren();
-for(const [category,title] of groups){const group=el('section');group.append(el('h3',title+' perdeler'));for(const item of lines.filter(l=>l.category===category)){const f=el('fieldset');f.append(el('legend',title));const room=field(f,'Oda / pencere',el('input'));room.value=item.room;room.setAttribute('list','room-options');const model=field(f,'Model',select([['','Model seçin'],...products.filter(x=>x.collection===category&&(!p.allowed_slugs.length||p.allowed_slugs.includes(x.slug))).map(x=>[x.slug,x.title])],item.slug));item.slug=model.value;for(const [prop,name] of [['width','En (cm)'],['height','Boy (cm)']]){const input=field(f,name,el('input'));input.type='number';input.min='1';input.value=item[prop];input.oninput=()=>{item[prop]=input.value;persist();refresh()}}
-room.oninput=()=>{item.room=room.value;persist();refresh()};model.onchange=()=>{item.slug=model.value;delete item.pleat;delete item.sewing;delete item.selections;delete item.secondWidth;persist();edit(p,products)};customize(f,item);const remove=el('button','Kaldır');remove.onclick=()=>{lines.splice(lines.indexOf(item),1);persist();edit(p,products)};f.append(remove);group.append(f)}const copy=el('button',category==='guneslik'?'Tül ölçülerini kullan':'İlk perdenin ölçüsünü hepsine uygula');copy.onclick=()=>{const first=lines.find(x=>x.category===category);for(const l of lines.filter(x=>x.category===category)){const other=category==='guneslik'?lines.find(x=>x.category==='tul'&&x.room===l.room):first;if(other?.width&&other?.height){l.width=other.width;l.height=other.height}}persist();edit(p,products)};group.append(copy);
-const add=el('button','+ '+title+' ekle');add.onclick=()=>{lines.push({category,room:'Salon',width:'',height:'',slug:''});persist();edit(p,products)};group.append(add);$('rooms').append(group)}refresh()}
+function edit(p,products){if(active?.id!==p.id)roomFilter='';active=p;document.querySelectorAll('.card').forEach(card=>card.classList.toggle('selected',card.dataset.id===p.id));let saved;try{saved=JSON.parse(localStorage.getItem('pk-apartment-draft-'+p.id))}catch{}lines=Array.isArray(saved)?saved:groups.flatMap(([category,,key])=>Array.from({length:p[key]},(_,i)=>({category,room:rooms[i%rooms.length],slug:'',width:'',height:''})));$('editor').hidden=false;$('summary').textContent=p.layout+' '+p.title+' · %'+p.discount_percent;$('rooms').replaceChildren();
+ const filters=$('filters');filters.replaceChildren();
+ if(!lines.some(l=>l.room===roomFilter))roomFilter='';
+ for(const name of ['',...new Set(lines.map(l=>l.room).filter(Boolean))]){
+ const button=el('button',name||'Tüm odalar');button.type='button';button.setAttribute('aria-pressed',String(name===roomFilter));button.onclick=()=>{roomFilter=name;edit(p,products)};filters.append(button)}
+ $('composition').textContent=p.tulle_count+' tül  ·  '+p.shade_count+' güneşlik  ·  '+p.drape_count+' fon';
+for(const [category,title] of groups){const group=el('section');group.className='product-group';const head=el('div');head.className='group-head';head.append(el('h3',category==='guneslik'?'Güneşlikler':title+' perdeler'));group.append(head);const grid=el('div');grid.className='product-grid';group.append(grid);for(const item of lines.filter(l=>l.category===category&&(!roomFilter||l.room===roomFilter))){const f=el('fieldset');const room=field(f,'Oda / pencere',el('input'));room.value=item.room;room.setAttribute('list','room-options');const model=field(f,'Model',select([['','Model seçin'],...products.filter(x=>x.collection===category&&(!p.allowed_slugs.length||p.allowed_slugs.includes(x.slug))).map(x=>[x.slug,x.title])],item.slug));item.slug=model.value;
+ const thumb=el('button');thumb.type='button';thumb.className='model-pick';
+ const chosen=products.find(x=>x.slug===item.slug);
+ thumb.append(el('span',chosen?.title||title+' modeli seç'),el('b','›'));
+ model.parentElement.hidden=true;f.append(thumb);
+ thumb.onclick=()=>pickModel(title,products.filter(x=>x.collection===category&&(!p.allowed_slugs.length||p.allowed_slugs.includes(x.slug))),slug=>{model.value=slug;model.onchange()});
+ for(const [prop,name] of [['width','En (cm)'],['height','Boy (cm)']]){const input=field(f,name,el('input'));input.type='number';input.placeholder=prop==='width'?'Örn. 200':'Örn. 250';input.min='1';input.value=item[prop];input.oninput=()=>{item[prop]=input.value;persist();refresh()}}
+room.oninput=()=>{item.room=room.value;persist();refresh()};room.onchange=()=>{if(roomFilter)roomFilter=item.room;edit(p,products)};model.onchange=()=>{item.slug=model.value;delete item.pleat;delete item.sewing;delete item.selections;delete item.secondWidth;persist();edit(p,products)};customize(f,item);const remove=el('button','Kaldır');remove.onclick=()=>{lines.splice(lines.indexOf(item),1);persist();edit(p,products)};remove.className='remove';f.append(remove);grid.append(f)}const copy=el('button',category==='guneslik'?'Tül ölçülerini kullan':'İlk perdenin ölçüsünü hepsine uygula');copy.onclick=()=>{const first=lines.find(x=>x.category===category);for(const l of lines.filter(x=>x.category===category)){const other=category==='guneslik'?lines.find(x=>x.category==='tul'&&x.room===l.room):first;if(other?.width&&other?.height){l.width=other.width;l.height=other.height}}persist();edit(p,products)};group.append(copy);
+const add=el('button','+ '+title+' ekle');add.onclick=()=>{lines.push({category,room:roomFilter||'Salon',width:'',height:'',slug:''});persist();edit(p,products)};head.append(add);$('rooms').append(group)}refresh()}
 async function start(){
  if(preview){
   const client=window.supabase.createClient('https://rwylhxrtggsicieuyjrm.supabase.co',key);
@@ -89,19 +101,30 @@ async function start(){
   if(!['owner','admin'].includes(data?.role)){$('status').textContent='Bu önizleme için yönetici yetkisi gerekiyor.';return}
   accessToken=session.access_token;$('status').textContent='Yönetici önizlemesi · Sipariş alımı kapalı';
  }
- const [packs,products,details,tulles]=await Promise.all([read('shop_apartment_packages?'+(preview?'':'active=eq.true&')+'select=*&order=display_order'),read('shop_products?is_active=eq.true&visibility=eq.published&select=slug,title,collection'),read('shop_product_details?display_status=eq.published&select=slug,stock_qty,image_paths,measurement_options'),read('tul_product_config?select=slug,pleats,sewings')]);catalogDetails=new Map(details.map(x=>[x.slug,x]));tulleDetails=new Map(tulles.map(x=>[x.slug,x]));const sale=new Set(details.filter(d=>d.stock_qty===null||d.stock_qty>0).map(d=>d.slug));const list=el('datalist');list.id='room-options';rooms.forEach(x=>list.append(new Option(x,x)));document.body.append(list);for(const p of packs){const c=el('article');c.className='card'+(p.recommended?' recommended':'');if(p.recommended){const badge=el('span','Önerilen Paket');badge.className='badge';c.append(badge)}c.append(el('strong',p.layout),el('h2',p.title),el('p',p.tulle_count+' tül · '+p.shade_count+' güneşlik · '+p.drape_count+' fon'),el('p','%'+p.discount_percent+' paket indirimi'));const starting=el('p','Başlangıç fiyatı hesaplanıyor…');
- c.append(starting);
+ const [packs,products,details,tulles]=await Promise.all([read('shop_apartment_packages?'+(preview?'':'active=eq.true&')+'select=*&order=display_order'),read('shop_products?is_active=eq.true&visibility=eq.published&select=slug,title,collection'),read('shop_product_details?display_status=eq.published&select=slug,stock_qty,image_paths,measurement_options'),read('tul_product_config?select=slug,pleats,sewings')]);catalogDetails=new Map(details.map(x=>[x.slug,x]));tulleDetails=new Map(tulles.map(x=>[x.slug,x]));const sale=new Set(details.filter(d=>d.stock_qty===null||d.stock_qty>0).map(d=>d.slug));const list=el('datalist');list.id='room-options';rooms.forEach(x=>list.append(new Option(x,x)));document.body.append(list);for(const p of packs){const c=el('article');c.dataset.id=p.id;c.className='card'+(p.recommended?' recommended':'');if(p.recommended){const badge=el('span','Önerilen Paket');badge.className='badge';c.append(badge)}c.append(el('strong',p.layout),el('h2',p.title),el('p',p.tulle_count+' tül · '+p.shade_count+' güneşlik · '+p.drape_count+' fon'),el('p','%'+p.discount_percent+' paket indirimi'));const starting=el('p','Başlangıç fiyatı hesaplanıyor…');
+ starting.className='starting';c.append(starting);
  const button=el('button','Paketi Oluştur');
  button.disabled=true;
  rpc('shop_apartment_starting_quote',{p_package:p.id}).then(quote=>{
   if(!quote){starting.textContent='Bu içerik için uygun model bulunamadı.';return}
-  starting.textContent='Başlangıç fiyatı '+money.format(quote.total);
+  starting.replaceChildren(el('small','Başlangıç fiyatı'),el('b',money.format(quote.total)));
   button.disabled=false;
  }).catch(()=>{starting.textContent='Başlangıç fiyatı doğrulanamadı.'});
  button.onclick=()=>{cloudDraft=null;oldPrice=null;edit(p,products.filter(x=>sale.has(x.slug)));$('editor').scrollIntoView({block:'start'})};c.append(button);$('packages').append(c)}const query=new URLSearchParams(location.search),draftId=query.get('taslak');
  if(draftId){const db=window.supabase.createClient('https://rwylhxrtggsicieuyjrm.supabase.co',key);const {data,error}=await db.from('shop_apartment_drafts').select('id,package_id,selections').eq('id',draftId).single();if(error)throw error;const target=packs.find(p=>p.id===data.package_id);if(!target)throw Error('Paket satışa kapalı');cloudDraft=data.id;oldPrice=data.selections[0]?.savedPackageTotal;localStorage.setItem('pk-apartment-draft-'+target.id,JSON.stringify(data.selections));edit(target,products.filter(x=>sale.has(x.slug)))}
  else if(query.get('paket')){const target=packs.find(p=>p.id===query.get('paket'));if(target)edit(target,products.filter(x=>sale.has(x.slug)))}
+ if(!draftId&&!query.get('paket')&&packs.length){const first=packs.find(p=>p.recommended)||packs[0];edit(first,products.filter(x=>sale.has(x.slug)))}
  if(!packs.length)$('status').textContent='Şu anda satışa açık daire paketi bulunmuyor.'}
 $('save').onclick=async()=>{persist();const msg=$('status');msg.textContent='Paket taslağınız bu cihazda kaydedildi.';
  try{const db=window.supabase.createClient('https://rwylhxrtggsicieuyjrm.supabase.co',key);const {data:{user}}=await db.auth.getUser();if(!user)return;
  const payload={package_id:active.id,selections:lines.map((l,i)=>i===0?{...l,savedPackageTotal:lastVerified?.items_total??null}:l),saved_at:new Date().toISOString()};const table=db.from('shop_apartment_drafts');const {data,error}=await(cloudDraft?table.update(payload).eq('id',cloudDraft):table.insert(payload)).select('id').single();if(error)throw error;cloudDraft=data.id;msg.textContent='Taslağınız hesabınıza kaydedildi.'}catch{msg.textContent='Bu cihazdaki taslak kaydedildi. Hesaba kaydetmek için tekrar deneyin.'}};start().catch(()=>{$('status').textContent='Paket bilgileri yüklenemedi. Lütfen tekrar deneyin.'});
+function pickModel(title,models,choose){
+ const dialog=el('dialog');dialog.className='picker';
+ const top=el('div');top.className='group-head';top.append(el('h2',title+' modeli seç'));
+ const close=el('button','Kapat');close.onclick=()=>dialog.close();top.append(close);dialog.append(top);
+ const search=el('input');search.type='search';search.placeholder='Model ara';search.setAttribute('aria-label','Model ara');dialog.append(search);
+ const list=el('div');list.className='model-list';dialog.append(list);
+ function draw(){list.replaceChildren();for(const m of models.filter(x=>x.title.toLocaleLowerCase('tr').includes(search.value.toLocaleLowerCase('tr')))){
+ const b=el('button');const path=catalogDetails.get(m.slug)?.image_paths?.[0];if(path){const img=el('img');img.src='https://rwylhxrtggsicieuyjrm.supabase.co/storage/v1/object/public/product-images/'+path.split('/').map(encodeURIComponent).join('/');img.alt='';b.append(img)}b.append(el('strong',m.title));b.onclick=()=>{dialog.close();choose(m.slug)};list.append(b)}if(!list.children.length)list.append(el('p','Eşleşen model bulunamadı.'))}
+ search.oninput=draw;draw();document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
+}
