@@ -53,7 +53,7 @@ function renderVariantChoices(d){
   if(!group?.label||!Array.isArray(group.values)||!group.values.length)continue;
   const name=document.createElement('p');name.style.cssText='font-size:12px;font-weight:700;margin:12px 0 6px';name.textContent=group.label;wrapper.append(name);
   const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;flex-wrap:wrap;';
-  group.values.forEach((v,i)=>{const label=document.createElement('label');label.style.cssText='border:1px solid #dfceb9;background:white;border-radius:7px;padding:8px 10px;font-size:12px;cursor:pointer;';const radio=document.createElement('input');radio.type='radio';radio.name='pk-variant-'+group.label;radio.dataset.label=group.label;radio.value=v;radio.checked=i===0;radio.addEventListener('change',selected);label.append(radio,document.createTextNode(' '+v));row.append(label)});wrapper.append(row);
+  group.values.forEach((v,i)=>{const label=document.createElement('label');label.style.cssText='border:1px solid #dfceb9;background:white;border-radius:7px;padding:8px 10px;font-size:12px;cursor:pointer;';const radio=document.createElement('input');radio.type='radio';radio.name='pk-variant-'+group.label;radio.dataset.label=group.label;radio.value=v;radio.checked=i===0;radio.addEventListener('change',()=>{selected();window.calc?.()});label.append(radio,document.createTextNode(' '+v));row.append(label)});wrapper.append(row);
  }
  breakdown.after(wrapper);selected();
 }
@@ -102,6 +102,7 @@ function showProduct(p,d,campaigns=[]){
    if(main)main.style.display='';
  }
  window.pkMeasureBounds=d?.measurement_options||{};
+ window.PKPrice.stockLimit(d?.stock_qty);
  const dimensions=[['en','min_width','max_width'],['boy','min_height','max_height']];
  for(const [id,minName,maxName] of dimensions){const input=document.getElementById(id);if(input){input.min=window.pkMeasureBounds[minName]??50;input.max=window.pkMeasureBounds[maxName]??280}}
  window.pkCatalogPricePerSqm=value;window.pkCatalogActive=p.is_active===true;window.pkCatalogValidated=p.is_active===true;
@@ -110,7 +111,8 @@ function showProduct(p,d,campaigns=[]){
  if(window.pkHasActiveCampaign){
   const button=document.getElementById('add-cart'),box=document.getElementById('breakdown');
   if(button){button.disabled=true;button.textContent='İndirimli fiyat doğrulanıyor…'}
-  if(box)box.hidden=true;
+
+
  }
 }
 function adjustStatic(cards,bySlug,byDetails){

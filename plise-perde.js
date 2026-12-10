@@ -48,8 +48,8 @@ function render(){const fabric=$('pp-fabrics'),profile=$('pp-profiles'),surface=
  mounting.replaceChildren(...mountings.map((m,i)=>card(m,'mounting',m,['⚙','✋','🔩'][i],i===0?'Ücretsiz':i===1?(config?.adhesive_fee==null?'Fiyat teyidi gerekli':'+'+money(config.adhesive_fee)+' / m²'):(config?.combined_fee==null?'Fiyat teyidi gerekli':'+'+money(config.combined_fee)+' / m²'))));
  const color=colors.find(x=>x[0]===selected.fabric)?.[1]||'#eee2c6';document.querySelector('.pp-curtain').style.background='repeating-linear-gradient(180deg,'+color+' 0px,color-mix(in srgb,'+color+',#333 13%) 9px,'+color+' 11px,color-mix(in srgb,'+color+',#fff 13%) 22px,color-mix(in srgb,'+color+',#333 19%) 24px)';
 }
-function update(){clearTimeout(priceTimer);const current=++version;price=null;$('pp-add').disabled=true;$('pp-add').textContent='🛒 Sepete Ekle';$('pp-total').textContent='—';const reason=validation();if(reason){$('pp-summary').textContent=reason;note('');return}if(!sb||!config||!currentProduct){$('pp-summary').textContent='Fiyat bağlantısı kurulamadı. Sayfayı yenileyin.';return}
- $('pp-summary').textContent='Güncel fiyat sunucuda hesaplanıyor…';priceTimer=setTimeout(async()=>{const {data,error}=await sb.rpc('plise_quote_product',optionParams());if(current!==version)return;if(error||!data){$('pp-summary').textContent='Fiyat alınamadı. Lütfen tekrar deneyin.';note(error?.message||'Fiyat servisi yanıt vermiyor.');return}price=data;$('pp-total').textContent=money(data.unit_total);$('pp-add').textContent='🛒 Sepete Ekle · '+money(data.unit_total);$('pp-summary').textContent=selected.fabric+' plise · '+fmt(data.width_cm)+' × '+fmt(data.height_cm)+' cm · '+fmt(data.billed_sqm)+' m² üzerinden hesaplandı.';$('pp-add').disabled=false;note('')},320)}
+function update(){clearTimeout(priceTimer);const current=++version;price=null;$('pp-add').disabled=true;$('pp-add').textContent='🛒 Sepete Ekle';window.PKPrice.show({},null);if(!window.PKPrice.quantity()){$('pp-summary').textContent='Geçerli bir adet giriniz.';return}const reason=validation();if(reason){$('pp-summary').textContent=reason;note('');return}if(!sb||!config||!currentProduct){$('pp-summary').textContent='Fiyat bağlantısı kurulamadı. Sayfayı yenileyin.';return}
+ $('pp-summary').textContent='Güncel fiyat sunucuda hesaplanıyor…';priceTimer=setTimeout(async()=>{const {data,error}=await sb.rpc('plise_quote_product',optionParams());if(current!==version)return;if(error||!data){$('pp-summary').textContent='Fiyat alınamadı. Lütfen tekrar deneyin.';note(error?.message||'Fiyat servisi yanıt vermiyor.');return}price=data;window.PKPrice.show(optionParams(),data.unit_total);$('pp-summary').textContent='';$('pp-add').disabled=false;note('')},320)}
 function paintProduct(p,d,c){
  currentProduct=p;detail=d;config=c;
  if(!Array.isArray(c?.fabrics)||!c.fabrics.length||!Array.isArray(c?.profiles)||!c.profiles.length||
@@ -66,7 +66,7 @@ function paintProduct(p,d,c){
  };
  $('pp-title').textContent=p.title;
  $('pp-breadcrumb-title').textContent=p.title;
- $('pp-sqm-price').textContent=money(p.price_per_sqm);
+ window.PKPrice.stockLimit(d.stock_qty);$('pp-sqm-price').textContent=window.PKPrice.money(p.price_per_sqm);
  document.title=p.title+' | Perde Konağı';
  document.querySelector('.pp-sub').textContent=d.short_description||'Modern, şık ve fonksiyonel çözümler';
  const m=d.measurement_options||{};
@@ -95,7 +95,7 @@ async function init(){
   $('pp-list-box').hidden=true;
   const cached=readCachedProduct();
   const instant=cached|| (slug===royalSnapshot.product.slug?royalSnapshot:null);
-  if(instant)paintProduct(instant.product,instant.details,instant.config);
+  if(instant){paintProduct(instant.product,instant.details,instant.config);$('pp-sqm-price').textContent='—';}
   try{
    const [pr,dr,cr]=await Promise.all([
     sb.from('shop_products').select('slug,title,price_per_sqm,is_active,visibility').eq('slug',slug).eq('collection','plise').eq('is_active',true).eq('visibility','published').single(),
@@ -136,14 +136,15 @@ async function init(){
   $('pp-product-message').textContent=listing.childElementCount?'':'Şu anda listelenecek plise perde bulunmuyor.';
  }catch(e){$('pp-product-message').textContent='Ürünler yüklenemedi: '+e.message}
 }
-['pp-width','pp-height'].forEach(id=>$(id).addEventListener('input',update));
+['pp-width','pp-height','pk-quantity'].forEach(id=>$(id).addEventListener('input',update));
 $('pp-search').addEventListener('input',render);
 $('pp-note').addEventListener('input',e=>$('pp-note-count').textContent=e.target.value.length+' / 250');
 $('pp-form').addEventListener('submit',e=>e.preventDefault());
-$('pp-add').addEventListener('click',async()=>{if(busy||!sb)return;const problem=validation();if(problem){note(problem);return}
+$('pp-add').addEventListener('click',async()=>{if(busy||!price||!sb||!window.PKPrice.quantity())return;const problem=validation();if(problem){note(problem);return}
+ const selectionVersion=version;
  busy=true;$('pp-add').disabled=true;note('Ürün fiyatı doğrulanıyor…');
- try{const params=optionParams();const {data,error}=await sb.rpc('plise_quote_product',params);if(error||!data)throw error||Error('Fiyat doğrulanamadı');const key='perdeKonagiCartV1';const items=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(items)||items.length>=50)throw Error('Sepet dolu ya da erişilemiyor.');
- items.push({id:crypto.randomUUID(),type:'plise',options:params,quote:data,quantity:1,productImage:detail?.image_paths?.[0]?photo(detail.image_paths[0]):'plise-product.svg',orderNote:$('pp-note').value.trim(),added_at:new Date().toISOString()});
+ try{const params=optionParams();const {data,error}=await sb.rpc('plise_quote_product',params);if(selectionVersion!==version)return;if(error||!data)throw error||Error('Fiyat doğrulanamadı');const key='perdeKonagiCartV1';const items=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(items)||items.length>=50)throw Error('Sepet dolu ya da erişilemiyor.');
+ items.push({id:crypto.randomUUID(),type:'plise',options:params,quote:data,quantity:window.PKPrice.quantity(),productImage:detail?.image_paths?.[0]?photo(detail.image_paths[0]):'plise-product.svg',orderNote:$('pp-note').value.trim(),added_at:new Date().toISOString()});
  localStorage.setItem(key,JSON.stringify(items));$('pp-cart-badge').textContent=String(items.reduce((n,a)=>n+Number(a.quantity||0),0));note('✓ Plise perde sepetinize eklendi. Sepetim bağlantısından kontrol edebilirsiniz.');
  }catch(e){note('Sepete eklenemedi: '+e.message)}finally{busy=false;update()}});
 try{const x=JSON.parse(localStorage.getItem('perdeKonagiCartV1')||'[]');if(Array.isArray(x))$('pp-cart-badge').textContent=String(x.reduce((n,a)=>n+Number(a.quantity||0),0))}catch(_){}

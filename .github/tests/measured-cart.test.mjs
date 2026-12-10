@@ -28,6 +28,7 @@ async function productPage(file, prefix, stock = 1) {
     return nodes.get(id);
   };
   const get = name => node(prefix + '-' + name);
+  node('pk-quantity').value = '1';
   get('width').value = '100';
   get('height').value = '200';
   const client = {
@@ -35,8 +36,9 @@ async function productPage(file, prefix, stock = 1) {
     rpc(name, options) { return new Promise(done => pending.push({options, done})); }
   };
   const script = await readFile(new URL('../../' + file, import.meta.url), 'utf8');
-  vm.runInNewContext(script, {
-    document: {getElementById: node, createElement: element, querySelectorAll: () => []},
+  const priceScript = await readFile(new URL('../../product-price.js', import.meta.url), 'utf8');
+  vm.runInNewContext(priceScript + '\n' + script, {
+    document: {getElementById: node, createElement: element, querySelectorAll: () => [], querySelector: selector => selector === '[data-pk-amount]' ? get('total') : null},
     location: {search: '?slug=ornek-urun'}, window: {supabase: {createClient: () => client}},
     crypto: {randomUUID: () => 'satir-1'}, URLSearchParams,
     localStorage: {getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)},

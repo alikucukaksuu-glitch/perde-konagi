@@ -3,10 +3,9 @@ const category=root.dataset.collection;
 const sb=window.supabase.createClient('https://rwylhxrtggsicieuyjrm.supabase.co','sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA');
 const slug=new URLSearchParams(location.search).get('slug');
 const status=root.querySelector('[role=status]');
-const money=value=>value.toLocaleString('tr-TR',{style:'currency',currency:'TRY'});
 const node=(tag,text)=>{const el=document.createElement(tag);el.textContent=text||'';return el};
 async function load(){
- const {data:products,error}=await sb.from('shop_products').select('slug,title').eq('collection',category).eq('visibility','published').eq('is_active',true).order('title');
+ const {data:products,error}=await sb.from('shop_products').select('slug,title,price_per_sqm').eq('collection',category).eq('visibility','published').eq('is_active',true).order('title');
  if(error)throw error;
  if(!products.length){status.textContent='Bu kategoride henüz satışa açık ürün bulunmuyor.';return;}
  const details=await sb.from('shop_product_details').select('slug,short_description,measurement_options,image_paths,stock_qty').in('slug',products.map(p=>p.slug)).eq('display_status','published');
@@ -37,6 +36,11 @@ async function load(){
  root.querySelector('h1').textContent=p.title;
  if(!cfg||d.stock_qty===0||(category==='fon'&&cfg.method!=='wide'))throw Error('Bu ürün şu anda siparişe kapalı.');
  const form=node('form');form.className='collection-options';root.append(form);
+ const unit=node('div');unit.className='pk-unit-price';
+ const saleUnit=category==='aksesuar'?(cfg.unit||'adet'):'metre';
+ unit.append(node('strong',window.PKPrice.money(p.price_per_sqm)),node('small',' / '+saleUnit));
+ form.append(unit);
+ form.insertAdjacentHTML('beforeend','<div class="pk-price-card" aria-live="polite" aria-atomic="true"><div><span class="pk-price-label">Toplam Tutar</span><small id="pk-entered-size"></small></div><strong id="pk-total" data-pk-amount>—</strong></div>');
  function field(label,key,control){
   const wrap=node('label',label);control.name=key;wrap.append(control);form.append(wrap);return control;
  }
@@ -56,10 +60,10 @@ async function load(){
  const selections=[];
  for(const [label,choices] of Object.entries(cfg.choices||{}))selections.push([label,select(label,'selection'+selections.length,Object.keys(choices))]);
  const quantity=number('Adet','quantity',cfg.min_qty||1,Math.min(d.stock_qty??20,20),1);
- const price=node('output'),add=node('button','Sepete ekle');form.append(price,add);add.disabled=true;
+ const add=node('button','Sepete Ekle');form.append(add);add.disabled=true;
  let generation=0,latest;
  async function update(){
-  const seq=++generation;latest=null;add.disabled=true;price.textContent='';status.textContent='';
+  const seq=++generation;latest=null;add.disabled=true;window.PKPrice.show({},null,0);status.textContent='';
   if(!form.checkValidity()){const invalid=Array.from(form.elements).find(input=>input.validity&&!input.validity.valid);
    status.style.color='#9d2525';status.textContent=invalid?invalid.closest('label').firstChild.textContent.trim()+' · '+invalid.min+'–'+invalid.max+' aralığında, '+invalid.step+' adımla girin.':'Ölçü veya adet geçersiz.';return;}
   const opts={p_slug:slug,p_selections:Object.fromEntries(selections.map(([k,v])=>[k,v.value]))};
@@ -69,7 +73,7 @@ async function load(){
    const {data,error}=await sb.rpc('shop_collection_quote',{p_slug:slug,p_collection:category,p_options:opts,p_quantity:count});
    if(seq!==generation)return;if(error)throw error;
    latest={id:crypto.randomUUID(),type:category,options:opts,quantity:count,quote:data};
-   price.textContent=money(data.unit_total*count);add.disabled=false;
+   window.PKPrice.show(opts,data.unit_total,count);add.disabled=false;
   }catch(e){if(seq===generation)status.textContent=e.message;}
  }
  form.addEventListener('input',update);

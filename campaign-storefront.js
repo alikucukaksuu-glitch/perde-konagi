@@ -90,8 +90,8 @@ function updateProduct(){
  if(unit&&off>0&&c.discount_type!=='fixed'){
   const suffix=c.discount_type==='fixed'?' (1 m² örneği)':'';
   unit.innerHTML='';
-  const old=document.createElement('s');old.className='pk-campaign-original';old.textContent=money(price);
-  const amount=document.createElement('strong');amount.textContent=money(price-off);
+  const old=document.createElement('s');old.className='pk-campaign-original';old.textContent=window.PKPrice.money(price);
+  const amount=document.createElement('strong');amount.textContent=window.PKPrice.money(price-off);
   const small=document.createElement('small');small.textContent=' / m²'+suffix;
   unit.append(old,document.createTextNode(' '),amount,small);
  }

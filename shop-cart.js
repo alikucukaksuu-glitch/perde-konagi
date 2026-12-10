@@ -30,11 +30,12 @@ function quote(p){
 function reference(p){return JSON.stringify([p,window.pkVariantSelections||{}]);}
 function redraw(){
  const btn=document.getElementById('add-cart'),box=document.getElementById('breakdown'),msg=document.getElementById('measure-message');
- const seq=++generation,p=selection(),bounds=window.pkMeasureBounds||{};
- clearTimeout(pending);verified=null;btn.disabled=true;box.hidden=true;
+ const seq=++generation,p=selection(),count=window.PKPrice.quantity(),bounds=window.pkMeasureBounds||{};
+ clearTimeout(pending);verified=null;btn.disabled=true;box.hidden=false;window.PKPrice.show(p,null,count);
  for(const id of ['pipe-warning','foot-warning'])document.getElementById(id).hidden=true;
  if(!window.pkCatalogValidated){btn.textContent=window.pkCatalogActive===false?'Satışa kapalı':'Fiyat bilgisi yükleniyor…';return;}
  const issues=[];
+ if(!count)issues.push('Geçerli bir adet giriniz.');
  for(const [name,value,min,max] of [['En',p.p_width_cm,bounds.min_width??50,bounds.max_width??280],['Boy',p.p_height_cm,bounds.min_height??50,bounds.max_height??280]]){
   if(!Number.isInteger(value)||value<min||value>max)issues.push(name+' '+min+'–'+max+' cm arasında tam sayı olmalıdır.');
  }
@@ -44,43 +45,33 @@ function redraw(){
   try{
    const {data:q,error}=await quote(p);if(seq!==generation)return;
    if(error||!q)throw Error(error?.message||'Fiyat alınamadı.');
-   box.replaceChildren();
-   function row(label,value,total=false){
-    const div=document.createElement('div');div.className=total?'break-total':'break-row';
-    const k=document.createElement(total?'b':'span'),v=k.cloneNode();k.textContent=label;v.textContent=value;div.append(k,v);box.append(div);
-   }
-   row('Üretim ölçüsü',p.p_width_cm+' × '+p.p_height_cm+' cm');
-   row('Fiyatlandırma ölçüsü',q.billed_width_cm+' × '+q.billed_height_cm+' cm');
-   row(Number(q.sqm).toLocaleString('tr-TR')+' m² perde',money(q.base));
-   for(const [key,name] of [['chain_fee','Zincir'],['pipe_fee','Boru'],['cassette_fee','Kasa'],['etek_dilim_fee','Etek dilim'],['etek_isleme_fee','Etek işleme'],['boncuk_fee','Boncuk']]){
-    if(Number(q[key]))row(name,money(q[key]));
-   }
-   if(Number(q.discount_amount)>0)row('Kampanya indirimi','−'+money(q.discount_amount));
-   row('Toplam fiyat',money(q.unit_total),true);box.hidden=false;verified=reference(p);
+   window.PKPrice.show(p,q.unit_total,count);
+   verified=reference(p);
    const large=p.p_width_cm*p.p_height_cm>40000;
    document.getElementById('pipe-warning').hidden=!large||p.p_boru==='jumbo';
    document.getElementById('foot-warning').hidden=!large||p.p_ayak==='metal';
-   btn.textContent=money(q.unit_total)+' — Sepete Ekle';btn.disabled=saving;
+   btn.textContent='Sepete Ekle';btn.disabled=saving;
   }catch(e){if(seq===generation){msg.className='measure-message invalid';msg.textContent=e.message;btn.textContent='Fiyat doğrulanamadı';}}
  },150);
 }
 window.addCart=async function(){
  const btn=document.getElementById('add-cart'),msg=document.getElementById('cart-message'),p=selection(),ref=reference(p);
  if(saving||verified!==ref)return;
- const seq=generation;saving=true;btn.disabled=true;
+ const seq=generation,count=window.PKPrice.quantity();if(!count)return;
+ saving=true;btn.disabled=true;
  try{
   const {data,error}=await quote(p);
   if(seq!==generation||reference(selection())!==ref)return;
   if(error||!data)throw Error(error?.message||'Fiyat alınamadı');
   const cart=safeCart();if(cart.length>=50)throw Error('Sepet dolu.');
-  cart.push({id:crypto.randomUUID(),options:p,quote:data,quantity:1,variantSelections:{...window.pkVariantSelections},productImage:window.pkProductImage||null,added_at:new Date().toISOString()});
-  localStorage.setItem(CART_KEY,JSON.stringify(cart));msg.textContent=money(data.unit_total)+' tutarında ürün sepete eklendi. ';
+  cart.push({id:crypto.randomUUID(),options:p,quote:data,quantity:count,variantSelections:{...window.pkVariantSelections},productImage:window.pkProductImage||null,added_at:new Date().toISOString()});
+  localStorage.setItem(CART_KEY,JSON.stringify(cart));msg.textContent=window.PKPrice.money(data.unit_total*count)+' tutarında ürün sepete eklendi. ';
   const a=document.createElement('a');a.href='sepet.html';a.textContent='Sepetime git';msg.append(a);
  }catch(e){msg.textContent='Ürün sepete eklenemedi: '+e.message}
  finally{saving=false;btn.disabled=!verified;}
 };
 const btn=document.getElementById('add-cart');
-if(btn){window.calc=redraw;redraw();btn.removeAttribute('onclick');btn.addEventListener('click',()=>window.addCart());
+if(btn){document.getElementById('pk-quantity').addEventListener('input',redraw);window.calc=redraw;redraw();btn.removeAttribute('onclick');btn.addEventListener('click',()=>window.addCart());
 const link=document.createElement('a');link.href='sepet.html';link.textContent='🛒 Sepetim';link.style.cssText='display:inline-flex;margin:12px 0;color:#8c6427;font-size:14px;font-weight:600;text-decoration:underline';btn.insertAdjacentElement('afterend',link);
 const note=document.querySelector('.cart-disclaimer');if(note)note.textContent='Seçtiğiniz ürünün güncel fiyatını sepetinizde kontrol edebilirsiniz.';
 }
