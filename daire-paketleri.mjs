@@ -10,7 +10,7 @@ async function rpc(name,args){
 const rooms=['Salon','Yatak Odası','Çocuk Odası','Misafir Odası','Oturma Odası','Mutfak','Çalışma Odası','Diğer'];
 const groups=[['tul','Tül','tulle_count'],['guneslik','Güneşlik','shade_count'],['fon','Fon','drape_count']];
 const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n};
-let active,lines=[],catalogDetails=new Map(),tulleDetails=new Map(),revision=0,timer;
+let lastVerified=null,cloudDraft=null,oldPrice=null;let active,lines=[],catalogDetails=new Map(),tulleDetails=new Map(),revision=0,timer;
 const kindLabel={tul:'Tül',guneslik:'Güneşlik',fon:'Fon'};
 function optionsFor(item){
  const d=catalogDetails.get(item.slug);
@@ -27,7 +27,7 @@ function optionsFor(item){
  return options;
 }
 function quoteSummary(){
- const run=++revision;clearTimeout(timer);
+ const run=++revision;lastVerified=null;clearTimeout(timer);
  const completed=lines.filter(x=>x.slug&&x.width>0&&x.height>0&&x.room.trim());
  const summary=$('amounts');summary.replaceChildren();
  if(!completed.length)return;
@@ -36,7 +36,8 @@ function quoteSummary(){
   try{
    const result=await rpc('shop_apartment_quote',{p_package:active.id,p_lines:completed.map(x=>({room:x.room,quantity:1,options:optionsFor(x)}))});
    if(run!==revision)return;
-   summary.replaceChildren();
+   lastVerified=result;
+   summary.replaceChildren();if(oldPrice!=null&&Number(oldPrice)!==Number(result.items_total))summary.append(el("p","Kaydedilen paketinizin fiyatı değişti."));
    for(const [key,val] of Object.entries(result.categories))summary.append(el('p',(kindLabel[key]||key)+' · '+money.format(val)));
    for(const [label,val] of [['Ürün toplamı',result.gross],['Paket indirimi',-result.discount],['Kargo',result.shipping],['Genel toplam',result.grand_total]])summary.append(el('p',label+' · '+(val===null?'Hesaplanacak':money.format(val))));
    if(!result.eligible)summary.append(el('small','Paket indirimi için gerekli perdeleri tamamlayın.'));
@@ -85,5 +86,10 @@ async function start(){const [packs,products,details,tulles]=await Promise.all([
   starting.textContent='Başlangıç fiyatı '+money.format(quote.total);
   button.disabled=false;
  }).catch(()=>{starting.textContent='Başlangıç fiyatı doğrulanamadı.'});
- button.onclick=()=>{edit(p,products.filter(x=>sale.has(x.slug)));$('editor').scrollIntoView({block:'start'})};c.append(button);$('packages').append(c)}if(!packs.length)$('status').textContent='Şu anda satışa açık daire paketi bulunmuyor.'}
-$('save').onclick=()=>{persist();$('status').textContent='Paket taslağınız bu cihazda kaydedildi.'};start().catch(()=>{$('status').textContent='Paket bilgileri yüklenemedi. Lütfen tekrar deneyin.'});
+ button.onclick=()=>{cloudDraft=null;oldPrice=null;edit(p,products.filter(x=>sale.has(x.slug)));$('editor').scrollIntoView({block:'start'})};c.append(button);$('packages').append(c)}const query=new URLSearchParams(location.search),draftId=query.get('taslak');
+ if(draftId){const db=window.supabase.createClient('https://rwylhxrtggsicieuyjrm.supabase.co',key);const {data,error}=await db.from('shop_apartment_drafts').select('id,package_id,selections').eq('id',draftId).single();if(error)throw error;const target=packs.find(p=>p.id===data.package_id);if(!target)throw Error('Paket satışa kapalı');cloudDraft=data.id;oldPrice=data.selections[0]?.savedPackageTotal;localStorage.setItem('pk-apartment-draft-'+target.id,JSON.stringify(data.selections));edit(target,products.filter(x=>sale.has(x.slug)))}
+ else if(query.get('paket')){const target=packs.find(p=>p.id===query.get('paket'));if(target)edit(target,products.filter(x=>sale.has(x.slug)))}
+ if(!packs.length)$('status').textContent='Şu anda satışa açık daire paketi bulunmuyor.'}
+$('save').onclick=async()=>{persist();const msg=$('status');msg.textContent='Paket taslağınız bu cihazda kaydedildi.';
+ try{const db=window.supabase.createClient('https://rwylhxrtggsicieuyjrm.supabase.co',key);const {data:{user}}=await db.auth.getUser();if(!user)return;
+ const payload={package_id:active.id,selections:lines.map((l,i)=>i===0?{...l,savedPackageTotal:lastVerified?.items_total??null}:l),saved_at:new Date().toISOString()};const table=db.from('shop_apartment_drafts');const {data,error}=await(cloudDraft?table.update(payload).eq('id',cloudDraft):table.insert(payload)).select('id').single();if(error)throw error;cloudDraft=data.id;msg.textContent='Taslağınız hesabınıza kaydedildi.'}catch{msg.textContent='Bu cihazdaki taslak kaydedildi. Hesaba kaydetmek için tekrar deneyin.'}};start().catch(()=>{$('status').textContent='Paket bilgileri yüklenemedi. Lütfen tekrar deneyin.'});
