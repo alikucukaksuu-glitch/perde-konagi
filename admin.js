@@ -14,7 +14,23 @@ function node(tag,content,cls){let x=document.createElement(tag);x.textContent=S
 function empty(txt){return node('p',txt,'empty-text')}
 function pimage(slug){return slug.startsWith('mat-stor-')?slug+'-1.webp':slug.replace('-zebra-perde','')+'-1.'+(slug.includes('siyah')?'png':'webp')}
 function setText(id,value){let x=el(id);if(x)x.textContent=String(value)}
-function sidebarGo(next){if(next==='home-vitrin'&&!['owner','admin'].includes(role))next='dashboard';if(!['home-vitrin','dashboard','orders','products','collections','customers','reviews','production','coupons','messages','reports','settings'].includes(next))return;view=next;document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!=='view-'+next);document.querySelectorAll('[data-section]').forEach(x=>x.classList.toggle('active',x.dataset.section===next));const labels={'home-vitrin':'Ana Sayfa Yönetimi',dashboard:'Yönetim Paneli',orders:'Siparişler',products:'Ürünler',collections:'Koleksiyonlar',customers:'Müşteriler',reviews:'Yorumlar',production:'Üretim Takibi',coupons:'Kuponlar',messages:'Mesajlar',reports:'Raporlar',settings:'Ayarlar'};setText('page-heading',labels[next]);el('sidebar').classList.remove('open');location.hash=next==='dashboard'?'':next}
+function renderPriceList(){
+ const search=el('pricing-search').value.trim().toLocaleLowerCase('tr');
+ const category=el('pricing-category').value;
+ const matches=products.filter(p=>(!category||p.collection===category)&&
+   (p.title+' '+p.slug).toLocaleLowerCase('tr').includes(search));
+ const rows=matches.map(p=>{
+   const row=document.createElement('tr');
+   row.append(node('td',p.title),node('td',p.price_per_sqm==null?'Eksik':money(p.price_per_sqm)),
+      node('td',p.is_active&&p.visibility==='published'?'Yayında':'Satışa kapalı'));
+   return row;
+ });
+ fill(el('pricing-rows'),rows);
+ setText('pricing-status',matches.length+' ürün');
+}
+el('pricing-search').addEventListener('input',renderPriceList);
+el('pricing-category').addEventListener('change',renderPriceList);
+function sidebarGo(next){if(['pricing','home-vitrin'].includes(next)&&!['owner','admin'].includes(role))next='dashboard';if(!['pricing','home-vitrin','dashboard','orders','products','collections','customers','reviews','production','coupons','messages','reports','settings'].includes(next))return;view=next;document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!=='view-'+next);document.querySelectorAll('[data-section]').forEach(x=>x.classList.toggle('active',x.dataset.section===next));if(next==='pricing')renderPriceList();const labels={pricing:'Fiyatlandırma','home-vitrin':'Ana Sayfa Yönetimi',dashboard:'Yönetim Paneli',orders:'Siparişler',products:'Ürünler',collections:'Koleksiyonlar',customers:'Müşteriler',reviews:'Yorumlar',production:'Üretim Takibi',coupons:'Kuponlar',messages:'Mesajlar',reports:'Raporlar',settings:'Ayarlar'};setText('page-heading',labels[next]);el('sidebar').classList.remove('open');location.hash=next==='dashboard'?'':next}
 document.querySelectorAll('[data-section],[data-goto]').forEach(b=>b.addEventListener('click',()=>sidebarGo(b.dataset.section||b.dataset.goto)));
 el('sidebar-toggle').onclick=()=>el('sidebar').classList.toggle('open');
 async function signout(){await client?.auth.signOut();location.replace('admin.html')}
@@ -79,7 +95,7 @@ function openProductEditor(p){
  setText('product-save-feedback','');
  el('product-editor').showModal();
 }
-function renderProducts(){
+function renderProducts(){if(view==="pricing")renderPriceList();
  const term=(el('product-search')?.value||'').toLocaleLowerCase('tr-TR').trim();
  const list=products.filter(p=>p.title.toLocaleLowerCase('tr-TR').includes(term)||p.slug.toLocaleLowerCase('tr-TR').includes(term));
  const rows=list.map(p=>{
@@ -145,7 +161,7 @@ if(!client){setText('login-status','Giriş servisine bağlanılamadı.');return}
 try{const {data,error}=await client.auth.getUser();if(error||!data?.user){el('login-screen').hidden=false;return}
 sessionUser=data.user;const {data:allowed,error:roleError}=await client.from('admin_access').select('role').eq('user_id',sessionUser.id).maybeSingle();
 if(roleError||!allowed){el('login-screen').hidden=false;setText('login-status','Bu hesap için yönetim paneli yetkisi tanımlanmamış. Yönetici erişimi açılmadan panel görüntülenemez.');return}
-role=allowed.role;
+role=allowed.role;document.querySelector('[data-section="pricing"]').hidden=!['owner','admin'].includes(role);
 const homeMenu=document.querySelector('[data-section="home-vitrin"]');homeMenu.hidden=!['owner','admin'].includes(role);
 if(!homeMenu.hidden)import('./home-vitrin-admin.mjs?v=1').then(m=>m.mount(client)).catch(()=>message('Vitrin yönetimi yüklenemedi.'));
 setText('account-label',sessionUser.email?.split('@')[0]||'Yönetici');setText('account-role',role==='owner'?'Kurucu':role==='admin'?'Admin':'Personel');setText('admin-email',sessionUser.email||'');
