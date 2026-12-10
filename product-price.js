@@ -20,8 +20,14 @@
   function show(options, unitTotal, count = quantity()) {
     document.getElementById('pk-entered-size').textContent = measurement(options);
     const valid = unitTotal != null && Number.isFinite(Number(unitTotal)) && count > 0;
-    document.querySelector('[data-pk-amount]').textContent = valid
+    const amount = valid
       ? prices.format(Math.round(Number(unitTotal) * 100) * count / 100) + ' TL' : '—';
+    document.querySelector('[data-pk-amount]').textContent = amount;
+    const button = document.querySelector('[data-pk-add]');
+    if (button) {
+      const label = button.dataset.pkAdd;
+      button.textContent = valid ? amount + ' — ' + label : label;
+    }
   }
   window.PKPrice = {show, quantity, stockLimit, money: value => prices.format(value) + ' TL'};
 })();

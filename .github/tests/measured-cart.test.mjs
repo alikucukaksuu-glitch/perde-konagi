@@ -29,6 +29,7 @@ async function productPage(file, prefix, stock = 1) {
   };
   const get = name => node(prefix + '-' + name);
   node('pk-quantity').value = '1';
+  get('add').dataset = {pkAdd: '🛒 Sepete Ekle'};
   get('width').value = '100';
   get('height').value = '200';
   const client = {
@@ -38,7 +39,7 @@ async function productPage(file, prefix, stock = 1) {
   const script = await readFile(new URL('../../' + file, import.meta.url), 'utf8');
   const priceScript = await readFile(new URL('../../product-price.js', import.meta.url), 'utf8');
   vm.runInNewContext(priceScript + '\n' + script, {
-    document: {getElementById: node, createElement: element, querySelectorAll: () => [], querySelector: selector => selector === '[data-pk-amount]' ? get('total') : null},
+    document: {getElementById: node, createElement: element, querySelectorAll: () => [], querySelector: selector => ({'[data-pk-amount]': get('total'), '[data-pk-add]': get('add')})[selector] ?? null},
     location: {search: '?slug=ornek-urun'}, window: {supabase: {createClient: () => client}},
     crypto: {randomUUID: () => 'satir-1'}, URLSearchParams,
     localStorage: {getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)},
@@ -74,6 +75,18 @@ for (const [file, prefix] of [['ahsap-jaluzi.js', 'wb'], ['tul-perde.js', 'tc']]
     assert.equal(page.cart().length, 1);
     assert.equal(page.cart()[0].options.p_width_cm, 150);
     assert.equal(page.cart()[0].quote.unit_total, 1500);
+  });
+
+  test(file + ' doğrulanan toplamı kartta ve sepete ekleme düğmesinde gösterir', async () => {
+    const page = await productPage(file, prefix);
+    const quoted = page.startQuote();
+    page.pending[0].done({data: {width_cm: 100, unit_total: 1040.63}});
+    await quoted;
+    assert.equal(page.get('total').textContent, '1.040,63 TL');
+    assert.equal(page.get('add').textContent, '1.040,63 TL — 🛒 Sepete Ekle');
+    page.get('width').value = '';
+    page.get('width').fire('input');
+    assert.equal(page.get('add').textContent, '🛒 Sepete Ekle');
   });
 
   test(file + ' geçersiz ölçüye dönüldüğünde gecikmiş fiyatı göstermez', async () => {

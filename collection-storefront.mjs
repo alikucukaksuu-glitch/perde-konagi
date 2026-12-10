@@ -60,7 +60,7 @@ async function load(){
  const selections=[];
  for(const [label,choices] of Object.entries(cfg.choices||{}))selections.push([label,select(label,'selection'+selections.length,Object.keys(choices))]);
  const quantity=number('Adet','quantity',cfg.min_qty||1,Math.min(d.stock_qty??20,20),1);
- const add=node('button','Sepete Ekle');form.append(add);add.disabled=true;
+ const add=node('button','Sepete Ekle');add.dataset.pkAdd=add.textContent;form.append(add);add.disabled=true;
  let generation=0,latest;
  async function update(){
   const seq=++generation;latest=null;add.disabled=true;window.PKPrice.show({},null,0);status.textContent='';

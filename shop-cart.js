@@ -49,7 +49,7 @@ function redraw(){
    const large=p.p_width_cm*p.p_height_cm>40000;
    document.getElementById('pipe-warning').hidden=!large||p.p_boru==='jumbo';
    document.getElementById('foot-warning').hidden=!large||p.p_ayak==='metal';
-   btn.textContent='Sepete Ekle';btn.disabled=saving;
+   btn.disabled=saving;
   }catch(e){if(seq===generation){msg.className='measure-message invalid';msg.textContent=e.message;btn.textContent='Fiyat doğrulanamadı';}}
  },150);
 }
