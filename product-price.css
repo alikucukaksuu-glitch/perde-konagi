@@ -6,8 +6,60 @@
 .pk-price-card small {display:block;margin-top:.15rem;color:#715d49;font-size:.85rem;line-height:1.4}
 .pk-price-card small:empty {display:none}
 .pk-price-card [data-pk-amount] {margin-left:auto;max-width:100%;text-align:right;font-size:clamp(1.38rem,3vw,2rem);font-weight:750;letter-spacing:-.035em;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.pk-quantity {display:flex;align-items:center;gap:.7rem;margin:.65rem 0;color:#4d3928;font-weight:600}
-.pk-quantity input {width:4.5rem;padding:.45rem;border:1px solid #cbbba7;border-radius:7px;background:white;color:inherit;font:inherit}
+.pk-purchase-row {
+  display:grid;
+  grid-template-columns:clamp(4.25rem,12vw,5rem) minmax(0,1fr);
+  align-items:stretch;
+  gap:.6rem;
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+.pk-purchase-row .pk-quantity {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  justify-content:center;
+  gap:.1rem;
+  min-width:0;
+  min-height:48px;
+  margin:0;
+  padding:.25rem .55rem;
+  box-sizing:border-box;
+  border:1px solid #cbbba7;
+  border-radius:8px;
+  background:#fffdf8;
+  color:#594430;
+  font-size:.75rem;
+  font-weight:600;
+  line-height:1.15;
+  text-align:left;
+}
+.pk-purchase-row .pk-quantity input {
+  display:block;
+  width:100%;
+  min-width:0;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:#442f20;
+  font:inherit;
+  font-size:1rem;
+  line-height:1.2;
+}
+.pk-purchase-row .pk-quantity:focus-within {outline:2px solid #86642e;outline-offset:2px}
+.pk-purchase-row > [data-pk-add] {
+  align-self:stretch;
+  width:100%;
+  min-width:0;
+  min-height:48px;
+  margin:0;
+  box-sizing:border-box;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
 .collection-options>.pk-price-card {margin:0}.collection-options>.pk-unit-price {margin-bottom:-.6rem}
 .pp-product-customizer>.pk-price-card {margin-bottom:1rem}
 @media(max-width:480px){.pk-price-card{padding:.75rem .8rem;gap:.4rem .65rem}.pk-price-card [data-pk-amount]{font-size:clamp(1.3rem,5.5vw,1.65rem)}}

@@ -36,7 +36,7 @@ function mount(){
  details.append(summary,selected,grid);root.append(details);
  });
  const note=document.createElement('p');note.className='pk-trim-note';note.textContent='Krem boncuk rengi temsili görseldir.';root.append(note);
- button.before(root);
+ (button.closest('.pk-purchase-row') || button).before(root);
 
  window.calc();
 }
