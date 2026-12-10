@@ -1,7 +1,7 @@
 const ORIGINS=new Set(["https://perdekonagi.com","https://www.perdekonagi.com"]);
 const BASE=Deno.env.get("SUPABASE_URL")||"https://rwylhxrtggsicieuyjrm.supabase.co";
 const APIKEY=Deno.env.get("SUPABASE_ANON_KEY")||"";
-const allowedTypes=new Set(["tul","wood-blind","plise","zebra","stor"]);
+const allowedTypes=new Set(["tul","wood-blind","plise","zebra","stor","guneslik","fon","aksesuar"]);
 const cents=(n:unknown)=>{const v=Number(n);if(!Number.isFinite(v)||v<0||v>10000000)throw Error("invalid_price");return Math.round(v*100)};
 Deno.serve(async(req:Request)=>{
  const origin=req.headers.get("origin")||"";
@@ -32,7 +32,8 @@ Deno.serve(async(req:Request)=>{
    const o=item.options;const slug=o.p_slug;
    if(typeof slug!=="string"||slug.length>160||!/^[a-z0-9-]+$/.test(slug))return reply(400,{error:"invalid_product"});
    let method:string,args:Record<string,unknown>;
-   if(item.type==="tul"){method="tul_quote_product";args={p_slug:slug,p_width_cm:o.p_width_cm,p_height_cm:o.p_height_cm,p_pleat:o.p_pleat,p_sewing:o.p_sewing,p_fabric_only:o.p_fabric_only===true,p_fabric_m:o.p_fabric_only===true?o.p_fabric_m:null,p_lining_color:o.p_lining_color||null}}
+   if(["guneslik","fon","aksesuar"].includes(item.type)){method="shop_collection_quote";args={p_slug:slug,p_collection:item.type,p_quantity:item.quantity,p_options:o}}
+   else if(item.type==="tul"){method="tul_quote_product";args={p_slug:slug,p_width_cm:o.p_width_cm,p_height_cm:o.p_height_cm,p_pleat:o.p_pleat,p_sewing:o.p_sewing,p_fabric_only:o.p_fabric_only===true,p_fabric_m:o.p_fabric_only===true?o.p_fabric_m:null,p_lining_color:o.p_lining_color||null}}
    else if(item.type==="wood-blind"){method="wood_blind_quote_product";args={p_slug:slug,p_width_cm:o.p_width_cm,p_height_cm:o.p_height_cm,p_color:o.p_color,p_system:o.p_system,p_surface:o.p_surface}}
    else if(item.type==="plise"){method="plise_quote_product";args={p_slug:slug,p_width_cm:o.p_width_cm,p_height_cm:o.p_height_cm,p_fabric:o.p_fabric,p_profile:o.p_profile,p_surface:o.p_surface,p_mounting:o.p_mounting}}
    else {method="shop_quote_with_promo";args={p_slug:slug,p_width_cm:o.p_width_cm,p_height_cm:o.p_height_cm,p_kasa_tip:o.p_kasa_tip,p_kasa_renk:o.p_kasa_renk,p_zincir:o.p_zincir,p_yon:o.p_yon,p_boru:o.p_boru,p_ayak:o.p_ayak,p_coupon_code:coupon||null}}

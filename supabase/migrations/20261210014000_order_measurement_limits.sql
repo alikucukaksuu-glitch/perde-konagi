@@ -95,6 +95,9 @@ begin
       when 'ahsap-jaluzi' then
         perform public.wood_blind_quote_product(item.slug, item.width_cm, item.height_cm,
           item.options->>'p_color', item.options->>'p_system', item.options->>'p_surface');
+      when 'guneslik','fon','aksesuar' then
+        if ((public.shop_collection_quote(item.slug,collection_name,item.options,item.quantity)->>'unit_total')::numeric*100)
+            is distinct from item.unit_cents then return jsonb_build_object('status','invalid_cart');end if;
       when 'zebra','mat-stor' then
         if item.width_cm is null or item.height_cm is null or
            item.width_cm <> trunc(item.width_cm) or item.height_cm <> trunc(item.height_cm) then
