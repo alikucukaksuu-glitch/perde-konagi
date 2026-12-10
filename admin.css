@@ -88,3 +88,10 @@
   #view-pricing > table {font-size: 12px; table-layout: fixed}
   #view-pricing > table :is(td,th) {overflow-wrap: anywhere; padding: 8px 4px}
 }
+
+@media (max-width: 650px) {
+  #view-pricing > table {min-width: 0}
+  #view-pricing > table :is(td, th) {white-space: normal}
+  .admin-shell .topbar {height: auto; min-height: 64px; flex-wrap: wrap; gap: 8px; padding-block: 8px}
+  .admin-shell .top-actions {margin-inline-start: auto; max-width: 100%}
+}

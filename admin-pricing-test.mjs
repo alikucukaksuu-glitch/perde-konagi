@@ -45,7 +45,7 @@ export function mount(client){
   }catch(e){if(id===sequence)status.textContent=e.message;}
  }
  picker.onchange=prepare;
- form.oninput=()=>{result.replaceChildren();status.textContent='';};
+ form.oninput=()=>{if(ready)sequence++;result.replaceChildren();status.textContent='';};
  form.onsubmit=async event=>{
   event.preventDefault();if(!ready||!product)return;
   const sample=new FormData(form),quantity=Number(sample.get('quantity')),c=product.collection;
@@ -66,7 +66,7 @@ export function mount(client){
    const factor=Number(q.billed_sqm??q.sqm??q.used_fabric_m??(q.length_cm?q.length_cm/100:1))*quantity;
    const margin=costs&&factor>0?estimate(total/factor,costs):null;
    const measurements=q.width_cm!=null?q.width_cm+' × '+q.height_cm+' cm':q.length_cm?q.length_cm+' cm':null;
-   for(const [label,value] of [['Üretim ölçüsü',measurements],['İkinci kanat eni (cm)',q.widths_cm?.[1]],['Fiyatlandırma ölçüsü',q.billed_width_cm!=null?q.billed_width_cm+' × '+q.billed_height_cm+' cm':null],['Hesaplanan alan (m²)',q.sqm],['Faturalandırılan alan (m²)',q.billed_sqm??q.sqm],['Kumaş (m)',q.used_fabric_m],['Temel fiyat',currency(q.base)],['Ek ücretler',currency(Number(q.unit_total)+Number(q.discount_amount||0)-Number(q.base))],['Kampanya indirimi',currency(q.discount_amount||0)],['Adet',quantity],['Toplam satış',currency(total)],['Tahmini maliyet',margin?currency(margin.cost*factor):'Eksik maliyet verisi'],['Tahmini kâr',margin?currency(margin.profit*factor):'—']]){
+   for(const [label,value] of [['Üretim ölçüsü',measurements],['İkinci kanat eni (cm)',q.widths_cm?.[1]],['Fiyatlandırma ölçüsü',q.billed_width_cm!=null?q.billed_width_cm+' × '+q.billed_height_cm+' cm':null],['Üretim alanı (m²)',q.sqm!=null && q.width_cm!=null && q.height_cm!=null ? Number((q.width_cm*q.height_cm/10000).toFixed(6)) : null],['Faturalandırılan alan (m²)',q.billed_sqm??q.sqm],['Kumaş (m)',q.used_fabric_m],['Temel fiyat',currency(q.base)],['Ek ücretler',currency(Number(q.unit_total)+Number(q.discount_amount||0)-Number(q.base))],['Kampanya indirimi',currency(q.discount_amount||0)],['Adet',quantity],['Toplam satış',currency(total)],['Tahmini maliyet',margin?currency(margin.cost*factor):'Eksik maliyet verisi'],['Tahmini kâr',margin?currency(margin.profit*factor):'—']]){
     if(value==null)continue;
     const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;result.append(dt,dd);
    }
