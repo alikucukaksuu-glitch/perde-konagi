@@ -26,11 +26,34 @@ Deno.serve(async(req:Request)=>{
   if(!configRes.ok)return reply(503,{error:"shipping_configuration_unavailable"});
   const config=(await configRes.json())[0];
   if(!config)return reply(503,{error:"shipping_configuration_missing"});
+  const groups=new Map<string,{id:string,positions:number[],lines:unknown[]}>();
+  const packagePrices=new Map<number,{slug:string,payable:number,discount:number}>();
+  for(const [index,item] of body.items.entries()){
+   const o=item?.options;
+   if(!o || typeof o!=="object" || !Object.hasOwn(o,"package_group"))continue;
+   if(typeof o.package_group!=="string"||!/^[-0-9a-f]{36}$/i.test(o.package_group)||typeof o.package_id!=="string"||!/^[-0-9a-f]{36}$/i.test(o.package_id)||item.quantity!==1)return reply(400,{error:"invalid_package"});
+   const group=groups.get(o.package_group)??{id:o.package_id,positions:[],lines:[]};
+   if(group.id!==o.package_id)return reply(400,{error:"inconsistent_package"});
+   group.positions.push(index);group.lines.push({room:o.room,quantity:1,options:o});groups.set(o.package_group,group);
+  }
+  for(const group of groups.values()){
+   const response=await fetch(BASE+"/rest/v1/rpc/shop_apartment_quote",{method:"POST",headers,body:JSON.stringify({p_package:group.id,p_lines:group.lines,p_coupon:coupon||null})});
+   if(!response.ok)return reply(422,{error:"package_quote_failed"});
+   const result=await response.json();
+   if(result.lines?.length!==group.lines.length)return reply(422,{error:"package_quote_failed"});
+   group.positions.forEach((pos,i)=>packagePrices.set(pos,result.lines[i]));
+  }
   let total=0;const lines=[];
-  for(const item of body.items){
+  for(const [position,item] of body.items.entries()){
    if(!item||typeof item!=="object"||!allowedTypes.has(item.type)||!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>20||!item.options||typeof item.options!=="object"||Array.isArray(item.options))return reply(400,{error:"invalid_item"});
    const o=item.options;const slug=o.p_slug;
    if(typeof slug!=="string"||slug.length>160||!/^[a-z0-9-]+$/.test(slug))return reply(400,{error:"invalid_product"});
+   const packagePrice=packagePrices.get(position);
+   if(packagePrice){
+    if(packagePrice.slug!==slug)return reply(422,{error:"package_quote_failed"});
+    const unit=cents(packagePrice.payable);total+=unit;if(total>1000000000)return reply(422,{error:"total_exceeded"});
+    lines.push({slug,quantity:1,unit_amount:unit/100,line_amount:unit/100,package_discount:packagePrice.discount});continue;
+   }
    let method:string,args:Record<string,unknown>;
    if(["guneslik","fon","aksesuar"].includes(item.type)){method="shop_collection_quote";args={p_slug:slug,p_collection:item.type,p_quantity:item.quantity,p_options:o}}
    else if(item.type==="tul"){method="tul_quote_product";args={p_slug:slug,p_width_cm:o.p_width_cm,p_height_cm:o.p_height_cm,p_pleat:o.p_pleat,p_sewing:o.p_sewing,p_fabric_only:o.p_fabric_only===true,p_fabric_m:o.p_fabric_only===true?o.p_fabric_m:null,p_lining_color:o.p_lining_color||null}}
