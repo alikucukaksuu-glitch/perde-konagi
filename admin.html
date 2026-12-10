@@ -95,7 +95,7 @@
 <button type="button" class="ps-gold-button" id="import-apply" hidden></button>
 </details>
 <div class="product-toolbar"><span id="product-summary" class="product-summary">Ürünler yükleniyor…</span><label class="product-filter"><span class="sr-only">Ürünlerde ara</span><input id="product-search" type="search" placeholder="Ürün adına göre ara"></label></div>
-<div class="panel"><div class="table-wrap"><table class="product-table"><thead><tr><th>Ürün</th><th>Koleksiyon</th><th>Birim fiyat</th><th>Durum</th><th>İşlem</th></tr></thead><tbody id="product-list"></tbody></table></div></div>
+<div class="panel"><div class="table-wrap"><table class="product-table"><thead><tr><th>Ürün</th><th>Koleksiyon</th><th>Birim fiyat</th><th>Önizleme</th><th>Durum</th><th>İşlem</th></tr></thead><tbody id="product-list"></tbody></table></div></div>
 </div>
 <div id="ps-studio" class="ps-studio" hidden>
 <div class="ps-breadcrumb"><button type="button" id="ps-back">⌂ &nbsp; Ürünler</button><span>›</span><strong id="ps-crumb">Yeni Ürün Ekle</strong></div>
@@ -295,7 +295,14 @@
 <section class="view" id="view-pricing" hidden><h2>Ürün fiyat listesi</h2>
 <label>Ürün ara <input id="pricing-search" type="search"></label>
 <label>Kategori <select id="pricing-category"><option value="">Tümü</option><option value="tul">Tül Perde</option><option value="zebra">Zebra Perde</option><option value="mat-stor">Stor Perde</option><option value="plise">Plise Perde</option><option value="ahsap-jaluzi">Ahşap Jaluzi</option><option value="guneslik">Güneşlik Perde</option><option value="fon">Fon Perde</option><option value="aksesuar">Aksesuar</option></select></label>
-<table><thead><tr><th>Ürün</th><th>Birim fiyat</th><th>Satış durumu</th></tr></thead><tbody id="pricing-rows"></tbody></table><p id="pricing-status" role="status"></p></section>
+<fieldset id="price-change-fields"><legend>Listelenen ürünlere fiyat değişikliği</legend>
+<label>İşlem <select id="price-mode"><option value="percent">Yüzde değişim</option><option value="delta">TL değişim</option><option value="set">Yeni birim fiyat</option></select></label>
+<label>Değer <input id="price-value" type="number" step="0.01"></label>
+<label>Açıklama <input id="price-reason" maxlength="500"></label>
+<button id="price-preview" type="button">Önizle</button>
+<button id="price-apply" type="button" disabled>Değişiklikleri onayla</button>
+<button id="price-undo" type="button" hidden>Son işlemimi geri al</button></fieldset>
+<p id="price-feedback" role="status"></p><table><thead><tr><th>Ürün</th><th>Birim fiyat</th><th>Satış durumu</th></tr></thead><tbody id="pricing-rows"></tbody></table><p id="pricing-status" role="status"></p></section>
 <section class="view" id="view-reports" hidden>
 <div class="rp-heading"><div><h2>Raporlar ve Analizler</h2><p>Satış, ürün, üretim ve kampanya performansını gerçek verilerle izleyin.</p></div><div class="rp-actions"><button id="rp-refresh" type="button">↻ Yenile</button><button id="rp-excel" type="button">⬇ Excel Aktar</button><button id="rp-pdf" type="button">▣ PDF Raporu</button></div></div>
 <div class="rp-filters"><label>Başlangıç <input type="date" id="rp-start"></label><label>Bitiş <input type="date" id="rp-end"></label><label>Hızlı Dönem <select id="rp-range"><option value="7">Son 7 Gün</option><option value="30" selected>Son 30 Gün</option><option value="90">Son 90 Gün</option><option value="365">Son 1 Yıl</option><option value="custom">Özel Tarih</option></select></label><label>Grafik Aralığı <select id="rp-granularity"><option value="day">Günlük</option><option value="week">Haftalık</option><option value="month">Aylık</option><option value="year">Yıllık</option></select></label><button id="rp-apply" type="button">Filtrele</button></div>

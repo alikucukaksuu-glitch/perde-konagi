@@ -14,20 +14,62 @@ function node(tag,content,cls){let x=document.createElement(tag);x.textContent=S
 function empty(txt){return node('p',txt,'empty-text')}
 function pimage(slug){return slug.startsWith('mat-stor-')?slug+'-1.webp':slug.replace('-zebra-perde','')+'-1.'+(slug.includes('siyah')?'png':'webp')}
 function setText(id,value){let x=el(id);if(x)x.textContent=String(value)}
+let pricePreview=null, lastPriceBatch=null, displayedPrices=[];
 function renderPriceList(){
+ pricePreview=null;el("price-apply").disabled=true;
  const search=el('pricing-search').value.trim().toLocaleLowerCase('tr');
  const category=el('pricing-category').value;
  const matches=products.filter(p=>(!category||p.collection===category)&&
    (p.title+' '+p.slug).toLocaleLowerCase('tr').includes(search));
+ displayedPrices=matches;
  const rows=matches.map(p=>{
    const row=document.createElement('tr');
    row.append(node('td',p.title),node('td',p.price_per_sqm==null?'Eksik':money(p.price_per_sqm)),
-      node('td',p.is_active&&p.visibility==='published'?'Yayında':'Satışa kapalı'));
+      node('td',''),node('td',p.is_active&&p.visibility==='published'?'Yayında':'Satışa kapalı'));
    return row;
  });
  fill(el('pricing-rows'),rows);
  setText('pricing-status',matches.length+' ürün');
 }
+for(const id of ['price-mode','price-value','price-reason'])el(id).addEventListener('input',renderPriceList);
+el('price-preview').onclick=()=>{
+ renderPriceList();
+ const value=el('price-value').valueAsNumber,mode=el('price-mode').value;
+ const reason=el('price-reason').value.trim();
+ if(!Number.isFinite(value)||!reason||!displayedPrices.length){
+   setText('price-feedback','Ürün, değişim değeri ve açıklama gereklidir.');return;
+ }
+ const changes=displayedPrices.map(p=>{
+   const old=Number(p.price_per_sqm);
+   const proposed=mode==='set'?value:mode==='delta'?old+value:old*(1+value/100);
+   return {slug:p.slug,old,new:Math.round((proposed+Number.EPSILON)*100)/100};
+ });
+ if(changes.some(c=>!Number.isFinite(c.new)||c.new<0)){
+   setText('price-feedback','Geçersiz veya negatif fiyat oluştu.');return;
+ }
+ changes.forEach((c,i)=>el('pricing-rows').rows[i].cells[2].textContent=money(c.new));
+ pricePreview=changes.filter(c=>c.new!==c.old);
+ el('price-apply').disabled=!pricePreview.length;
+ setText('price-feedback',pricePreview.length+' ürün için değişiklik hazır.');
+};
+async function savePriceBatch(undo){
+ const changes=pricePreview,previous=lastPriceBatch;
+ if(undo?!previous:!changes?.length)return;
+ el('price-change-fields').disabled=true;
+ try{
+   const {data,error}=await client.rpc('shop_change_prices',{changes:undo?null:changes,
+      reason:undo?'Yönetici geri alma':el('price-reason').value.trim(),undo_batch:undo?previous:null});
+   if(error)throw error;
+   lastPriceBatch=undo?null:data;
+   el('price-undo').hidden=!lastPriceBatch;
+   renderPriceList();
+   await renderImportedProducts();
+   setText('price-feedback',undo?'Fiyat değişikliği geri alındı.':'Fiyat değişikliği kaydedildi.');
+ }catch(error){setText('price-feedback',error.message)}
+ finally{el('price-change-fields').disabled=false}
+}
+el('price-apply').onclick=()=>savePriceBatch(false);
+el('price-undo').onclick=()=>savePriceBatch(true);
 el('pricing-search').addEventListener('input',renderPriceList);
 el('pricing-category').addEventListener('change',renderPriceList);
 function sidebarGo(next){if(['pricing','home-vitrin'].includes(next)&&!['owner','admin'].includes(role))next='dashboard';if(!['pricing','home-vitrin','dashboard','orders','products','collections','customers','reviews','production','coupons','messages','reports','settings'].includes(next))return;view=next;document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!=='view-'+next);document.querySelectorAll('[data-section]').forEach(x=>x.classList.toggle('active',x.dataset.section===next));if(next==='pricing')renderPriceList();const labels={pricing:'Fiyatlandırma','home-vitrin':'Ana Sayfa Yönetimi',dashboard:'Yönetim Paneli',orders:'Siparişler',products:'Ürünler',collections:'Koleksiyonlar',customers:'Müşteriler',reviews:'Yorumlar',production:'Üretim Takibi',coupons:'Kuponlar',messages:'Mesajlar',reports:'Raporlar',settings:'Ayarlar'};setText('page-heading',labels[next]);el('sidebar').classList.remove('open');location.hash=next==='dashboard'?'':next}
