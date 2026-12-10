@@ -4,7 +4,7 @@ declare
  pkg public.shop_apartment_packages%rowtype; line jsonb; o jsonb; q jsonb;
  category text; slug text; qty int; stock int; width numeric; height numeric;
  amount numeric; gross numeric:=0; discount_base numeric:=0; discount numeric; fee numeric;
- minimum int; used int; eligible_units int; has_offer boolean; valid boolean; coupon_allowed text;
+ minimum int; used int; eligible_units int; has_offer boolean; line_base numeric; running_base numeric:=0; previous_discount numeric:=0; cumulative_discount numeric; i integer; valid boolean; coupon_allowed text;
  quantities jsonb:='{}'; per_product jsonb:='{}'; totals jsonb:='{}'; result jsonb:='[]';
 begin
  select * into strict pkg from public.shop_apartment_packages where id=p_package and active;
@@ -43,16 +43,23 @@ begin
   used:=coalesce((quantities->>category)::int,0);
   eligible_units:=case when category=any(pkg.discounted_extra_categories) then qty else least(qty,greatest(0,minimum-used)) end;
   has_offer:=coalesce((q->>'discount_amount')::numeric,0)>0;
+  line_base:=0;
   if not has_offer or (q->>'coupon_applied' is not null and pkg.allow_coupon) or (q->>'coupon_applied' is null and pkg.allow_campaign) then
-    discount_base:=discount_base+eligible_units*amount;
+    line_base:=eligible_units*amount;discount_base:=discount_base+line_base;
   end if;
   gross:=gross+qty*amount;
   quantities:=jsonb_set(quantities,array[category],to_jsonb(used+qty));
   totals:=jsonb_set(totals,array[category],to_jsonb(coalesce((totals->>category)::numeric,0)+qty*amount));
-  result:=result||jsonb_build_array(jsonb_build_object('room',line->>'room','slug',slug,'category',category,'quantity',qty,'unit_total',amount,'line_total',qty*amount));
+  result:=result||jsonb_build_array(jsonb_build_object('room',line->>'room','slug',slug,'category',category,'quantity',qty,'unit_total',amount,'line_total',qty*amount,'discount_basis',line_base));
  end loop;
  valid:=coalesce((quantities->>'tul')::int,0)>=pkg.tulle_count and coalesce((quantities->>'guneslik')::int,0)>=pkg.shade_count and coalesce((quantities->>'fon')::int,0)>=pkg.drape_count;
  discount:=case when valid then round(discount_base*pkg.discount_percent/100,2) else 0 end;
+ for i in 0..jsonb_array_length(result)-1 loop
+  running_base:=running_base+(result->i->>'discount_basis')::numeric;
+  cumulative_discount:=case when valid then round(running_base*pkg.discount_percent/100,2) else 0 end;
+  result:=jsonb_set(result,array[i::text],((result->i)-'discount_basis'::text)||jsonb_build_object('discount',cumulative_discount-previous_discount,'payable',(result->i->>'line_total')::numeric-cumulative_discount+previous_discount));
+  previous_discount:=cumulative_discount;
+ end loop;
  select case when gross-discount>=free_shipping_threshold then 0 else shipping_fee_under_threshold end into strict fee from public.shop_checkout_config where id=1;
  return jsonb_build_object('currency','TRY','lines',result,'categories',totals,'eligible',valid,'gross',gross,'discount',discount,'items_total',gross-discount,'shipping',fee,'grand_total',gross-discount+fee);
 end $$;
