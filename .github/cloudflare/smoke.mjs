@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 const base = process.argv[2];
 const routes = [
   ["/", "index.html"], ["/admin.html", "admin.html"],
+  ...["admin-pricing-test.mjs","admin-bulk-measurements.mjs","shop-cart.js","product-studio.js","catalog-live.js","collection-storefront.mjs","tul-perde.js","fon-perde.html","guneslik-perde.html","aksesuar.html"].map(name=>["/"+name,name]),
   ["/admin.js", "admin.js"], ["/admin-orders.js", "admin-orders.js"], ["/admin-orders.css", "admin-orders.css"],
   ["/erp/", "erp/index.html"], ["/magaza/", "magaza/index.html"],
   ["/sepet.html", "sepet.html"], ["/bambu-beyaz-zebra-perde.html", "bambu-beyaz-zebra-perde.html"],

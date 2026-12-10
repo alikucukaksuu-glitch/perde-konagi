@@ -31,9 +31,28 @@ function woodConfig(){
  return {colors,systems,surfaces,min_area_sqm,ribbon_fee_sqm,slat_mm,updated_at:new Date().toISOString()};
 }
 const extraCategory=()=>['aksesuar','guneslik','fon'].includes($('ps-category').value);
-let savedChoices={};
+let savedChoices={},originalMeasurements={};
+const billingKeys=['width_step','height_step','width_round','height_round','min_width','min_height','min_area'];
+function billingDefaults(){
+ const c=$('ps-category').value;
+ if(['mat-stor','zebra'].includes(c))return [1,1,10,10,100,200,2];
+ if(c==='plise')return [0.1,0.1,5,5,0,0,1];
+ if(c==='ahsap-jaluzi')return [0.5,0.5,5,5,0,0,1];
+ return null;
+}
+function fillBilling(settings={}){
+ const defaults=billingDefaults();$('ps-billing-rules').hidden=!defaults;
+ if(defaults)billingKeys.forEach((key,i)=>$('ps-rule-'+key).value=settings[key]??defaults[i]);
+}
+function readBilling(){
+ const defaults=billingDefaults();if(!defaults)return {};
+ const values=billingKeys.map(key=>$('ps-rule-'+key).valueAsNumber);
+ if(values.some((v,i)=>!Number.isFinite(v)||(i<4?v<=0:v<0)))throw Error('Fiyatlandırma adımları pozitif, alt sınırlar sıfır veya üzerinde olmalıdır.');
+ if(values.slice(0,2).some(v=>Math.abs(v/defaults[0]-Math.round(v/defaults[0]))>1e-8))throw Error('Giriş adımı kategori hassasiyetinin katı olmalıdır.');
+ return Object.fromEntries(billingKeys.map((key,i)=>[key,values[i]]));
+}
 function fillExtra(config={}){
- savedChoices=config.choices||{};
+ savedChoices=structuredClone(config.choices||{});$('ps-options-grid').replaceChildren();$('ps-accessory-sub').value=config.subcategory||'Mekanizma takımları';
  $('ps-extra-minqty').value=config.min_qty??1;
  $('ps-extra-pleats').value=(config.pleats||[1,2,2.5,3]).join('; ');
  $('ps-extra-method').value=config.method||'wide';
@@ -45,19 +64,48 @@ function fillExtra(config={}){
 function syncExtra(){
  const cat=$('ps-category').value,accessory=cat==='aksesuar';
  $('ps-extra-pricing').hidden=!extraCategory();
- $('ps-unit-row').hidden=!accessory;$('ps-fon-row').hidden=cat!=='fon';
+ $('ps-accessory-sub-row').hidden=!accessory; $('ps-unit-row').hidden=!accessory;$('ps-fon-row').hidden=cat!=='fon';
  $('ps-pleats-row').hidden=accessory;
  $('ps-extra-length').hidden=!accessory||$('ps-extra-unit').value!=='metre';
  if(extraCategory())$('ps-price-label').textContent=accessory?'Birim fiyat (TL)':'Metre fiyatı (TL)';
 }
 $('ps-extra-unit').addEventListener('change',syncExtra);
+$('ps-options-edit').onclick=()=>{
+ const grid=$('ps-options-grid');grid.replaceChildren();
+ for(const group of variants())for(const value of group.values){
+  const row=document.createElement('fieldset'),caption=document.createElement('legend');caption.textContent=group.label+' · '+value;row.append(caption);
+  const type=document.createElement('select'),unit=$('ps-category').value;
+  const types={fixed:'Sabit',per_item:'Adet başına',percent:'Temel fiyatın yüzdesi'};
+  if(unit!=='aksesuar'||$('ps-extra-unit').value==='metre')Object.assign(types,{metre:'Metre başına',actual_width:'Gerçek en (m)',billed_width:'Fiyatlandırma eni (m)'});
+  if(unit!=='aksesuar')Object.assign(types,{area:'Metrekare başına',actual_area:'Gerçek alan (m²)',billed_area:'Fiyatlandırma alanı (m²)'});
+  for(const [key,text] of Object.entries(types))type.add(new Option(text,key));
+  type.value=savedChoices[group.label]?.[value]?.fee_type||'fixed';
+  const typeLabel=document.createElement('label');typeLabel.append('Ücret hesabı ',type);row.append(typeLabel);
+  type.onchange=()=>{savedChoices={...savedChoices,[group.label]:{...savedChoices[group.label],[value]:{...savedChoices[group.label]?.[value],fee_type:type.value}}};};
+  for(const [key,label] of [['fee','Ek ücret (TL)'],['stock','Seçenek stoku']]){
+   const wrap=document.createElement('label'),input=document.createElement('input');input.type='number';input.min='0';input.step=key==='fee'?'0.01':'1';
+   input.value=savedChoices[group.label]?.[value]?.[key]??'';wrap.append(label+' ',input);row.append(wrap);
+   input.oninput=()=>{
+    const groupValues=new Map(Object.entries(Object.hasOwn(savedChoices,group.label)?savedChoices[group.label]:{}));
+    const record={...groupValues.get(value)};
+    if(input.value==='')delete record[key];else record[key]=input.valueAsNumber;
+    groupValues.set(value,record);savedChoices={...savedChoices,[group.label]:Object.fromEntries(groupValues)};
+   };
+  }
+  grid.append(row);
+ }
+ if(!grid.children.length)grid.textContent='Önce varyant grubunu ve seçeneklerini girin.';
+};
 function extraSettings(){
  const cat=$('ps-category').value, min_qty=$('ps-extra-minqty').valueAsNumber;
  if(!Number.isInteger(min_qty)||min_qty<1||min_qty>20)throw Error('Minimum adet 1–20 arasında olmalıdır.');
  const choices=Object.fromEntries(variants().map(group=>[group.label,Object.fromEntries(group.values.map(value=>[value,savedChoices[group.label]?.[value]||{}]))]));
+ for(const values of Object.values(choices))for(const rec of Object.values(values)){
+  if(rec.fee!=null&&(!Number.isFinite(rec.fee)||rec.fee<0)||rec.stock!=null&&(!Number.isInteger(rec.stock)||rec.stock<0))throw Error('Seçenek ücreti veya stok geçersiz.');
+ }
  const cfg={min_qty,choices};
  if(cat==='aksesuar'){
-   cfg.unit=$('ps-extra-unit').value;
+   cfg.unit=$('ps-extra-unit').value;cfg.subcategory=$('ps-accessory-sub').value;
    if(cfg.unit==='metre'){
      cfg.min_length=$('ps-extra-minlen').valueAsNumber;cfg.max_length=$('ps-extra-maxlen').valueAsNumber;cfg.length_step=$('ps-extra-step').valueAsNumber;
      if(!(cfg.min_length>0&&cfg.max_length>=cfg.min_length&&cfg.length_step>0))throw Error('Uzunluk sınırlarını ve adımını girin.');
@@ -71,7 +119,7 @@ function extraSettings(){
 }
 function syncCategory(){
  const wood=isWood(),tul=isTul();$('ps-wood-config').hidden=!wood;$('ps-tul-config').hidden=!tul;$('ps-price-label').textContent=tul?'Kumaş Metre Fiyatı (TL/metre)':'m² Fiyat (TL)';
- syncPlise();syncExtra();$('ps-variants').hidden=wood||isPlise()||tul;
+ syncPlise();syncExtra();fillBilling(originalMeasurements.billing);$('ps-variants').hidden=wood||isPlise()||tul;
  for(const id of ['ps-minw','ps-maxw','ps-minh','ps-maxh']){
   $(id).step=wood?'0.5':isPlise()?'0.1':'1';
   $(id).min='0.1';
@@ -212,7 +260,7 @@ function refreshSummary(){
  const published=$('ps-active').value==='published',sale=$('ps-sale-enabled').checked;$('ps-summary-status').textContent=published?(sale?'● Yayında':'● Satışa Kapalı'):'● Taslak';$('ps-summary-status').style.background=published?'#e5f1e4':'#f7e7d5';$('ps-summary-status').style.color=published?'#467b45':'#91683f';
 }
 function reset(){
- fillExtra();
+ originalMeasurements={};fillExtra();
  clearImages();current=null;
  $('ps-cash-price-badge').checked=false;
  for(const id of ['ps-name','ps-price','ps-short','ps-desc','ps-seo-title','ps-seo-desc','ps-stock','ps-production-min','ps-production-max']){const field=$(id);if(field)field[field.isContentEditable?'innerHTML':'value']=''}
@@ -245,7 +293,7 @@ async function open(slug){
   $('ps-short').value=d?.short_description||'';$('ps-desc').innerHTML=window.PKDescriptionFormat.normalize(d?.description_html||'');
   $('ps-seo-title').value=d?.seo_title||'';$('ps-seo-desc').value=d?.seo_description||'';
   $('ps-stock').value=d?.stock_qty??'';$('ps-sale-enabled').checked=Boolean(p.is_active);
-  const m=d?.measurement_options||defaults;fillExtra(m.collection_pricing);syncExtra();
+  const m=d?.measurement_options||defaults;originalMeasurements=m;fillBilling(m.billing);fillExtra(m.collection_pricing);syncExtra();
   for(const [id,key] of [['ps-minw','min_width'],['ps-maxw','max_width'],['ps-minh','min_height'],['ps-maxh','max_height']])$(id).value=m[key]??defaults[key];
   for(const item of Array.isArray(d?.variant_options)?d.variant_options:[])variantRow(item.label,(item.values||[]).join(', '));
   originalPaths=[...(d?.image_paths||[])];
@@ -286,7 +334,7 @@ function validate(){
  if(title.length<5||title.length>160)throw Error('Ürün adı 5–160 karakter arasında olmalıdır.');
  if(!Number.isFinite(price)||price<1||price>100000)throw Error('Geçerli bir birim fiyat girin.');
  if(!['zebra','mat-stor','plise','ahsap-jaluzi','tul','guneslik','fon','aksesuar'].includes($('ps-category').value))throw Error('Kategori seçin.');
- if(!Object.values(m).every(Number.isFinite)||m.min_width<=0||m.min_height<=0||m.min_width>m.max_width||m.min_height>m.max_height)throw Error('Pozitif ve sıralı ölçü sınırları girin.');if(extraCategory())m.collection_pricing=extraSettings();if(isWood()){woodConfig();if([m.min_width,m.max_width,m.min_height,m.max_height].some(v=>!Number.isInteger(v*2)))throw Error('Ahşap jaluzi ölçü sınırları 0,5 cm adımlarla olmalıdır.')}if(isPlise())pliseConfig();if(isTul()){tulConfig();if([m.min_width,m.max_width,m.min_height,m.max_height].some(x=>!Number.isInteger(x)))throw Error('Tül ölçüleri tam santimetre olmalı.');}
+ if(!Object.values(m).every(Number.isFinite)||m.min_width<=0||m.min_height<=0||m.min_width>m.max_width||m.min_height>m.max_height)throw Error('Pozitif ve sıralı ölçü sınırları girin.');if(billingDefaults())readBilling();if(extraCategory())m.collection_pricing=extraSettings();if(isWood()){woodConfig();if([m.min_width,m.max_width,m.min_height,m.max_height].some(v=>!Number.isInteger(v*2)))throw Error('Ahşap jaluzi ölçü sınırları 0,5 cm adımlarla olmalıdır.')}if(isPlise())pliseConfig();if(isTul()){tulConfig();if([m.min_width,m.max_width,m.min_height,m.max_height].some(x=>!Number.isInteger(x)))throw Error('Tül ölçüleri tam santimetre olmalı.');}
  const productionMin=$('ps-production-min').value.trim(),productionMax=$('ps-production-max').value.trim();
  if(Boolean(productionMin)!==Boolean(productionMax)||productionMin&&(!Number.isInteger(Number(productionMin))||!Number.isInteger(Number(productionMax))||Number(productionMin)<1||Number(productionMax)<Number(productionMin)||Number(productionMax)>90))throw Error('Termin süresi için 1–90 arasında geçerli en erken ve en geç iş günü girin veya her ikisini boş bırakın.');
  if(stock!==''&&(!Number.isInteger(Number(stock))||Number(stock)<0))throw Error('Stok sıfır veya pozitif bir tam sayı olmalıdır.');
@@ -329,7 +377,7 @@ async function save(force){
   if(data.tul){const {error:tulError}=await sb.from('tul_product_config').upsert({slug,...data.tul},{onConflict:'slug'});if(tulError)throw tulError;}
   if(data.wood){const {error:woodError}=await sb.from('wood_blind_product_config').upsert({slug,...data.wood},{onConflict:'slug'});if(woodError)throw woodError;}
   if(data.plise){const {error:pliseError}=await sb.from('plise_product_config').upsert({slug,...data.plise},{onConflict:'slug'});if(pliseError)throw pliseError;}
-  const record={slug,production_min_days:data.productionMin,production_max_days:data.productionMax,short_description:cleanText($('ps-short').value),description_html:window.PKDescriptionFormat.normalize($('ps-desc').innerHTML),image_paths:stored,variant_options:variants(),measurement_options:data.m,seo_title:cleanText($('ps-seo-title').value),seo_description:cleanText($('ps-seo-desc').value),stock_qty:data.stock,display_status:status,updated_at:new Date().toISOString()};
+  const record={slug,production_min_days:data.productionMin,production_max_days:data.productionMax,short_description:cleanText($('ps-short').value),description_html:window.PKDescriptionFormat.normalize($('ps-desc').innerHTML),image_paths:stored,variant_options:variants(),measurement_options:{...originalMeasurements,...data.m,...(billingDefaults()?{billing:readBilling()}: {})},seo_title:cleanText($('ps-seo-title').value),seo_description:cleanText($('ps-seo-desc').value),stock_qty:data.stock,display_status:status,updated_at:new Date().toISOString()};
   const {error:detailsError}=await sb.from('shop_product_details').upsert(record,{onConflict:'slug'});if(detailsError)throw detailsError;
   const {error:publishError}=await sb.from('shop_products').update({is_active:product.is_active,visibility:status,show_cash_price_installment_badge:product.show_cash_price_installment_badge}).eq('slug',slug);if(publishError)throw publishError;
   // Shared product images must never be deleted when another product is edited.

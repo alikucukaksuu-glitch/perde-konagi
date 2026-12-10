@@ -4,7 +4,7 @@ const key='sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA';
 const money=v=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(Number(v)||0);
 const slug=location.pathname.endsWith('/urun.html')?new URLSearchParams(location.search).get('slug'):location.pathname.split('/').pop().replace(/\.html$/,'');
 const productPage=Boolean(document.getElementById('en')&&document.querySelector('.customizer'));
-let campaigns=[],promosReady=false,quotes=0;
+let campaigns=[];
 const priceDiscount=(c,base)=>{const v=Number(c.discount_value)||0;switch(c.discount_type){case 'percent':return Math.round(base*v)/100;case'fixed':return Math.min(base,v);case'new_price':return Math.max(0,base-v);default:return 0}};
 function best(list,base){let winner=null,high=-1;for(const item of list){const n=priceDiscount(item,base);if(n>high){high=n;winner=item}}return winner}
 async function fetchCampaigns(){
@@ -78,37 +78,6 @@ function updateCards(){
   card.dataset.pkCampaignApplied='true';
  }
 }
-function getValue(name){return document.querySelector('input[name="'+name+'"]:checked')?.value||''}
-function quoteOptions(){
- const kasa=getValue('Kasa Seçeneği');
- return {p_slug:slug,p_width_cm:Number(document.getElementById('en')?.value),p_height_cm:Number(document.getElementById('boy')?.value),p_kasa_tip:kasa,p_kasa_renk:kasa==='acik'?'':document.querySelector('#kasa-swatches button[aria-pressed="true"]')?.title||'',p_zincir:getValue('Mekanizma Zincir Tipi'),p_yon:getValue('Mekanizma Zincir Yönü'),p_boru:getValue('Mekanizma Borusu'),p_ayak:getValue('Mekanizma Yan Ayak')};
-}
-async function refreshQuote(){
- if(!promosReady||!window.pkCatalogValidated)return;
- const seq=++quotes,inputs=quoteOptions();const trims=window.pkZebraTrimSelection?.()||{};const hasTrims=Object.values(trims).some(Boolean);if(hasTrims)Object.assign(inputs,trims);
- if(!Number.isInteger(inputs.p_width_cm)||!Number.isInteger(inputs.p_height_cm)||inputs.p_width_cm<50||inputs.p_height_cm<50||inputs.p_width_cm>(window.pkMeasureBounds?.max_width??280)||inputs.p_height_cm>(window.pkMeasureBounds?.max_height??280)||inputs.p_width_cm<(window.pkMeasureBounds?.min_width??50)||inputs.p_height_cm<(window.pkMeasureBounds?.min_height??50))return;
- const add=document.getElementById('add-cart'),box=document.getElementById('breakdown');if(!add||!box)return;
- add.disabled=true;add.textContent='İndirimli fiyat doğrulanıyor…';box.hidden=true;
- try{
-  const response=await fetch(base+'/rest/v1/rpc/'+(hasTrims?'shop_quote_zebra_with_promo':'shop_quote_with_promo'),{method:'POST',headers:{'Content-Type':'application/json',apikey:key},body:JSON.stringify(inputs),cache:'no-store'});
-  if(!response.ok)throw new Error('Fiyat doğrulanamadı');
-  const q=await response.json();if(seq!==quotes)return;
-  const total=Number(q.unit_total),diff=Number(q.discount_amount)||0;
-  if(diff>0){
-   const previous=box.querySelector('.pk-campaign-discount');previous?.remove();
-   const row=document.createElement('div');row.className='break-row pk-campaign-discount';
-   const label=document.createElement('span');label.textContent='✓ '+(q.campaign_badge||'Kampanya indirimi');
-   const amount=document.createElement('span');amount.textContent='−'+money(diff);row.append(label,amount);
-   const last=box.querySelector('.break-total');if(last)last.before(row);
-  }
-  const last=box.querySelector('.break-total b:last-child');if(last)last.textContent=money(total);
-  box.hidden=false;
-  add.textContent=money(total)+' — Sepete Ekle';add.disabled=false;
- }catch{
-  if(seq!==quotes)return;
-  add.disabled=true;add.textContent='İndirimli fiyat doğrulanamadı';
- }
-}
 function updateProduct(){
  if(!productPage||!window.pkCatalogValidated)return;
  const list=campaigns.filter(c=>c.product_slug===slug);
@@ -126,13 +95,7 @@ function updateProduct(){
   const small=document.createElement('small');small.textContent=' / m²'+suffix;
   unit.append(old,document.createTextNode(' '),amount,small);
  }
- if(!promosReady){
-  promosReady=true;
-  document.addEventListener('input',e=>{if(e.target.closest('.customizer'))refreshQuote()});
-  document.addEventListener('change',e=>{if(e.target.closest('.customizer'))refreshQuote()});
-  document.addEventListener('click',e=>{if(e.target.closest('#kasa-swatches'))refreshQuote()});
- }
- refreshQuote();
+
 }
 function paint(){if(productPage)updateProduct();else updateCards()}
 async function init(){

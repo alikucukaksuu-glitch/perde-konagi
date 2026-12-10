@@ -14,14 +14,23 @@ async function load(){
  const records=new Map(details.data.map(row=>[row.slug,row]));
  const available=products.filter(p=>records.has(p.slug));
  if(!slug){
+  const search=node('input');search.type='search';search.placeholder='Ürün ara';search.setAttribute('aria-label','Ürün ara');root.append(search);
+  let group=null;
+  if(category==='aksesuar'){
+   group=node('select');group.setAttribute('aria-label','Aksesuar grubu');group.add(new Option('Tüm aksesuar grupları',''));
+   for(const label of new Set(available.map(p=>records.get(p.slug)?.measurement_options?.collection_pricing?.subcategory).filter(Boolean)))group.add(new Option(label,label));
+   root.append(group);
+  }
   const cards=node('div');cards.className='pp-collection-cards';
   for(const p of available){
    const link=node('a');link.className='pp-collection-card';link.href='?slug='+encodeURIComponent(p.slug);
-   const d=records.get(p.slug);
+   const d=records.get(p.slug);link.dataset.group=d.measurement_options?.collection_pricing?.subcategory||'';
    if(d.image_paths?.[0]){const img=node('img');img.src=sb.storage.from('product-images').getPublicUrl(d.image_paths[0]).data.publicUrl;img.alt=p.title;img.loading='lazy';link.append(img);}
    link.append(node('h2',p.title),node('p',d.short_description));cards.append(link);
   }
-  status.textContent=available.length?'':'Bu kategoride henüz satışa açık ürün bulunmuyor.';root.append(cards);return;
+  status.textContent=available.length?'':'Bu kategoride henüz satışa açık ürün bulunmuyor.';root.append(cards);
+  function filter(){let n=0;for(const card of cards.children){const visible=card.textContent.toLocaleLowerCase('tr').includes(search.value.toLocaleLowerCase('tr'))&&(!group?.value||card.dataset.group===group.value);card.hidden=!visible;if(visible)n++;}status.textContent=n?'':'Eşleşen ürün bulunamadı.';}
+  search.oninput=filter;if(group)group.onchange=filter;return;
  }
  const p=available.find(p=>p.slug===slug);if(!p)throw Error('Ürün satışa kapalı.');
  const d=records.get(slug),limits=d.measurement_options||{},cfg=limits.collection_pricing;
@@ -51,7 +60,8 @@ async function load(){
  let generation=0,latest;
  async function update(){
   const seq=++generation;latest=null;add.disabled=true;price.textContent='';status.textContent='';
-  if(!form.checkValidity()){status.textContent='Ölçü ve adet alanlarını belirtilen aralıkta doldurun.';return;}
+  if(!form.checkValidity()){const invalid=Array.from(form.elements).find(input=>input.validity&&!input.validity.valid);
+   status.style.color='#9d2525';status.textContent=invalid?invalid.closest('label').firstChild.textContent.trim()+' · '+invalid.min+'–'+invalid.max+' aralığında, '+invalid.step+' adımla girin.':'Ölçü veya adet geçersiz.';return;}
   const opts={p_slug:slug,p_selections:Object.fromEntries(selections.map(([k,v])=>[k,v.value]))};
   for(const [k,v] of new FormData(form))if(k.startsWith('p_')&&v!=='')opts[k]=Number(v);
   const count=quantity.valueAsNumber;

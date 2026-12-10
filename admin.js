@@ -14,7 +14,7 @@ function node(tag,content,cls){let x=document.createElement(tag);x.textContent=S
 function empty(txt){return node('p',txt,'empty-text')}
 function pimage(slug){return slug.startsWith('mat-stor-')?slug+'-1.webp':slug.replace('-zebra-perde','')+'-1.'+(slug.includes('siyah')?'png':'webp')}
 function setText(id,value){let x=el(id);if(x)x.textContent=String(value)}
-let costPanel;
+let costPanel, testPanel, bulkPanel;
 let pricePreview=null, lastPriceBatch=null, displayedPrices=[];
 function renderPriceList(){
  pricePreview=null;el("price-apply").disabled=true;
@@ -23,6 +23,10 @@ function renderPriceList(){
  const matches=products.filter(p=>(!category||p.collection===category)&&
    (p.title+' '+p.slug).toLocaleLowerCase('tr').includes(search));
  displayedPrices=matches;
+ if(!bulkPanel)bulkPanel=import('./admin-bulk-measurements.mjs').then(m=>m.mount(client));
+ bulkPanel.then(panel=>panel.setProducts(matches)).catch(()=>setText('bulk-rule-status','Toplu ayarlar yuklenemedi.'));
+ if(!testPanel)testPanel=import('./admin-pricing-test.mjs').then(m=>m.mount(client));
+ testPanel.then(panel=>panel.setProducts(matches)).catch(()=>setText('price-test-status','Test merkezi acilamadi.'));
  if(!costPanel)costPanel=import('./admin-product-costs.mjs').then(m=>m.mount(client));
  costPanel.then(panel=>panel.setProducts(products)).catch(()=>setText('cost-status','Maliyet ekranı yüklenemedi.'));
 
@@ -74,6 +78,30 @@ async function savePriceBatch(undo){
 }
 el('price-apply').onclick=()=>savePriceBatch(false);
 el('price-undo').onclick=()=>savePriceBatch(true);
+async function refreshPriceLog(){
+ const body=el('price-log-rows');body.replaceChildren();
+ const {data,error}=await client.rpc('shop_price_history',{p_limit:100});
+ if(error){setText('price-log-status',error.message);return;}
+ setText('price-log-status',data.length+' kayıt');
+ for(const h of data){
+  const row=node('tr',''),action=node('td','');
+  if(h.can_undo){
+   const undo=node('button','İşlem grubunu geri al');undo.type='button';
+   undo.onclick=async()=>{
+    if(!window.confirm('Bu işlem grubundaki tüm ürünlerin önceki fiyatlarına dönülsün mü?'))return;
+    undo.disabled=true;
+    const {error}=await client.rpc('shop_change_prices',{changes:null,reason:'Geçmişten geri alma',undo_batch:h.batch});
+    if(error){setText('price-log-status',error.message);undo.disabled=false;return;}
+    await renderImportedProducts();await refreshPriceLog();
+   };
+   action.append(undo);
+  }
+  row.append(node('td',new Date(h.changed_at).toLocaleString('tr-TR')),node('td',h.title||h.product_slug),node('td',h.actor),node('td',money(h.before_price)),node('td',money(h.after_price)),node('td',h.reason),action);body.append(row);
+ }
+}
+el('price-log-refresh').onclick=refreshPriceLog;
+el('price-log').ontoggle=()=>{if(el('price-log').open)void refreshPriceLog();};
+
 el('pricing-search').addEventListener('input',renderPriceList);
 el('pricing-category').addEventListener('change',renderPriceList);
 function sidebarGo(next){if(['pricing','home-vitrin'].includes(next)&&!['owner','admin'].includes(role))next='dashboard';if(!['pricing','home-vitrin','dashboard','orders','products','collections','customers','reviews','production','coupons','messages','reports','settings'].includes(next))return;view=next;document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!=='view-'+next);document.querySelectorAll('[data-section]').forEach(x=>x.classList.toggle('active',x.dataset.section===next));if(next==='pricing')renderPriceList();const labels={pricing:'Fiyatlandırma','home-vitrin':'Ana Sayfa Yönetimi',dashboard:'Yönetim Paneli',orders:'Siparişler',products:'Ürünler',collections:'Koleksiyonlar',customers:'Müşteriler',reviews:'Yorumlar',production:'Üretim Takibi',coupons:'Kuponlar',messages:'Mesajlar',reports:'Raporlar',settings:'Ayarlar'};setText('page-heading',labels[next]);el('sidebar').classList.remove('open');location.hash=next==='dashboard'?'':next}
