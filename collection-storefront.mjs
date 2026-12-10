@@ -59,22 +59,20 @@ async function load(){
  }
  const selections=[];
  for(const [label,choices] of Object.entries(cfg.choices||{}))selections.push([label,select(label,'selection'+selections.length,Object.keys(choices))]);
- const quantity=number('Adet','quantity',cfg.min_qty||1,Math.min(d.stock_qty??20,20),1);
+ const count=cfg.min_qty||1;
+ if(!Number.isInteger(count)||count<1||count>Math.min(d.stock_qty??20,20))throw Error('Bu ürün şu anda siparişe kapalı.');
  const add=node('button','Sepete Ekle');add.dataset.pkAdd=add.textContent;add.disabled=true;
  const purchaseRow=node('div');
  purchaseRow.className='pk-purchase-row';
- const quantityLabel=quantity.closest('label');
- quantityLabel.classList.add('pk-quantity');
- purchaseRow.append(quantityLabel,add);
+ purchaseRow.append(add);
  form.append(purchaseRow);
  let generation=0,latest;
  async function update(){
   const seq=++generation;latest=null;add.disabled=true;window.PKPrice.show({},null,0);status.textContent='';
   if(!form.checkValidity()){const invalid=Array.from(form.elements).find(input=>input.validity&&!input.validity.valid);
-   status.style.color='#9d2525';status.textContent=invalid?invalid.closest('label').firstChild.textContent.trim()+' · '+invalid.min+'–'+invalid.max+' aralığında, '+invalid.step+' adımla girin.':'Ölçü veya adet geçersiz.';return;}
+   status.style.color='#9d2525';status.textContent=invalid?invalid.closest('label').firstChild.textContent.trim()+' · '+invalid.min+'–'+invalid.max+' aralığında, '+invalid.step+' adımla girin.':'Girilen ölçü geçersiz.';return;}
   const opts={p_slug:slug,p_selections:Object.fromEntries(selections.map(([k,v])=>[k,v.value]))};
   for(const [k,v] of new FormData(form))if(k.startsWith('p_')&&v!=='')opts[k]=Number(v);
-  const count=quantity.valueAsNumber;
   try{
    const {data,error}=await sb.rpc('shop_collection_quote',{p_slug:slug,p_collection:category,p_options:opts,p_quantity:count});
    if(seq!==generation)return;if(error)throw error;

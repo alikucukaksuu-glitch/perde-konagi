@@ -102,7 +102,6 @@ function showProduct(p,d,campaigns=[]){
    if(main)main.style.display='';
  }
  window.pkMeasureBounds=d?.measurement_options||{};
- window.PKPrice.stockLimit(d?.stock_qty);
  const dimensions=[['en','min_width','max_width'],['boy','min_height','max_height']];
  for(const [id,minName,maxName] of dimensions){const input=document.getElementById(id);if(input){input.min=window.pkMeasureBounds[minName]??50;input.max=window.pkMeasureBounds[maxName]??280}}
  window.pkCatalogPricePerSqm=value;window.pkCatalogActive=p.is_active===true;window.pkCatalogValidated=p.is_active===true;

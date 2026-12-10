@@ -9,15 +9,7 @@
     const widths = [options.p_width_cm, options.p_second_width_cm].filter(n => n > 0);
     return widths.map(n => measures.format(n) + ' cm').join(' + ') + ' × ' + measures.format(options.p_height_cm) + ' cm';
   }
-  function quantity() {
-    const input = document.getElementById('pk-quantity');
-    const n = Number(input.value);
-    return Number.isInteger(n) && n >= 1 && n <= Number(input.max) ? n : 0;
-  }
-  function stockLimit(stock) {
-    document.getElementById('pk-quantity').max = String(Math.min(stock ?? 20, 20));
-  }
-  function show(options, unitTotal, count = quantity()) {
+  function show(options, unitTotal, count = 1) {
     document.getElementById('pk-entered-size').textContent = measurement(options);
     const valid = unitTotal != null && Number.isFinite(Number(unitTotal)) && count > 0;
     const amount = valid
@@ -29,5 +21,5 @@
       button.textContent = valid ? amount + ' — ' + label : label;
     }
   }
-  window.PKPrice = {show, quantity, stockLimit, money: value => prices.format(value) + ' TL'};
+  window.PKPrice = {show, money: value => prices.format(value) + ' TL'};
 })();
