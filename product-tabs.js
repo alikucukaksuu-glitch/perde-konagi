@@ -8,6 +8,8 @@
  const slug=query.get('slug')||path.replace(/\.html$/,'');
  if(!slug||slug==='index')return;
  const anchors=[
+  '.pp-product-intro .pp-badges',
+  '.customizer > .desc',
   '.pp-product-intro .pp-price-explain',
   '.pp-product-intro .pp-price-live',
   '.customizer .unit'
