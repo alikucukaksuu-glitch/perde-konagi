@@ -14,6 +14,7 @@ function node(tag,content,cls){let x=document.createElement(tag);x.textContent=S
 function empty(txt){return node('p',txt,'empty-text')}
 function pimage(slug){return slug.startsWith('mat-stor-')?slug+'-1.webp':slug.replace('-zebra-perde','')+'-1.'+(slug.includes('siyah')?'png':'webp')}
 function setText(id,value){let x=el(id);if(x)x.textContent=String(value)}
+let costPanel;
 let pricePreview=null, lastPriceBatch=null, displayedPrices=[];
 function renderPriceList(){
  pricePreview=null;el("price-apply").disabled=true;
@@ -22,6 +23,9 @@ function renderPriceList(){
  const matches=products.filter(p=>(!category||p.collection===category)&&
    (p.title+' '+p.slug).toLocaleLowerCase('tr').includes(search));
  displayedPrices=matches;
+ if(!costPanel)costPanel=import('./admin-product-costs.mjs').then(m=>m.mount(client));
+ costPanel.then(panel=>panel.setProducts(products)).catch(()=>setText('cost-status','Maliyet ekranı yüklenemedi.'));
+
  const rows=matches.map(p=>{
    const row=document.createElement('tr');
    row.append(node('td',p.title),node('td',p.price_per_sqm==null?'Eksik':money(p.price_per_sqm)),
