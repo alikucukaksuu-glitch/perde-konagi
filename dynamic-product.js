@@ -82,7 +82,17 @@ async function calculate(){
  }catch(e){if(seq!==sequence)return;ready=false;quote=null;el('dp-add').disabled=true;el('dp-quote').textContent='Fiyat doğrulanamadı';el('dp-quote-note').textContent=e.message||'Bağlantı sorunu'}
 }
 let debounce;
-function schedule(){clearTimeout(debounce);debounce=setTimeout(calculate,220)}
+function schedule(){
+ clearTimeout(debounce);
+ sequence++;
+ ready=false;
+ quote=null;
+ el('dp-add').disabled=true;
+ el('dp-add').textContent='Sepete Ekle';
+ el('dp-quote').textContent='—';
+ el('dp-quote-note').textContent='';
+ debounce=setTimeout(calculate,220);
+}
 function dynamicPrice(){el('dp-unit-price').textContent=money(product.price_per_sqm)}
 async function init(){
  if(!sb||!slug||!/^[a-z0-9-]{3,95}$/.test(slug)){el('dp-loading').textContent='Ürün bağlantısı geçersiz.';return}
@@ -110,11 +120,13 @@ document.querySelectorAll('input[name^="dp-"],#dp-kasa-color').forEach(input=>in
 el('dp-add').addEventListener('click',async()=>{
  if(!ready||!quote||!product?.is_active)return;
  const button=el('dp-add');button.disabled=true;
+ const requestVersion=sequence, options=params(), variantSelections=choices();
  try{
- const {data,error}=await sb.rpc('shop_quote_item',params());if(error||!data)throw error||new Error('Fiyat doğrulanamadı');
+ const {data,error}=await sb.rpc('shop_quote_item',options);if(requestVersion!==sequence)return;
+ if(error||!data)throw error||new Error('Fiyat doğrulanamadı');
  let cart=JSON.parse(localStorage.getItem('perdeKonagiCartV1')||'[]');if(!Array.isArray(cart))cart=[];
  if(cart.length>=50)throw Error('Sepetiniz dolu');
- cart.push({id:crypto.randomUUID(),options:params(),quote:data,quantity:1,variantSelections:choices(),productImage:el('dp-image').src,added_at:new Date().toISOString()});
+ cart.push({id:crypto.randomUUID(),options,quote:data,quantity:1,variantSelections,productImage:el('dp-image').src,added_at:new Date().toISOString()});
  localStorage.setItem('perdeKonagiCartV1',JSON.stringify(cart));
  el('dp-quote-note').textContent='✓ Ürün sepete eklendi. Sepetimi Gör bağlantısını kullanabilirsiniz.';
  }catch(e){el('dp-quote-note').textContent='Sepete eklenemedi: '+e.message}
