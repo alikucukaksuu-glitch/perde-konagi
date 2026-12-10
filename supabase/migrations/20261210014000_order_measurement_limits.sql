@@ -133,10 +133,13 @@ begin
     update public.shop_orders set customer_note = 'Mağazadan teslim numune · ' || sample.pickup_address where id = order_id;
   end if;
   insert into public.shop_order_items(order_id,product_slug,product_title,width_cm,height_cm,options,quantity,unit_price,line_total)
-    select order_id,x.slug,case when is_pickup then sample.title else product.title end,x.width_cm,x.height_cm,x.options,x.quantity,
+    select order_id,x.slug,case when is_pickup then sample.title else product.title end,x.width_cm,x.height_cm,
+      case when product.collection='aksesuar' then (x.options-'accessory_unit')||jsonb_build_object('accessory_unit',detail.measurement_options#>>'{collection_pricing,unit}')
+           else x.options-'accessory_unit' end,x.quantity,
       x.unit_cents::numeric/100,x.unit_cents::numeric*x.quantity/100
     from jsonb_to_recordset(p_items) as x(slug text,width_cm numeric,height_cm numeric,quantity integer,unit_cents integer,options jsonb)
-    join public.shop_products product on product.slug=x.slug;
+    join public.shop_products product on product.slug=x.slug
+    left join public.shop_product_details detail on detail.slug=x.slug;
   if public.shop_capture_checkout_documents(order_id,p_customer_id,p_delivery,p_terms_version,p_disclosure,p_agreement)
      is distinct from 'captured' then
     raise exception 'checkout_document_capture_failed';

@@ -34,6 +34,9 @@ export function describeMeasurement(options = {}) {
   const height = options.p_height_cm ?? options.height_cm;
   if (options.p_fabric_only === true && Number(options.p_fabric_m) > 0)
     return 'Dikimsiz kumaş · ' + options.p_fabric_m + ' metre';
+  if (Number(options.p_length_cm)>0) return options.p_length_cm+' cm';
+  if (Number(options.p_second_width_cm)>0 && Number(width)>0 && Number(height)>0)
+    return width+' × '+height+' cm + '+options.p_second_width_cm+' × '+height+' cm';
   return Number(width) > 0 && Number(height) > 0 ? width + ' × ' + height + ' cm' : '';
 }
 
@@ -45,7 +48,7 @@ export function describeSelections(options = {}) {
     const value = text(options[key] ?? options[legacyKeys[key]]);
     if (value) parts.push(label + ': ' + (labels && Object.hasOwn(labels, value) ? labels[value] : value));
   }
-  for (const [key, value] of variants(options.variantSelections)) parts.push(key + ': ' + value);
+  for (const [key, value] of variants({...options.variantSelections,...options.p_selections})) parts.push(key + ': ' + value);
   if (text(options.orderNote)) parts.push('Sipariş notu: ' + text(options.orderNote));
   return parts.join(' · ');
 }
