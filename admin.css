@@ -44,3 +44,47 @@
 .editor-actions .quick-primary{background:#9f7b52;color:white;border-color:#9f7b52}
 .editor-actions button:disabled{opacity:.5;cursor:wait}
 @media(max-width:520px){.product-filter,.product-filter input{width:100%;min-width:0}.product-editor{padding:19px}.editor-actions button{padding:11px}}
+
+/* Pricing workspace */
+#view-pricing {
+  --pricing-border: #d9dedb;
+  color: #202d29;
+  max-width: 1220px;
+  margin-inline: auto;
+  min-width: 0;
+}
+#view-pricing > h2 {
+  background: #243c35;
+  color: #fffaf0;
+  border-inline-start: 5px solid #cba96e;
+  border-radius: 12px;
+  padding: clamp(18px, 3vw, 32px);
+  font: 600 clamp(24px, 3vw, 36px)/1.15 Georgia, serif;
+  margin: 0 0 18px;
+}
+#view-pricing label {display: grid; gap: 6px; min-width: 0; font-size: 13px; font-weight: 600}
+#view-pricing > label {display: inline-grid; width: min(46%, 350px); margin: 0 12px 16px 0}
+#view-pricing :is(input, select) {width: 100%; min-width: 0; min-height: 42px; box-sizing: border-box; border: 1px solid #abb9b1; border-radius: 7px; background: white; color: #202d29; padding: 8px 10px}
+#view-pricing details, #view-pricing > fieldset {background: white; border: 1px solid var(--pricing-border); border-radius: 10px; margin: 0 0 10px; min-width: 0; padding: 0 16px}
+#view-pricing details > summary {padding: 15px 0; cursor: pointer; color: #264337; font-weight: 650; font-size: 15px}
+#view-pricing details[open] > summary {border-bottom: 1px solid var(--pricing-border); margin-bottom: 14px}
+#view-pricing details[open] {padding-bottom: 14px}
+#view-pricing :is(#bulk-measures, #price-change-fields, #price-test-inputs, #cost-fields) {display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,160px),1fr)); gap: 12px; align-items: end}
+#view-pricing #bulk-measures {border: 0; padding: 0}
+#view-pricing #price-change-fields {padding: 14px 16px 18px; margin-top: 20px}
+#view-pricing legend {font-weight: 700; padding-inline: 5px}
+#view-pricing #price-test-inputs {margin-block: 14px}
+#view-pricing button {min-height: 42px; border-radius: 7px; padding-inline: 14px; cursor: pointer}
+#view-pricing button:disabled {opacity: .55; cursor: default}
+#view-pricing :focus-visible {outline: 3px solid #236657; outline-offset: 2px}
+#view-pricing #price-test-result:not(:empty) {display: grid; grid-template-columns: minmax(0,1fr) auto; border-radius: 8px; background: #eff4ef; padding: 12px 16px; gap: 7px 12px}
+#view-pricing #price-test-result dd {margin: 0; text-align: end; font-weight: 650}
+#view-pricing table {width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums}
+#view-pricing th {background: #edf2ef; color: #304a40}
+#view-pricing :is(td,th) {text-align: start; padding: 10px; border-bottom: 1px solid var(--pricing-border)}
+@media(max-width: 650px) {
+  #view-pricing > label {width: 100%; margin-right: 0}
+  #view-pricing details {padding-inline: 12px}
+  #view-pricing > table {font-size: 12px; table-layout: fixed}
+  #view-pricing > table :is(td,th) {overflow-wrap: anywhere; padding: 8px 4px}
+}
