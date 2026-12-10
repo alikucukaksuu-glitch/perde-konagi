@@ -11,3 +11,10 @@
 .collection-options>.pk-price-card {margin:0}.collection-options>.pk-unit-price {margin-bottom:-.6rem}
 .pp-product-customizer>.pk-price-card {margin-bottom:1rem}
 @media(max-width:480px){.pk-price-card{padding:.75rem .8rem;gap:.4rem .65rem}.pk-price-card [data-pk-amount]{font-size:clamp(1.3rem,5.5vw,1.65rem)}}
+
+/* Let the gallery and configurator shrink inside the product grid. */
+main.wrap .layout > div {min-width:0}
+@media(max-width:360px){
+ body #pk-global-header .inner{gap:6px;padding-inline:10px}
+ body #pk-global-header .icons{gap:7px}
+}

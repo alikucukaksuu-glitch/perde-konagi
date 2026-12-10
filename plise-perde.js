@@ -31,7 +31,6 @@ let selected={fabric:'Beyaz',profile:'Beyaz',surface:'Pimapen',mounting:'Vidalı
 const palette=Object.fromEntries([...colors,...profiles]);
 const photo=path=>path?.startsWith('https://')?path:'https://rwylhxrtggsicieuyjrm.supabase.co/storage/v1/object/public/product-images/'+String(path).split('/').map(encodeURIComponent).join('/');
 const money=n=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(Number(n));
-const fmt=n=>new Intl.NumberFormat('tr-TR',{maximumFractionDigits:1}).format(Number(n));
 const clean=v=>String(v??'').trim().replace(',','.');
 const parse=v=>{const s=clean(v);if(!/^\d+(?:\.\d)?$/.test(s))return null;return Number(s)};
 const note=t=>$('pp-status').textContent=t;

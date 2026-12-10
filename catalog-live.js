@@ -109,7 +109,7 @@ function showProduct(p,d,campaigns=[]){
  if(!p.is_active||d?.stock_qty===0||d?.display_status==='draft'){blockPurchase(statusMsg);return}
  if(typeof window.calc==='function')window.calc();
  if(window.pkHasActiveCampaign){
-  const button=document.getElementById('add-cart'),box=document.getElementById('breakdown');
+  const button=document.getElementById('add-cart');
   if(button){button.disabled=true;button.textContent='İndirimli fiyat doğrulanıyor…'}
 
 
