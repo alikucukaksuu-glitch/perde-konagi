@@ -41,3 +41,43 @@ begin
     return next;
 end;
 $$;
+
+-- Wide fabrics: each array element is one panel's actual width.
+create function shop_pricing.fabric_quote(widths numeric[], height_cm numeric,
+    min_w numeric,max_w numeric,min_h numeric,max_h numeric,pleat numeric,rate numeric,qty integer)
+returns table(fabric_metres numeric,unit_price numeric,total numeric)
+language plpgsql immutable as $$
+declare w numeric;
+begin
+    if cardinality(widths) is null or cardinality(widths) not between 1 and 2 or
+       pleat is null or pleat <= 0 or rate is null or rate < 0 or qty is null or qty < 1 then
+        raise exception 'Kanat, pile, fiyat veya adet geçersiz.';
+    end if;
+    perform shop_pricing.dimension_cm(height_cm,min_h,max_h,1,1,0);
+    fabric_metres := 0;
+    foreach w in array widths loop
+        perform shop_pricing.dimension_cm(w,min_w,max_w,1,1,0);
+        fabric_metres := fabric_metres+w*pleat/100;
+    end loop;
+    unit_price := round(fabric_metres*rate,2);
+    total := unit_price*qty;
+    return next;
+end;
+$$;
+
+create function shop_pricing.accessory_total(sale_unit text,rate numeric,qty integer,min_qty integer,
+    length_cm numeric,min_length numeric,max_length numeric,input_step numeric)
+returns numeric language plpgsql immutable as $$
+declare factor numeric := 1;
+begin
+    if min_qty is null or min_qty < 1 or qty is null or qty < min_qty or rate is null or rate < 0 then
+        raise exception 'Birim fiyat veya sipariş miktarı geçersiz.';
+    end if;
+    if sale_unit = 'metre' then
+        factor := shop_pricing.dimension_cm(length_cm,min_length,max_length,input_step,input_step,0)/100;
+    elsif sale_unit is null or sale_unit not in ('adet','takım','paket','çift') then
+        raise exception 'Satış birimi geçersiz.';
+    end if;
+    return round(rate*factor*qty,2);
+end;
+$$;
