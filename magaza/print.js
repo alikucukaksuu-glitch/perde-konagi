@@ -55,7 +55,10 @@ async function waRefreshEligibility(){
   const session=await waCheckOrder();
   const data=await waMediaRequest(session);
   if(data.state==='ready'&&!waBlocked){button.disabled=false;pdfStatus('Alıcı: '+waContact+' · Hat: '+waBucket+'. PDF gönderimden önce kontrol edilebilir.');}
-  else pdfStatus('Doğrudan PDF gönderimi şu anda kapalı. Ücret, 24 saat veya dosya servisi doğrulaması gerekiyor.');
+  else if(data.state==='order_pdf_unverified')pdfStatus('A4 formu indirilebilir. Doğrudan gönderim, PDF içeriğinin sunucu tarafında siparişe bağlanması doğrulanana kadar kapalı.');
+  else if(data.state==='rate_unverified')pdfStatus('Bu hattın Netgsm ücret doğrulaması eksik. PDF indirilebilir; doğrudan gönderim kapalı.');
+  else if(data.state==='window_closed')pdfStatus('24 saatlik WhatsApp yanıt süresi dolmuş. PDF indirilebilir; doğrudan gönderim kapalı.');
+  else pdfStatus('Doğrudan PDF gönderimi şu anda kapalı. Dosya servisi doğrulaması gerekiyor.');
  }catch{pdfStatus('Doğrudan PDF gönderimi henüz doğrulanmadı. Mevcut PDF indirme işlemini kullanabilirsiniz.');}
 }
 async function waSendOrderPdf(){

@@ -1,6 +1,8 @@
 import { validateMedia } from "./validate-media.js";
 // Explicit release lock. No external message transmission in this deployment.
 const RELEASE_SEND_ENABLED=false;
+// Client-generated A4 bytes do not prove order provenance. Independent fail-closed gate.
+const ORDER_PDF_SEND_ENABLED=false;
 const MAX_REQUEST=17_000_000;
 const origins=new Set(["https://perdekonagi.com","https://www.perdekonagi.com"]);
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,6 +49,7 @@ Deno.serve(async req=>{
   const gate=await rpc("konak_wa_media_eligibility_v1",{...scope,p_order:order});
   if(gate.code!==200)return respond({state:"blocked"},[400,403,404,409].includes(gate.code)?gate.code:503);
   if(gate.state!=="ready")return respond({state:gate.state});
+  if(order!==null&&!ORDER_PDF_SEND_ENABLED)return respond({state:"order_pdf_unverified"});
   const username=Deno.env.get("KONAK_NETGSM_USERNAME"),password=Deno.env.get("KONAK_NETGSM_PASSWORD");
   if(!RELEASE_SEND_ENABLED||Deno.env.get("KONAK_NETGSM_MEDIA_ENABLED")!=="true"||!username||!password)return respond({state:"media_disabled"});
   if(req.method==="GET")return respond({state:"ready"});
