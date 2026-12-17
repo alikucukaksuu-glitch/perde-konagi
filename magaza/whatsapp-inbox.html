@@ -88,6 +88,10 @@
 .wa-read-actions:has(button[hidden]):has(#read-status:empty){display:none}
 #mark-read{font-size:.78rem}
 #read-status{font-size:.75rem;color:#466456}
+#media-form:not([hidden]){display:grid;gap:8px;padding:16px;background:white;border-top:1px solid #dce5de}
+#media-form input{max-width:100%;min-width:0;font:inherit;font-size:.85rem}
+#media-form button{justify-self:start;background:#176344;color:white}
+#media-status:not(:empty){margin:0;padding:10px 16px;background:#f8faf8;font-size:.84rem;color:#465f52}
 </style>
 </head>
 <body>
@@ -123,10 +127,17 @@
 <textarea id="reply-text" maxlength="4096" required></textarea>
 <button id="reply-submit" type="submit">Gönder</button>
 </form>
-<p id="reply-status" role="status"></p><p class="wa-privacy">Manuel gönderim yalnızca yetkili kullanıcılar ve açık 24 saatlik yanıt penceresi için kullanılabilir.</p>
+<p id="reply-status" role="status"></p>
+<form id="media-form" hidden aria-label="Dosya gönderimi">
+<label for="media-file">Fotoğraf, video veya PDF ekle</label>
+<input id="media-file" type="file" accept="image/jpeg,image/png,video/mp4,application/pdf" required>
+<small>JPG/PNG: 5 MB · MP4/PDF: 16 MB</small>
+<button id="media-submit" type="submit" disabled>Dosyayı gönder</button>
+</form>
+<p id="media-status" role="status"></p><p class="wa-privacy">Manuel gönderim yalnızca yetkili kullanıcılar ve açık 24 saatlik yanıt penceresi için kullanılabilir.</p>
 </section>
 </div>
 </main>
-<script src="./whatsapp-inbox.js?v=10permissions" defer></script>
+<script src="./whatsapp-inbox.js?v=12media" defer></script>
 </body>
 </html>

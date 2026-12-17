@@ -69,6 +69,44 @@
 
   const customerPanel=element("customer-context");
   const customerBody=element("customer-context-body");
+
+  function orderPhoneKey(value){
+    const n=String(value??"").replace(/[^0-9]/g,"");
+    if(/^90[0-9]{10}$/.test(n))return n;
+    if(/^0090[0-9]{10}$/.test(n))return n.slice(2);
+    if(/^0[0-9]{10}$/.test(n))return "9"+n;
+    if(/^[0-9]{10}$/.test(n))return "90"+n;
+    return "";
+  }
+  async function openMatchedOrderPdf(orderNumber,expectedName,selectedContact,selectedBucket,button,notice){
+    if(!/^[0-9]+$/.test(String(orderNumber))||!/^90[0-9]{10}$/.test(selectedContact)||!["0850","0501"].includes(selectedBucket)||contact!==selectedContact||bucket!==selectedBucket)return;
+    const current=threadController;
+    const tab=window.open("about:blank","_blank");
+    if(!tab){notice.textContent="Açılır pencereye izin verin.";return;}
+    try{tab.opener=null;}catch{}
+    button.disabled=true;notice.textContent="Sipariş eşleşmesi doğrulanıyor…";
+    try{
+      const client=window.parent.__konakErpClient;
+      const session=(await client.auth.getSession()).data?.session;
+      if(!session?.user?.id)throw new Error("Oturum gerekli.");
+      const member=await client.from("erp_members").select("role").eq("organization_id",org).eq("user_id",session.user.id).maybeSingle();
+      if(member.error||member.data?.role!=="owner")throw new Error("Şirket sahibi yetkisi gerekli.");
+      const result=await client.from("erp_orders").select("id,order_number,customer_name,customer_phone,status,order_type").eq("organization_id",org).eq("order_number",String(orderNumber)).limit(2);
+      const rows=result.data;
+      if(result.error||!Array.isArray(rows)||rows.length!==1)throw new Error("Sipariş benzersiz olarak doğrulanamadı.");
+      const o=rows[0],name=v=>String(v??"").trim().toLocaleLowerCase("tr-TR");
+      if(!name(expectedName)||name(o.customer_name)!==name(expectedName)||orderPhoneKey(o.customer_phone)!==selectedContact||String(o.order_number)!==String(orderNumber)||["cancelled","voided"].includes(o.status)||o.order_type!=="new")throw new Error("Sipariş, müşteri veya telefon eşleşmedi; form açılmadı.");
+      if(current?.signal.aborted||contact!==selectedContact||bucket!==selectedBucket)throw new Error("Sohbet değişti; tekrar seçin.");
+      if(!/^[0-9a-f-]{36}$/i.test(o.id))throw new Error("Geçersiz sipariş kimliği.");
+      const url=new URL("./print.html",location.href);
+      url.searchParams.set("type","a4");url.searchParams.set("org",org);url.searchParams.set("id",o.id);
+      url.searchParams.set("wa_order","1");
+      url.hash=new URLSearchParams({wa_bucket:selectedBucket,wa_contact:selectedContact}).toString();
+      tab.location.replace(url.href);notice.textContent="Müşteri formu yeni sekmede açıldı.";
+    }catch(error){try{tab.close()}catch{}notice.textContent=error.message||"Form açılamadı.";}
+    finally{button.disabled=false;}
+  }
+
   function renderCustomerContext(data){
     customerBody.replaceChildren();customerPanel.hidden=!data;customerPanel.open=false;
     if(!data)return;
@@ -86,6 +124,12 @@
       add(row,"p",[order.type,order.status].filter(Boolean).join(" · ")||"Durum bilgisi yok");
       if(order.delivery_date)add(row,"p","Teslim tarihi: "+order.delivery_date);
       if(order.created_at)add(row,"small","Kayıt: "+timeLabel(order.created_at));
+      if(["0850","0501"].includes(bucket)&&/^90[0-9]{10}$/.test(contact||"")&&/^[0-9]+$/.test(String(order.number))&&!["cancelled","voided"].includes(order.status)&&order.type==="new"){
+        const selectedContact=contact,selectedBucket=bucket;
+        const button=add(row,"button","A4 sipariş formunu aç");button.type="button";
+        const notice=add(row,"small","");notice.setAttribute("role","status");
+        button.addEventListener("click",()=>openMatchedOrderPdf(order.number,data.name,selectedContact,selectedBucket,button,notice));
+      }
       customerBody.append(row);
     }
   }
@@ -152,6 +196,57 @@
   });
   setInterval(()=>{if(document.visibilityState==="visible")void loadUnread();},20000);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")void loadUnread();});
+
+  const mediaForm = element("media-form"), mediaFile = element("media-file"), mediaSubmit = element("media-submit"), mediaStatus = element("media-status");
+  const mediaLimits = {"image/jpeg":5000000,"image/png":5000000,"video/mp4":16000000,"application/pdf":16000000};
+  let mediaBusy = false;
+  function fileIsValid(file) {
+    return !!file && Object.hasOwn(mediaLimits,file.type) && file.size>0 && file.size<=mediaLimits[file.type];
+  }
+  mediaFile.addEventListener("change", () => {
+    const file = mediaFile.files[0];
+    mediaSubmit.disabled = mediaBusy || !fileIsValid(file);
+    mediaStatus.textContent = !file ? "" : fileIsValid(file) ? "Seçildi: "+file.name : "Dosya türü veya boyutu uygun değil.";
+  });
+  async function mediaRequest(current,selected,selectedBucket,form) {
+    const session=(await window.parent.__konakErpClient?.auth?.getSession())?.data?.session;
+    if(!org||!session?.access_token)throw new Error("auth");
+    const url=new URL("https://rwylhxrtggsicieuyjrm.supabase.co/functions/v1/konak-whatsapp-media");
+    url.searchParams.set("org",org);url.searchParams.set("bucket",selectedBucket);url.searchParams.set("contact",selected);
+    const response=await fetch(url,{method:form?"POST":"GET",headers:{Authorization:"Bearer "+session.access_token},body:form,cache:"no-store",redirect:"error",signal:AbortSignal.any([current.signal,AbortSignal.timeout(form?60000:12000)])});
+    if(!response.ok)throw new Error("media_request");return response.json();
+  }
+  async function checkMedia(current,selected,selectedBucket) {
+    try{
+      const data=await mediaRequest(current,selected,selectedBucket);
+      if(current.signal.aborted)return;
+      mediaForm.hidden=data.state!=="ready";
+      mediaStatus.textContent=data.state==="ready"?"":data.state==="rate_unverified"?"Dosya gönderimi için ücret doğrulaması gerekiyor.":"Dosya gönderimi test aşamasında; henüz açık değil.";
+    }catch{if(!current.signal.aborted)mediaStatus.textContent="Dosya gönderimi henüz etkin değil.";}
+  }
+  mediaForm.addEventListener("submit",async event=>{
+    event.preventDefault();
+    const current=threadController,selected=contact,selectedBucket=bucket,file=mediaFile.files[0];
+    if(!current||!selected||mediaBusy||mediaForm.hidden||replySubmit.disabled||!fileIsValid(file))return;
+    if(!window.confirm(selectedBucket+" hattından "+selected+" numarasına "+file.name+" gönderilsin mi?"))return;
+    mediaBusy=true;mediaFile.disabled=mediaSubmit.disabled=replySubmit.disabled=true;
+    mediaStatus.textContent="Dosya Netgsm'e iletiliyor…";
+    const form=new FormData();form.set("file",file);form.set("id",crypto.randomUUID());
+    let canRetry=false;
+    try{
+      const result=await mediaRequest(current,selected,selectedBucket,form);
+      if(current.signal.aborted)return;
+      if(result.state==="accepted"){mediaFile.value="";mediaStatus.textContent="Netgsm dosyayı kabul etti. Teslim durumu ayrıca doğrulanacak.";canRetry=true;}
+      else if(result.state==="rejected"){mediaStatus.textContent="Netgsm dosyayı reddetti. Gönderim gerçekleşmedi.";canRetry=true;}
+      else if(["rate_unverified","window_closed","unsupported","media_disabled"].includes(result.state)){mediaForm.hidden=true;mediaStatus.textContent="Dosya gönderim koşulları artık karşılanmıyor.";}
+      else{mediaForm.hidden=true;mediaStatus.textContent="Gönderim sonucu belirsiz. Tekrar göndermeden önce sohbet geçmişini kontrol edin.";}
+    }catch{if(!current.signal.aborted){mediaForm.hidden=true;mediaStatus.textContent="Gönderim sonucu doğrulanamadı. Tekrar göndermeden önce geçmişi kontrol edin.";}}
+    finally{
+      mediaBusy=false;
+      if(!current.signal.aborted){mediaFile.disabled=false;replySubmit.disabled=false;mediaSubmit.disabled=!canRetry||!fileIsValid(mediaFile.files[0]);}
+    }
+  });
+
 
   function describe(message) {
     return message.body || mediaNames[message.type] || "WhatsApp bildirimi";
@@ -302,6 +397,7 @@
       const data = await request("manual-reply", current.signal, { contact: selected });
       if (current.signal.aborted) return;
       replyForm.hidden = data.state !== "ready";
+      if(data.state==="ready")void checkMedia(current,selected,bucket);
       replyStatus.textContent = ({
         rate_unverified: "Manuel gönderim kapalı. Bu hattın Netgsm servis ücreti doğrulanmayı bekliyor.",
         window_closed: "Manuel cevap için müşterinin son 24 saat içinde bu hatta yazmış olması gerekiyor.",
@@ -320,7 +416,7 @@
     const current = threadController;
     const selected = contact;
     const body = replyText.value.trim();
-    if (!current || !selected || !body || replySubmit.disabled) return;
+    if (!current || !selected || !body || replySubmit.disabled || mediaBusy) return;
     const id = crypto.randomUUID();
     replySubmit.disabled = replyText.disabled = quickReply.disabled = true;
     replyStatus.textContent = "Cevap Netgsm’e iletiliyor…";
@@ -358,6 +454,7 @@
   function resetThread() {
     threadController?.abort();
     contact = null;
+    mediaForm.hidden=true;mediaFile.value="";mediaFile.disabled=false;mediaSubmit.disabled=true;mediaStatus.textContent="";
     renderCustomerContext(null);
     messages = [];
     readStatus.textContent="";renderUnread();
@@ -377,6 +474,7 @@
   }
 
   async function openThread(selected, append = false) {
+    if(mediaBusy&&!append)return;
     if (!append) {
       resetThread();
       contact = selected;
@@ -448,7 +546,7 @@
 
   for (const tab of tabs) {
     tab.addEventListener("click", () => {
-      if (bucket === tab.dataset.bucket) return;
+      if (mediaBusy || bucket === tab.dataset.bucket) return;
       bucket = tab.dataset.bucket;
       ++unreadGeneration;unreadCounts={};
       search.value = "";
@@ -462,7 +560,7 @@
   }
 
   function reload() {
-    if (contact && !markBusy && !replySubmit.disabled && !replyText.value.trim()) void openThread(contact);
+    if (contact && !markBusy && !mediaBusy && !mediaFile.value && !replySubmit.disabled && !replyText.value.trim()) void openThread(contact);
     void loadList();
   }
 

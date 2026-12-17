@@ -3,6 +3,92 @@ const API='https://rwylhxrtggsicieuyjrm.supabase.co',KEY='sb_publishable_ZuVtzdk
 const sb=window.supabase?.createClient(API,KEY),$=id=>document.getElementById(id);
 const q=new URLSearchParams(location.search),id=q.get('id'),orgId=q.get('org'),mode=q.get('type')==='bulk'?'bulk':q.get('type')==='label'?'label':'a4',reprint=q.get('reprint')==='1',bulkReprint=mode==='bulk'&&q.get('bulk_reprint')==='1';
 let order=null,company=null,branch=null,allBranches=[],items=[];
+
+const waOrderMode=q.get('wa_order')==='1';
+const waParams=new URLSearchParams(location.hash.slice(1)),waBucket=waParams.get('wa_bucket'),waContact=waParams.get('wa_contact');
+let waSending=false,waBlocked=false;
+function waOrderPhone(value){
+ const n=String(value??'').replace(/[^0-9]/g,'');
+ if(/^90[0-9]{10}$/.test(n))return n;
+ if(/^0090[0-9]{10}$/.test(n))return n.slice(2);
+ if(/^0[0-9]{10}$/.test(n))return '9'+n;
+ if(/^[0-9]{10}$/.test(n))return '90'+n;
+ return '';
+}
+async function waVerifiedSession(){
+ if(!waOrderMode||mode!=='a4'||!['0850','0501'].includes(waBucket)||!/^90[0-9]{10}$/.test(waContact||''))throw Error('WhatsApp sohbet bilgisi geçersiz.');
+ const session=(await sb.auth.getSession()).data?.session;
+ if(!session?.access_token||!session.user?.id)throw Error('ERP oturumu gerekli.');
+ const member=await sb.from('erp_members').select('role').eq('organization_id',orgId).eq('user_id',session.user.id).maybeSingle();
+ if(member.error||member.data?.role!=='owner')throw Error('Şirket sahibi yetkisi gerekli.');
+ return session;
+}
+async function waCheckOrder(){
+ const session=await waVerifiedSession();
+ const fresh=await sb.from('erp_orders').select('id,order_number,customer_name,customer_phone,status,order_type,updated_at').eq('organization_id',orgId).eq('id',id).single();
+ const current=fresh.data;
+ if(fresh.error||!current||!order||waOrderPhone(current.customer_phone)!==waContact||waOrderPhone(order.customer_phone)!==waContact||
+    String(current.order_number)!==String(order.order_number)||String(current.updated_at)!==String(order.updated_at)||
+    ['cancelled','voided'].includes(current.status)||current.order_type!=='new')throw Error('Sipariş değişti veya alıcı eşleşmiyor. Formu yeniden açın.');
+ const url=new URL(API+'/functions/v1/konak-whatsapp-erp/thread');
+ url.searchParams.set('org',orgId);url.searchParams.set('bucket',waBucket);url.searchParams.set('contact',waContact);
+ const r=await fetch(url,{headers:{Authorization:'Bearer '+session.access_token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
+ if(!r.ok)throw Error('WhatsApp müşteri eşleşmesi doğrulanamadı.');
+ const context=(await r.json()).customer_context;
+ const name=v=>String(v??'').trim().toLocaleLowerCase('tr-TR');
+ if(context?.state!=='matched'||!name(context.name)||name(context.name)!==name(current.customer_name)||!Array.isArray(context.orders)||
+    context.orders.filter(o=>String(o.number)===String(current.order_number)).length!==1)throw Error('Sipariş bu sohbetin doğrulanmış müşteri kayıtları arasında değil.');
+ return session;
+}
+async function waMediaRequest(session,form){
+ const url=new URL(API+'/functions/v1/konak-whatsapp-media');
+ url.searchParams.set('org',orgId);url.searchParams.set('bucket',waBucket);url.searchParams.set('contact',waContact);url.searchParams.set('order',id);
+ const res=await fetch(url,{method:form?'POST':'GET',headers:{Authorization:'Bearer '+session.access_token},body:form,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(form?65000:12000)});
+ if(!res.ok)throw Error('Dosya gönderim servisi yanıtı doğrulanamadı.');
+ return res.json();
+}
+async function waRefreshEligibility(){
+ const button=$('erp-wa-send-pdf');
+ if(!waOrderMode||!button)return;
+ button.hidden=false;button.disabled=true;
+ try{
+  const session=await waCheckOrder();
+  const data=await waMediaRequest(session);
+  if(data.state==='ready'&&!waBlocked){button.disabled=false;pdfStatus('Alıcı: '+waContact+' · Hat: '+waBucket+'. PDF gönderimden önce kontrol edilebilir.');}
+  else pdfStatus('Doğrudan PDF gönderimi şu anda kapalı. Ücret, 24 saat veya dosya servisi doğrulaması gerekiyor.');
+ }catch{pdfStatus('Doğrudan PDF gönderimi henüz doğrulanmadı. Mevcut PDF indirme işlemini kullanabilirsiniz.');}
+}
+async function waSendOrderPdf(){
+ const button=$('erp-wa-send-pdf');
+ if(waSending||waBlocked||pdfBusy||button.disabled||!order)return;
+ if(!window.confirm('#'+order.order_number+' numaralı A4 müşteri formu '+waBucket+' hattından '+waContact+' numarasına gönderilsin mi?'))return;
+ waSending=pdfBusy=true;button.disabled=true;$('pdf-btn').disabled=true;$('customer-whatsapp-btn').disabled=true;
+ let attempted=false;
+ try{
+   let session=await waCheckOrder();
+   if((await waMediaRequest(session)).state!=='ready')throw Error('Dosya gönderim izni açık değil.');
+   pdfStatus('A4 müşteri formu hazırlanıyor…');
+   const blob=await createCustomerPdf();
+   if(!blob||blob.size<=0||blob.size>16000000)throw Error('PDF boş veya 16 MB sınırını aşıyor.');
+   session=await waCheckOrder();
+   if((await waMediaRequest(session)).state!=='ready')throw Error('Gönderim koşulları değişti.');
+   const form=new FormData();
+   form.set('id',crypto.randomUUID());
+   form.set('file',new File([blob],customerPdfFileName(),{type:'application/pdf'}));
+   attempted=true;pdfStatus('PDF Netgsm’e iletiliyor…');
+   const result=await waMediaRequest(session,form);
+   if(result.state==='accepted'){waBlocked=true;pdfStatus('Netgsm PDF gönderimini kabul etti. Teslim durumu sohbetten kontrol edilmelidir.');}
+   else if(result.state==='rejected'){waBlocked=true;pdfStatus('Netgsm PDF gönderimini reddetti. Tekrar denemeden önce sohbeti kontrol edin.',true);}
+   else{waBlocked=true;pdfStatus('Gönderim sonucu kesinleşmedi. Yeniden göndermeden önce sohbet geçmişini kontrol edin.',true);}
+ }catch(e){
+   if(attempted)waBlocked=true;
+   pdfStatus(attempted?'Gönderim sonucu belirsiz. Tekrar göndermeden önce sohbeti kontrol edin.':(e.message||'PDF gönderilemedi.'),true);
+ }finally{
+   waSending=pdfBusy=false;$('pdf-btn').disabled=false;$('customer-whatsapp-btn').disabled=false;
+   if(!waBlocked)button.disabled=false;
+ }
+}
+
 const fmt=n=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(Number(n)||0);
 const date=s=>s?new Date(s.length===10?s+'T12:00:00':s).toLocaleDateString('tr-TR'):'—';
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=String(text??'');return e}
@@ -458,6 +544,7 @@ async function startBulk(){
 
 async function start(){
  $('back').href='./?view=orders'+(orgId?'&org='+encodeURIComponent(orgId):'');
+ if(waOrderMode){try{await waVerifiedSession();}catch(e){fail(e.message);return}}
  if(mode==='bulk'){await startBulk();return}
  $('print-title').textContent=mode==='label'?'Üretim Barkod Etiketleri':'A4 Müşteri Çıktısı';
  if(!sb||!id||!orgId){fail('Eksik bağlantı veya giriş bilgisi');return}
@@ -468,12 +555,13 @@ async function start(){
   if(membershipError||!['owner','manager'].includes(membership?.role)){fail('Üretim etiketi yazdırma yalnızca yönetici yetkisiyle yapılabilir.');return}
  }
  const [{data:o,error:e1},{data:rows,error:e2},{data:co,error:e3}]=await Promise.all([
-  sb.from('erp_orders').select('id,organization_id,branch_id,order_number,customer_name,customer_phone,delivery_date,customer_note,subtotal_amount,discount_percent,discount_amount,total_amount,paid_amount,status,barcode_printed_at,created_at').eq('id',id).eq('organization_id',orgId).single(),
+  sb.from('erp_orders').select('id,organization_id,branch_id,order_number,customer_name,customer_phone,delivery_date,customer_note,subtotal_amount,discount_percent,discount_amount,total_amount,paid_amount,status,barcode_printed_at,created_at,updated_at,order_type').eq('id',id).eq('organization_id',orgId).single(),
   sb.from('erp_order_items').select('id,category,product_name,width_cm,height_cm,unit_price,production_note,barcode,status').eq('order_id',id).eq('organization_id',orgId).order('created_at'),
   sb.from('erp_organizations').select('id,name,logo_url,phone,email,address,instagram').eq('id',orgId).single()
  ]);
  if(e1||e2||e3){fail('Sipariş bilgileri alınamadı: '+(e1||e2||e3).message);return}
  order=o;items=rows||[];company=co;
+ if(waOrderMode){try{await waCheckOrder()}catch(e){fail(e.message);return}}
  const {data:br,error:e4}=await sb.from('erp_branches').select('id,name,address,phone').eq('organization_id',orgId).order('name');
  if(e4){fail('Şube bilgisi alınamadı: '+e4.message);return}
  allBranches=br||[];branch=allBranches.find(b=>b.id===o.branch_id);
@@ -509,6 +597,7 @@ async function start(){
   $('pdf-btn').disabled=false;$('customer-whatsapp-btn').disabled=false;
   $('pdf-btn').onclick=downloadCustomerPdf;
   $('customer-whatsapp-btn').onclick=sendCustomerPdfWhatsapp;
+  if(waOrderMode){$('back').href='./?view=whatsapp&org='+encodeURIComponent(orgId);$('customer-whatsapp-btn').hidden=true;$('erp-wa-send-pdf').onclick=waSendOrderPdf;void waRefreshEligibility();}
  }
  $('print-btn').disabled=false;
  $('print-btn').onclick=async()=>{
