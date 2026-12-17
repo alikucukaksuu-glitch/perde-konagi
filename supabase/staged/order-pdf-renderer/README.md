@@ -18,3 +18,7 @@ pagination sample is synthetic and does not demonstrate actual order totals.
 
 The local Chromium test ran in an isolated test container. Do not disable the
 browser sandbox in production. No customer data or outbound messages were used.
+
+## Legacy A4 layout adaptation
+
+The staged v2 renderer reuses the existing A4 category and totals markup from print.js and the exact source print.css. It deliberately omits remote logos, uses only customer-facing pile and wing metadata from the restricted v2 snapshot, rejects unsupported categories and quantities, and removes text clipping in the staged output. This is not yet pixel-identical to the production form. 22 in-memory assertions passed, including 100 items in HTML. The v2 SQL function was applied and checked: two matched snapshots returned valid digests, two were rejected; anon/authenticated execute denied. Browser PDF output of this legacy-layout version is NOT verified because the local test environment could not resolve GitHub. No production renderer or sending lock changes. Run `node --test supabase/staged/order-pdf-renderer/render-legacy-a4.test.mjs` from repo root to repeat the isolated tests. The earlier one-page/six-page PDF rendering tests concern the simpler preview only.
