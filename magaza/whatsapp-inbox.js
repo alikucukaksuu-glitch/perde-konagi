@@ -140,7 +140,9 @@
   function renderMessages() {
     const all = new Map();
     for (const message of [...replies, ...messages]) {
-      all.set(message.direction + ":" + (message.wamid || message.id), message);
+      const key = message.direction + ":" + (message.wamid || message.id);
+      const previous = all.get(key);
+      all.set(key, { ...previous, ...message, delivery_status: message.delivery_status || previous?.delivery_status });
     }
     const rows = [...all.values()].sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
     const atBottom = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 80;
@@ -158,6 +160,14 @@
       body.textContent = describe(message);
       meta.append(sender, time);
       row.append(meta, body);
+      if (message.direction === "outbound") {
+        const labels = { sending: "Gönderiliyor", sent: "✓ Gönderildi", delivered: "✓✓ İletildi", read: "✓✓ Okundu", failed: "Gönderilemedi" };
+        const delivery = document.createElement("small");
+        const state = Object.hasOwn(labels, message.delivery_status) ? message.delivery_status : "unknown";
+        delivery.className = "wa-delivery wa-delivery-" + state;
+        delivery.textContent = labels[state] || "Durum bilinmiyor";
+        row.append(delivery);
+      }
       return row;
     }));
     if (atBottom) transcript.scrollTop = transcript.scrollHeight;
