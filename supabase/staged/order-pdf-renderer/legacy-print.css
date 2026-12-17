@@ -1,0 +1,465 @@
+*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;margin:0;color:#171717;background:#e9ecef}button{border:1px solid #cdd5d1;border-radius:8px;padding:10px 15px;background:#fff;cursor:pointer;font-weight:700}button:disabled{opacity:.45;cursor:not-allowed}#confirm-label{background:#173a2b;color:white}.toolbar{background:#fff;border-bottom:1px solid #dce1dd;padding:14px max(18px,calc((100vw - 1000px)/2));display:flex;justify-content:space-between;align-items:center;gap:15px}.toolbar a{color:#315e43;text-decoration:none}.tools{display:flex;gap:8px}.warning,.hint{max-width:800px;margin:14px auto;border-radius:8px;padding:10px 15px;color:#5c492e;background:#fff9e8;font-size:12px}.warning:empty,.hint:empty{display:none}.page{margin:20px auto;background:white;min-height:297mm;width:210mm;padding:23mm 18mm;box-shadow:0 6px 24px #0002}.a4-head{display:flex;justify-content:space-between;gap:12mm;align-items:start}.a4-company{width:60%}.a4-company h1{font-size:22px;margin:0 0 5px}.a4-company b{font-size:9px}.a4-company p{font-size:9px;line-height:1.35;margin:3px 0 6px}.a4-client{width:39%;text-align:right}.a4-logo{max-width:100%;height:26mm;object-fit:contain;display:block;margin:0 0 10px auto}.a4-client dl{display:grid;grid-template-columns:80px minmax(0,1fr);font-size:9px;gap:4px;text-align:left}.a4-client dt{font-weight:700}.a4-client dd{margin:0;overflow-wrap:anywhere}.a4-group{margin-top:12mm;break-inside:avoid}.a4-group h2{font-size:11px;border-bottom:1px solid #555;padding:0 0 4px}.a4-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:2mm;margin-top:5mm}.a4-cell{border-top:1px solid #888;border-right:1px solid #888;min-height:16mm;padding:2mm 1mm;font-size:8px;overflow-wrap:anywhere}.a4-cell strong{display:block;font-size:8px;margin-bottom:2px}.a4-lines{display:grid;grid-template-columns:1fr 1fr;gap:4mm 8mm}.a4-lines>div{min-height:6mm;border-bottom:1px solid #aaa;padding-left:3mm;font-size:9px}.a4-note{border:1px solid #ccc;margin-top:9mm;padding:3mm;min-height:13mm;font-size:10px;white-space:pre-wrap;overflow-wrap:anywhere}.a4-totals{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm;margin-top:4mm}.a4-totals>div{padding:3mm;border:1px solid #ddd;display:flex;justify-content:space-between;gap:5px;font-size:10px}.a4-footer{font-size:8px;margin-top:7mm}.label-mode .page{padding:0;width:auto;min-height:0;max-width:850px;background:transparent;box-shadow:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(85mm,1fr));gap:14px}.thermal-label{background:#fff;width:80mm;min-height:50mm;padding:3mm 4mm;border:1px dashed #aaa;break-inside:avoid;page-break-inside:avoid;color:#000;overflow:hidden}.thermal-label h3{font-size:12px;margin:0 0 2mm}.thermal-label p{font-size:9px;margin:1mm 0;overflow-wrap:anywhere}.thermal-label .label-top{display:flex;justify-content:space-between;gap:3mm;font-size:10px;font-weight:700}.barcode-graphic{display:block;width:100%;max-height:17mm}.barcode-text{font-size:9px;text-align:center;letter-spacing:1px}.label-note{font-size:8px!important;max-height:14mm;overflow:hidden;white-space:pre-wrap}.label-mode .hint{max-width:800px}@page{size:A4;margin:0}@media print{body{background:#fff}.toolbar,.warning,.hint{display:none!important}.page{margin:0;box-shadow:none;min-height:297mm;width:210mm;padding:16mm 17mm}.label-mode .page{padding:0!important;display:block;width:auto;min-height:0}.thermal-label{border:0;display:block;width:80mm;height:50mm;padding:2mm;break-after:page;page-break-after:always}.thermal-label:last-child{break-after:auto;page-break-after:auto}.label-mode .thermal-label{min-height:50mm}}@media screen and (max-width:850px){.toolbar{padding:10px;flex-wrap:wrap}.page{transform-origin:top center;max-width:100%;width:calc(100vw - 24px);min-height:0;padding:25px}.label-mode .page{display:flex;flex-wrap:wrap;justify-content:center}.a4-head{gap:10px}.a4-company h1{font-size:18px}}
+/* Production label redesign only; A4 styles unchanged */
+.label-mode .toolbar{border-bottom:1px solid #dfe9e1}
+.label-mode .label-workspace{max-width:1020px;margin:24px auto;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start;padding:22px;background:#fff;border:1px solid #dce5de;border-radius:17px;box-shadow:0 8px 24px #0000000d}
+.label-mode .label-workspace .page{margin:0;max-width:none;padding:0;min-height:0;width:auto;background:transparent;box-shadow:none;display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
+.label-mode .thermal-label{width:80mm;height:50mm;min-height:50mm;padding:2.5mm 3mm;display:flex;flex-direction:column;gap:1.2mm;border:1px dashed #929d93;border-radius:3px;background:#fff;overflow:hidden}
+.label-mode .label-top{display:flex;justify-content:space-between;align-items:start;gap:2mm;border-bottom:1px solid #bbb;padding-bottom:1mm;font-size:9px}
+.label-mode .label-top span{text-align:right;font-size:8px;max-width:38%;overflow-wrap:anywhere}
+.label-mode .thermal-label h3{font-size:10px;margin:0;line-height:1.2;max-height:7mm;overflow:hidden}
+.label-mode .label-specs{display:flex;gap:1.5mm 3mm;flex-wrap:wrap;font-size:8px;font-weight:700;line-height:1.2}
+.label-mode .thermal-label p.label-note{font-size:7.2px!important;line-height:1.15;max-height:6mm;margin:0;overflow:hidden}
+.label-mode .label-barcode{margin-top:auto;text-align:center;min-height:12mm}
+.label-mode .barcode-graphic{display:block;height:10mm;width:100%;max-height:10mm}
+.label-mode .barcode-text{font-size:8px;font-weight:700;letter-spacing:.7px;line-height:1.1}
+.label-flow{padding:15px;background:#f8f9f7;border-radius:12px;border:1px solid #e6ebe6}
+.label-flow[hidden]{display:none!important}
+.label-flow h2{font-size:17px;margin:0 0 12px}
+.label-flow ol{padding:0;list-style:none;margin:0;display:grid;gap:10px}
+.label-flow li{font-size:12px;padding:10px;border-bottom:1px solid #e6e8e4;line-height:1.3}
+.label-flow p{font-size:12px;line-height:1.55;background:#fff4d9;border-radius:8px;padding:10px}
+.label-flow>div{font-size:12px;border-top:1px solid #dde3dd;padding-top:12px}
+@media(max-width:900px){.label-mode .label-workspace{grid-template-columns:1fr;margin:12px;gap:12px}.label-mode .label-workspace .page{width:100%}}
+@media print{.label-mode .label-workspace{display:block!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;max-width:none!important}.label-mode .label-workspace .page{display:block!important;width:auto!important;max-width:none!important}.label-mode .label-flow{display:none!important}.label-mode .thermal-label{border:0!important;border-radius:0!important;width:80mm!important;height:50mm!important;padding:2mm!important;margin:0!important;break-after:page;page-break-after:always}.label-mode .thermal-label:last-child{break-after:auto;page-break-after:auto}}
+
+/* QR production label only — A4 customer form intentionally unchanged */
+.label-mode .qr-label{display:flex;flex-direction:column;gap:1.1mm;padding:2mm 2.5mm!important;width:80mm!important;height:50mm!important;min-height:50mm!important;border:1px dashed #999;color:#000;background:#fff;overflow:hidden}
+.qr-label-head{border-bottom:1px solid #111;padding-bottom:1mm;display:flex;align-items:center}
+.qr-brand{display:flex;align-items:center;gap:2mm;min-width:0;width:100%}
+.qr-company-logo{height:7mm;max-width:9mm;object-fit:contain;filter:grayscale(1) contrast(1.3)}
+.qr-company-text{display:grid;gap:.3mm;min-width:0}
+.qr-company-text strong{font-size:12px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qr-company-text small{font-size:8px;line-height:1.15}
+.qr-customer{font-size:9px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.label-mode .qr-label h3{font-size:10px;line-height:1.2;max-height:7mm;margin:0;font-weight:700;overflow:hidden}
+.qr-label-mid{display:grid;grid-template-columns:minmax(0,1fr) 25mm;gap:2mm;min-height:23mm;max-height:23mm}
+.qr-label-info{min-width:0;display:flex;align-items:center}
+.qr-label-info .label-specs{display:grid;gap:1.4mm;font-size:9px;font-weight:700}
+.qr-label-code{display:grid;justify-items:center;align-content:start;gap:1mm;border-left:1px solid #ddd;padding-left:2mm;min-width:0}
+.qr-code-heading{font-size:7.3px;text-align:center;white-space:nowrap;letter-spacing:0}
+.qr-image{width:19mm;height:19mm;display:grid;place-items:center;overflow:hidden}
+.qr-image img,.qr-image canvas{width:19mm!important;height:19mm!important;image-rendering:pixelated;display:block}
+.qr-notes{border-top:1px solid #111;padding-top:1mm;min-height:9mm;overflow:hidden}
+.qr-notes strong{font-size:8px}
+.qr-notes p{margin:.5mm 0 0!important;font-size:8px!important;line-height:1.16;white-space:pre-wrap;overflow-wrap:anywhere;max-height:7mm;overflow:hidden}
+@media print{.label-mode .qr-label{border:0!important;break-after:page;page-break-after:always}.label-mode .qr-label:last-child{break-after:auto;page-break-after:auto}}
+
+/* v3 - thermal readability correction. Keep A4 styling unchanged. */
+.label-mode .qr-label{padding:1.6mm 2mm!important;gap:.7mm!important;box-sizing:border-box!important}
+.label-mode .qr-label-head{min-height:6.5mm;padding-bottom:.6mm}
+.label-mode .qr-customer{font-size:9px;line-height:1.15}
+.label-mode .qr-label h3{font-size:9px;max-height:5.5mm;line-height:1.16}
+.label-mode .qr-label-mid{grid-template-columns:minmax(0,1fr) 28mm;gap:1mm;min-height:27.5mm;max-height:27.5mm}
+.label-mode .qr-label-info{align-items:center}
+.label-mode .qr-label-info .label-specs{font-size:9px;line-height:1.15;gap:1.3mm}
+.label-mode .qr-label-code{padding-left:0;border-left:0;gap:.4mm;align-content:start}
+.label-mode .qr-code-heading{font-size:7.5px;white-space:nowrap;font-weight:800}
+.label-mode .qr-image{width:25mm!important;height:25mm!important;background:#fff;padding:1mm!important;box-sizing:border-box;display:grid;place-items:center;overflow:visible!important}
+.label-mode .qr-image img,.label-mode .qr-image canvas{width:23mm!important;height:23mm!important;max-width:none!important;max-height:none!important;image-rendering:pixelated}
+.label-mode .qr-notes{margin-top:auto;min-height:7mm;max-height:8mm;padding-top:.5mm}
+.label-mode .qr-notes strong{font-size:7px}
+.label-mode .qr-notes p{font-size:7px!important;line-height:1.08;max-height:6mm}
+@media print{
+ @page{size:80mm 50mm;margin:0}
+ html,body{width:80mm!important;margin:0!important;padding:0!important;background:#fff!important}
+ .label-mode .label-workspace,.label-mode .label-workspace .page{padding:0!important;margin:0!important;width:80mm!important;max-width:80mm!important;display:block!important}
+ .label-mode .qr-label{width:80mm!important;height:50mm!important;max-height:50mm!important;page-break-after:always!important;break-after:page!important;overflow:hidden!important}
+ .label-mode .qr-label:last-child{page-break-after:auto!important;break-after:auto!important}
+}
+
+/* Approved Perde Konağı A4 customer order form — scoped, QR label unaffected */
+.a4-mode .page{padding:12mm 12mm 10mm;width:210mm;min-height:297mm;background:#fff;color:#183026}
+.a4-new-head{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:7mm;min-height:35mm;align-items:start;padding-bottom:3mm;border-bottom:1px solid #b8c2b8}
+.a4-new-brand{display:grid;grid-template-columns:auto 1fr;column-gap:2.5mm;align-content:start}
+.a4-new-logo{width:15mm;height:15mm;object-fit:contain;grid-row:span 2}
+.a4-brand-copy h1{font-family:Georgia,serif;font-size:21px;font-weight:700;margin:0;line-height:1.1;color:#173d2d}
+.a4-brand-copy strong{font-size:9px;letter-spacing:1px;color:#806432}
+.a4-new-contact{grid-column:1/-1;padding-top:2mm;font-size:8px;color:#515b50;white-space:pre-line;overflow-wrap:anywhere;line-height:1.3}
+.a4-new-contact p{margin:.6mm 0}
+.a4-new-customer{align-self:start;border:1px solid #ccd3cd;border-radius:3mm;background:#f9faf8;padding:3mm}
+.a4-new-customer dl{display:grid;grid-template-columns:24mm minmax(0,1fr);gap:1.2mm 2mm;font-size:9px;margin:0;line-height:1.2}
+.a4-new-customer dt{font-weight:700;color:#3f5549}
+.a4-new-customer dd{margin:0;font-weight:600;overflow-wrap:anywhere;color:#15271d}
+.a4-category{margin-top:3.5mm;break-inside:avoid}
+.a4-category-heading{height:7mm;background:#eef2ed;border-left:3.5mm solid #1c4432;border-bottom:1px solid #c6cec7;border-radius:2mm 2mm 0 0;padding:1mm 2.2mm;display:flex;align-items:center;justify-content:space-between;gap:2mm}
+.a4-category-heading h2{font-size:11px;color:#173d2d;letter-spacing:.5px;margin:0}
+.a4-category-heading span{font-size:8px;color:#526756;font-weight:700}
+.a4-product-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.5mm;margin-top:1.8mm}
+.a4-product{min-width:0;min-height:22mm;border:1px solid #d4dcd4;border-radius:1.8mm;background:#fff;padding:1.2mm;display:flex;flex-direction:column;gap:.7mm;break-inside:avoid}
+.a4-product.is-empty{border:1px dashed #ccd4cc;background:#fcfdfb}
+.a4-product-name{display:block;font-size:8px;min-height:6mm;max-height:8mm;line-height:1.13;overflow:hidden;overflow-wrap:anywhere;color:#20392b}
+.a4-product-detail{display:flex;justify-content:space-between;gap:1mm;align-items:baseline;border-top:1px solid #edf0ec;padding-top:.5mm;font-size:7px;line-height:1.05}
+.a4-product-detail span{color:#69736a;flex:0 0 auto}
+.a4-product-detail b{text-align:right;overflow-wrap:anywhere;color:#182e21}
+.a4-product-detail:last-child{margin-top:auto;border-top:1px solid #b7c4b7;font-size:7.5px}
+.a4-entry-lines{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1mm 5mm;padding-top:1.5mm}
+.a4-entry-line{display:grid;grid-template-columns:5mm minmax(0,1fr);gap:1mm;border-bottom:1px solid #d5ded6;font-size:8px;min-height:4.7mm;align-items:center;color:#334838}
+.a4-entry-line span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a4-new-note{display:grid;grid-template-columns:25mm minmax(0,1fr);gap:2mm;align-items:start;border:1px solid #cbd5cc;border-radius:2mm;padding:2mm 3mm;margin-top:4mm;min-height:11mm}
+.a4-new-note strong{font-size:9px;color:#1c4632}
+.a4-new-note p{font-size:9px;line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.a4-new-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2mm;margin-top:2.5mm}
+.a4-new-total{border:1px solid #cbd6cb;border-radius:2mm;padding:2mm 2.5mm;display:flex;justify-content:space-between;align-items:center;gap:2mm}
+.a4-new-total span{font-weight:700;font-size:9px}
+.a4-new-total strong{font-size:11px;color:#173d2d;white-space:nowrap}
+.a4-new-total:last-child{background:#e7eee7}
+.a4-new-footer{margin-top:3mm;border-top:1px solid #c6d1c6;padding-top:2mm;font-size:7px;text-align:center;color:#596559;line-height:1.3}
+@media print{
+ @page{size:A4;margin:0}
+ .a4-mode{width:210mm;background:#fff!important}
+ .a4-mode .label-workspace{padding:0!important;margin:0!important;border:0!important}
+ .a4-mode .page{width:210mm!important;min-height:297mm!important;margin:0!important;padding:12mm 12mm 10mm!important;box-shadow:none!important;max-width:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .a4-mode .a4-category{break-inside:avoid}
+}
+@media screen and (max-width:850px){
+ .a4-mode .page{width:210mm;max-width:none;padding:12mm 12mm 10mm;min-height:297mm;margin:15px auto}
+ .a4-mode .label-workspace{overflow-x:auto}
+}
+
+/* Thermal 80×50mm: reserve dedicated non-overlapping rows for customer and product. */
+.label-mode .qr-label{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr)!important;
+ grid-template-rows:6mm 4.5mm 6.5mm 22mm minmax(0,1fr)!important;
+ gap:.35mm!important;
+ padding:1.4mm 2mm!important;
+ align-content:stretch!important;
+}
+.label-mode .qr-label-head{min-height:0!important;height:auto!important;padding:0 0 .4mm!important;overflow:hidden!important}
+.label-mode .qr-brand{min-width:0!important;height:100%!important}
+.label-mode .qr-company-logo{height:5mm!important;width:auto!important;max-width:7mm!important}
+.label-mode .qr-company-text strong{font-size:11px!important;line-height:1.05!important}
+.label-mode .qr-company-text small{font-size:7px!important;line-height:1.1!important}
+.label-mode .qr-customer{
+ display:block!important;min-height:0!important;height:auto!important;
+ font-size:9px!important;font-weight:800!important;line-height:1.16!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;
+ overflow:hidden!important;text-overflow:clip!important;
+ border:0!important;margin:0!important;padding:0!important;
+}
+.label-mode .qr-label h3{
+ display:block!important;min-height:0!important;height:auto!important;
+ margin:0!important;padding:0!important;font-size:9px!important;
+ line-height:1.18!important;max-height:none!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;
+ overflow:hidden!important;
+}
+.label-mode .qr-label-mid{
+ min-height:0!important;max-height:none!important;height:22mm!important;
+ grid-template-columns:minmax(0,1fr) 23mm!important;
+ gap:1mm!important;overflow:hidden!important;
+}
+.label-mode .qr-label-info{align-items:center!important}
+.label-mode .qr-label-info .label-specs{font-size:8px!important;line-height:1.08!important;gap:.9mm!important}
+.label-mode .qr-code-heading{font-size:6.7px!important;line-height:1!important}
+.label-mode .qr-image{width:20mm!important;height:20mm!important;padding:.5mm!important;overflow:hidden!important}
+.label-mode .qr-image img,.label-mode .qr-image canvas{width:19mm!important;height:19mm!important}
+.label-mode .qr-notes{
+ min-height:0!important;max-height:none!important;height:auto!important;
+ margin:0!important;padding:.4mm 0 0!important;overflow:hidden!important;
+}
+.label-mode .qr-notes strong{font-size:6.6px!important}
+.label-mode .qr-notes p{font-size:7.4px!important;line-height:1.12!important;max-height:9mm!important}
+.label-mode .qr-notes.has-note strong{font-size:7.3px!important}
+.label-mode .qr-notes.has-note p{font-weight:700!important;overflow-wrap:anywhere!important}
+@media print{
+ .label-mode .qr-label{grid-template-rows:6mm 4.5mm 6.5mm 22mm minmax(0,1fr)!important}
+}
+
+/* Keep QR sufficiently large for phone scanning after the header fix. */
+.label-mode .qr-label{grid-template-rows:5.8mm 4.5mm 6.2mm 24mm minmax(0,1fr)!important}
+.label-mode .qr-label-mid{height:24mm!important;grid-template-columns:minmax(0,1fr) 24mm!important}
+.label-mode .qr-image{width:22mm!important;height:22mm!important;padding:.5mm!important}
+.label-mode .qr-image img,.label-mode .qr-image canvas{width:21mm!important;height:21mm!important}
+@media print{.label-mode .qr-label{grid-template-rows:5.8mm 4.5mm 6.2mm 24mm minmax(0,1fr)!important}}
+
+/* Reserve a readable area for per-item production notes on 80 × 50 mm labels. */
+.label-mode .qr-label{grid-template-rows:5.8mm 4.5mm 6.2mm 20mm minmax(0,1fr)!important}
+.label-mode .qr-label-mid{height:20mm!important;grid-template-columns:minmax(0,1fr) 21mm!important}
+.label-mode .qr-image{width:19mm!important;height:19mm!important}
+.label-mode .qr-image img,.label-mode .qr-image canvas{width:18mm!important;height:18mm!important}
+@media print{.label-mode .qr-label{grid-template-rows:5.8mm 4.5mm 6.2mm 20mm minmax(0,1fr)!important}}
+
+/* A4 PDF and customer WhatsApp actions; hidden for thermal labels and on paper. */
+#pdf-btn{border-color:#b6c7bb;background:#f4f8f4;color:#1d4230}
+#customer-whatsapp-btn{background:#1b7a50;border-color:#1b7a50;color:white}
+#customer-whatsapp-btn:hover{background:#12623d}
+.pdf-action-status{max-width:800px;margin:12px auto;padding:10px 15px;background:#eaf5ed;color:#1b5134;border-radius:9px;font-size:12px}
+.pdf-action-status:empty{display:none}
+.pdf-action-status[data-error="1"]{background:#fff1e6;color:#8c4018}
+.tools button[hidden]{display:none!important}
+@media(max-width:600px){.toolbar .tools{flex-wrap:wrap}.toolbar .tools button{padding:9px 10px;font-size:12px}}
+@media print{.pdf-action-status{display:none!important}}
+
+/* PDF-only A4 capture. A fixed unscaled desktop canvas avoids mobile horizontal clipping. */
+.pdf-capture-wrapper{position:fixed;top:0;left:0;width:794px;z-index:-99999;pointer-events:none;background:#fff}
+.a4-mode .pdf-capture-wrapper .pdf-capture-page{
+ box-sizing:border-box!important;
+ display:block!important;
+ width:794px!important;max-width:none!important;min-width:794px!important;
+ min-height:0!important;height:auto!important;
+ margin:0!important;padding:45px!important;
+ transform:none!important;box-shadow:none!important;
+ overflow:visible!important;background:#fff!important;
+}
+.a4-mode .pdf-capture-page .a4-new-head{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr)!important}
+.a4-mode .pdf-capture-page .a4-product-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+
+/* A4 heading only: two branch columns and customer/logo at right */
+.a4-new-head{grid-template-columns:minmax(0,2fr) minmax(0,.95fr);gap:3mm;min-height:32mm}
+.a4-new-brand{display:block;min-width:0}.a4-brand-title{font:700 18px Georgia,serif;line-height:1.12;color:#173d2d;margin:0 0 2mm}
+.a4-branch-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
+.a4-branch{min-width:0;padding:0 2mm 0 0;display:flex;flex-direction:column;gap:.8mm;overflow-wrap:anywhere}
+.a4-branch+.a4-branch{border-left:1px solid #aeb9af;padding-left:2mm}
+.a4-branch strong{font-size:7.4px;line-height:1.2;color:#193c2b}
+.a4-sale-tag{font-size:6.5px;font-weight:700;color:#1b7046}
+.a4-branch p{font-size:7px;line-height:1.2;margin:0;color:#505b52}
+.a4-new-customer{border:0;background:transparent;padding:0;min-width:0}
+.a4-new-customer .a4-new-logo{display:block;width:15mm;height:15mm;object-fit:contain;margin:0 0 1.5mm auto}
+.a4-new-customer dl{grid-template-columns:19mm minmax(0,1fr);font-size:8px;gap:.8mm 1mm}
+
+.a4-branch-social{display:flex;flex-wrap:wrap;gap:1mm 4mm;margin-top:2mm;color:#435648;font-size:7.5px}
+
+
+/* Thermal QR label note legibility / no silent truncation. A4 remains unchanged. */
+.label-mode .qr-label:not(.note-continuation){gap:.45mm!important;padding:1.25mm 2mm!important}
+.label-mode .qr-label:not(.note-continuation) .qr-label-head{min-height:5.5mm;padding-bottom:.3mm}
+.label-mode .qr-label:not(.note-continuation) .qr-customer{font-size:8.5px;line-height:1.1}
+.label-mode .qr-label:not(.note-continuation) h3{font-size:8.5px;max-height:4.5mm}
+.label-mode .qr-label:not(.note-continuation) .qr-label-mid{min-height:19mm;max-height:19mm;grid-template-columns:minmax(0,1fr) 21mm}
+.label-mode .qr-label:not(.note-continuation) .qr-label-info .label-specs{font-size:8.2px;line-height:1.13;gap:.65mm}
+.label-mode .qr-label:not(.note-continuation) .qr-label-code{gap:.2mm}
+.label-mode .qr-label:not(.note-continuation) .qr-code-heading{font-size:6.5px}
+.label-mode .qr-label:not(.note-continuation) .qr-image{width:20mm!important;height:20mm!important;padding:.6mm!important}
+.label-mode .qr-label:not(.note-continuation) .qr-image img,.label-mode .qr-label:not(.note-continuation) .qr-image canvas{width:18.8mm!important;height:18.8mm!important}
+.label-mode .qr-label:not(.note-continuation) .qr-notes{margin-top:0;min-height:0;max-height:none;flex:1;overflow:hidden;border-top:1px solid #111;padding-top:.4mm}
+.label-mode .qr-label:not(.note-continuation) .qr-notes strong{font-size:8px}
+.label-mode .qr-label:not(.note-continuation) .qr-notes p{max-height:none;font-size:8px!important;line-height:1.15;overflow-wrap:anywhere}
+.label-mode .qr-label.note-continuation{display:flex;flex-direction:column;gap:1.5mm;padding:3mm!important;overflow:hidden}
+.note-continuation-title{font-size:12px;border-bottom:1px solid #111;padding-bottom:1mm}
+.note-continuation-meta,.note-continuation-product{font-size:9px;font-weight:700;overflow-wrap:anywhere}
+.label-mode .note-continuation .note-continuation-body{margin:1mm 0 0!important;white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px!important;line-height:1.24}
+
+
+/* Single-label 80x50mm layout: reserve the bottom for the complete note. */
+.label-mode .qr-label:not(.note-continuation){
+ display:flex!important;flex-direction:column!important;gap:.35mm!important;padding:1.2mm 2mm!important;overflow:hidden!important;
+}
+.label-mode .qr-label .qr-label-head{min-height:5mm!important;max-height:5mm!important;padding:0 0 .3mm!important}
+.label-mode .qr-label .qr-company-logo{height:5mm;max-width:7mm}
+.label-mode .qr-label .qr-company-text strong{font-size:10px}
+.label-mode .qr-label .qr-company-text small{font-size:7px}
+.label-mode .qr-label .qr-customer{font-size:8px!important;line-height:1.1!important}
+.label-mode .qr-label h3{font-size:8.5px!important;line-height:1.12!important;max-height:5mm!important}
+.label-mode .qr-label .qr-label-mid{min-height:17mm!important;max-height:19mm!important;grid-template-columns:minmax(0,1fr) 20mm!important;gap:1mm!important}
+.label-mode .qr-label .qr-label-info .label-specs{font-size:7.7px!important;line-height:1.08!important;gap:.4mm!important}
+.label-mode .qr-label .qr-code-heading{font-size:6px!important;line-height:1.1!important}
+.label-mode .qr-label .qr-image{width:19mm!important;height:19mm!important;padding:.4mm!important}
+.label-mode .qr-label .qr-image img,.label-mode .qr-label .qr-image canvas{width:18.2mm!important;height:18.2mm!important}
+.label-mode .qr-label .qr-notes{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;margin-top:0!important;padding-top:.4mm!important}
+.label-mode .qr-label .qr-notes strong{font-size:7.5px!important}
+.label-mode .qr-label .qr-notes p{font-size:8px!important;line-height:1.06!important;max-height:none!important;overflow:visible!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important}
+.label-mode .qr-label.qr-medium-note .qr-notes p{font-size:7px!important;line-height:1.05!important}
+.label-mode .qr-label.qr-long-note .qr-notes p{font-size:6px!important;line-height:1.03!important}
+
+
+/* 2026-11-23: override legacy fixed grid rows that clipped the production notes. */
+.label-mode .qr-label{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr)!important;
+ grid-template-rows:5mm 4mm 5mm 17mm minmax(0,1fr)!important;
+ gap:.35mm!important;
+ padding:1.4mm 2mm!important;
+ align-content:stretch!important;
+}
+.label-mode .qr-label .qr-label-head{min-height:0!important;max-height:5mm!important;overflow:hidden!important}
+.label-mode .qr-label .qr-customer{min-height:0!important;font-size:8.4px!important;white-space:normal!important;overflow:hidden!important}
+.label-mode .qr-label h3{min-height:0!important;max-height:5mm!important;font-size:8.6px!important;overflow:hidden!important}
+.label-mode .qr-label .qr-label-mid{height:17mm!important;min-height:0!important;max-height:17mm!important;grid-template-columns:minmax(0,1fr) 18.5mm!important;gap:.6mm!important}
+.label-mode .qr-label .qr-label-info .label-specs{font-size:7.7px!important;line-height:1.08!important;gap:.4mm!important}
+.label-mode .qr-label .qr-code-heading{font-size:5.6px!important;line-height:1!important}
+.label-mode .qr-label .qr-image{width:17mm!important;height:17mm!important;padding:.35mm!important;box-sizing:border-box!important}
+.label-mode .qr-label .qr-image img,.label-mode .qr-label .qr-image canvas{width:16.3mm!important;height:16.3mm!important}
+.label-mode .qr-label .qr-notes{min-height:0!important;max-height:none!important;height:auto!important;overflow:visible!important;margin:0!important;padding:.35mm 0 0!important}
+.label-mode .qr-label .qr-notes strong{font-size:7.6px!important;line-height:1!important}
+.label-mode .qr-label .qr-notes p{margin:.25mm 0 0!important;max-height:none!important;overflow:visible!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;font-size:8px!important;line-height:1.08!important}
+.label-mode .qr-label.qr-medium-note .qr-notes p{font-size:7.5px!important}
+.label-mode .qr-label.qr-long-note .qr-notes p{font-size:7px!important}
+@media print{
+ .label-mode .qr-label{grid-template-rows:5mm 4mm 5mm 17mm minmax(0,1fr)!important}
+}
+
+
+/* QR SCAN SAFETY 2026-11-23 — no clipping in the 80 × 50 mm print area.
+   Keep QR heading + artwork inside the SAME reserved grid row. */
+.label-mode .qr-label{
+ grid-template-rows:5mm 4mm 5mm 22.5mm minmax(0,1fr)!important;
+ padding:1.4mm 2mm!important;
+ column-gap:0!important;
+ row-gap:.35mm!important;
+}
+.label-mode .qr-label .qr-label-mid{
+ height:22.5mm!important;
+ min-height:22.5mm!important;
+ max-height:22.5mm!important;
+ grid-template-columns:minmax(0,1fr) 24mm!important;
+ gap:.6mm!important;
+ overflow:visible!important;
+}
+.label-mode .qr-label .qr-label-code{
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ justify-content:flex-start!important;
+ gap:.6mm!important;
+ width:24mm!important;
+ min-width:24mm!important;
+ padding:0 2mm 0 0!important;
+ margin:0!important;
+ border:0!important;
+ overflow:visible!important;
+ box-sizing:border-box!important;
+}
+.label-mode .qr-label .qr-code-heading{
+ display:block!important;
+ height:2mm!important;
+ min-height:2mm!important;
+ line-height:2mm!important;
+ width:22mm!important;
+ max-width:22mm!important;
+ font-size:5.6px!important;
+ font-weight:800!important;
+ white-space:nowrap!important;
+ text-align:center!important;
+ padding:0!important;
+ margin:0!important;
+}
+.label-mode .qr-label .qr-image{
+ display:flex!important;
+ flex:0 0 19.9mm!important;
+ align-items:center!important;
+ justify-content:center!important;
+ width:19.9mm!important;
+ height:19.9mm!important;
+ min-width:19.9mm!important;
+ min-height:19.9mm!important;
+ max-width:19.9mm!important;
+ max-height:19.9mm!important;
+ padding:1.2mm!important;
+ background:#fff!important;
+ overflow:visible!important;
+ box-sizing:border-box!important;
+}
+.label-mode .qr-label .qr-image img,
+.label-mode .qr-label .qr-image canvas{
+ flex:none!important;
+ width:17.5mm!important;
+ height:17.5mm!important;
+ min-width:17.5mm!important;
+ min-height:17.5mm!important;
+ max-width:17.5mm!important;
+ max-height:17.5mm!important;
+ margin:0!important;
+ padding:0!important;
+ image-rendering:pixelated!important;
+ object-fit:fill!important;
+}
+@media print{
+ .label-mode .qr-label{grid-template-rows:5mm 4mm 5mm 22.5mm minmax(0,1fr)!important}
+ .label-mode .qr-label .qr-label-mid{height:22.5mm!important;max-height:22.5mm!important}
+ .label-mode .qr-label .qr-image{overflow:visible!important}
+}
+
+
+/* QR SAFE PRINT V4 — final override after the legacy QR rules.
+   The white quiet zone is 2mm on ALL four sides, with extra printer margins. */
+.label-mode .qr-label {
+ grid-template-rows:5mm 4mm 4.5mm 23mm minmax(0,1fr)!important;
+ gap:.3mm!important;
+ padding:1.5mm 2.5mm!important;
+}
+.label-mode .qr-label .qr-label-mid {
+ height:23mm!important;
+ min-height:23mm!important;
+ max-height:23mm!important;
+ grid-template-columns:minmax(0,1fr) 23mm!important;
+ gap:.5mm!important;
+ overflow:visible!important;
+}
+.label-mode .qr-label .qr-label-code {
+ box-sizing:border-box!important;
+ width:23mm!important;
+ min-width:23mm!important;
+ padding:0 2mm 0 0!important;
+ border:0!important;
+ margin:0!important;
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ justify-content:flex-start!important;
+ gap:.3mm!important;
+ overflow:visible!important;
+}
+.label-mode .qr-label .qr-code-heading {
+ display:block!important;
+ height:1.8mm!important;
+ min-height:1.8mm!important;
+ width:21mm!important;
+ line-height:1.8mm!important;
+ margin:0!important;
+ padding:0!important;
+ font-size:5.5px!important;
+ white-space:nowrap!important;
+ text-align:center!important;
+}
+.label-mode .qr-label .qr-image {
+ box-sizing:border-box!important;
+ display:flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+ flex:0 0 20mm!important;
+ width:20mm!important;
+ height:20mm!important;
+ min-width:20mm!important;
+ min-height:20mm!important;
+ max-width:20mm!important;
+ max-height:20mm!important;
+ padding:2mm!important;
+ margin:0!important;
+ background:white!important;
+ overflow:visible!important;
+}
+.label-mode .qr-label .qr-image img,
+.label-mode .qr-label .qr-image canvas {
+ box-sizing:content-box!important;
+ flex:none!important;
+ width:16mm!important;
+ height:16mm!important;
+ min-width:16mm!important;
+ min-height:16mm!important;
+ max-width:16mm!important;
+ max-height:16mm!important;
+ margin:0!important;
+ padding:0!important;
+ object-fit:fill!important;
+ image-rendering:auto!important;
+}
+.label-mode .qr-label .qr-notes {
+ border-top:1px solid #111!important;
+ margin:0!important;
+ padding-top:.5mm!important;
+ overflow:visible!important;
+}
+@media print{
+ .label-mode .qr-label {grid-template-rows:5mm 4mm 4.5mm 23mm minmax(0,1fr)!important}
+ .label-mode .qr-label .qr-image {background:#fff!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+
+/* A4 customer discount disclosure (also used by PDF and WhatsApp screenshot export) */
+.a4-discount-summary{margin-top:2.5mm;border:1px solid #cbd6cb;border-radius:2mm;background:#f7faf7;padding:1.7mm 3mm;break-inside:avoid;page-break-inside:avoid}
+.a4-discount-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:5mm;row-gap:.8mm}
+.a4-discount-row{display:flex;justify-content:space-between;align-items:center;gap:2mm;min-width:0;font-size:9px;line-height:1.35}
+.a4-discount-row span{color:#394e41}
+.a4-discount-row b{color:#16432d;font-size:9px;white-space:nowrap}
+.a4-discount-row:last-child{color:#194931}
+.a4-discount-row:last-child span,.a4-discount-row:last-child b{font-weight:800}
