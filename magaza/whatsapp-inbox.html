@@ -75,6 +75,12 @@
 #reply-form select{width:100%;font:inherit;background:#f6f8f7;color:#203a30;border:1px solid #bdcec2;border-radius:8px;padding:8px}
 #reply-form select:focus-visible{outline:2px solid #36785b;outline-offset:2px}
 .wa-delivery{display:block;text-align:right;margin-top:6px;font-size:.72rem;color:#50675a}.wa-delivery-read{color:#17679b;font-weight:600}.wa-delivery-failed{color:#9b302b;font-weight:600}
+.wa-customer-context{padding:12px 20px;background:white;border-bottom:1px solid #dce5de;font-size:.84rem;color:#203a30}
+.wa-customer-context[hidden]{display:none}
+.wa-customer-context summary{font-weight:650;cursor:pointer}
+#customer-context-body{display:grid;gap:7px;margin:10px 0 2px}
+.wa-crm-order{padding:9px 12px;border:1px solid #dce5de;border-radius:9px;background:#f6f8f7}
+.wa-crm-order p{margin:3px 0;font-size:.78rem}
 </style>
 </head>
 <body>
@@ -95,6 +101,10 @@
 <section class="wa-conversation" aria-labelledby="conversation-title">
 <h2 id="conversation-title">Bir sohbet seçin</h2>
 <p id="window-status" role="status"></p>
+<details id="customer-context" class="wa-customer-context" hidden>
+<summary>Müşteri ve sipariş bilgileri · ERP</summary>
+<div id="customer-context-body" aria-live="polite"></div>
+</details>
 <button id="older" type="button" hidden>Daha eski mesajlar</button>
 <ol id="messages" aria-label="Sohbet mesajları"></ol>
 <p id="history-status" role="status"></p>
@@ -108,6 +118,6 @@
 </section>
 </div>
 </main>
-<script src="./whatsapp-inbox.js?v=7" defer></script>
+<script src="./whatsapp-inbox.js?v=8crm" defer></script>
 </body>
 </html>

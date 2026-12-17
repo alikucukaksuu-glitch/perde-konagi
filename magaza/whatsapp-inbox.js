@@ -66,6 +66,30 @@
   }
   setInterval(updateReplyWindow, 30000);
 
+
+  const customerPanel=element("customer-context");
+  const customerBody=element("customer-context-body");
+  function renderCustomerContext(data){
+    customerBody.replaceChildren();customerPanel.hidden=!data;customerPanel.open=false;
+    if(!data)return;
+    function add(parent,tag,value){const n=document.createElement(tag);n.textContent=String(value??"");parent.append(n);return n;}
+    const messages={not_found:"Bu telefon numarasıyla ERP müşteri kaydı bulunamadı.",ambiguous:"Birden fazla müşteri eşleşti. Otomatik seçim yapılmadı.",unverified:"Telefon veya WhatsApp hattı doğrulanmadığı için müşteri bilgisi gösterilmiyor."};
+    if(data.state!=="matched"){add(customerBody,"p",Object.hasOwn(messages,data.state)?messages[data.state]:"Müşteri eşleşmesi doğrulanamadı.");return;}
+    add(customerBody,"strong",data.name||"İsim bilgisi yok");
+    add(customerBody,"small","Telefon numarası eşleşmesi • Kimliği ve siparişi ayrıca doğrulayın.");
+    const orders=Array.isArray(data.orders)?data.orders:[];
+    if(!orders.length){add(customerBody,"p","Aynı telefon ve isimle eşleşen sipariş bulunamadı.");return;}
+    add(customerBody,"strong","Eşleşen son siparişler (en fazla 10)");
+    for(const order of orders){
+      const row=document.createElement("div");row.className="wa-crm-order";
+      add(row,"strong","Sipariş #"+String(order.number??"—"));
+      add(row,"p",[order.type,order.status].filter(Boolean).join(" · ")||"Durum bilgisi yok");
+      if(order.delivery_date)add(row,"p","Teslim tarihi: "+order.delivery_date);
+      if(order.created_at)add(row,"small","Kayıt: "+timeLabel(order.created_at));
+      customerBody.append(row);
+    }
+  }
+
   function describe(message) {
     return message.body || mediaNames[message.type] || "WhatsApp bildirimi";
   }
@@ -270,6 +294,7 @@
   function resetThread() {
     threadController?.abort();
     contact = null;
+    renderCustomerContext(null);
     messages = [];
     replies = [];
     messageCursor = null;
@@ -306,6 +331,7 @@
       older.hidden = !messageCursor;
       renderMessages();
       if (!append) {
+        renderCustomerContext(page.customer_context);
         void loadHistory(current, selected);
         void loadReplyAvailability(current, selected);
       }
