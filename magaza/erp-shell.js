@@ -13,38 +13,38 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMobileM
 const client=window.__konakErpClient||(window.__konakErpClient=window.supabase?.createClient(API,KEY));
 
 const waBadge=document.getElementById('erp-wa-unread'),waSound=document.getElementById('erp-wa-sound'),waDesktop=document.getElementById('erp-wa-desktop'),waToast=document.getElementById('erp-wa-toast'),waPrefStatus=document.getElementById('erp-wa-pref-status');
-let waIdentity='',waLastCount=null,waGeneration=0,waPolling=false,waToastTimer,waAudio=null,waPreferences={sound:false,desktop:false};
+let waIdentity='',waLastCount=null,waGeneration=0,waPolling=false,waToastTimer,waAudio=null,waNotification=null,waPreferences={sound:false,desktop:false};
 function waCount(totals){return ['0850','0501','pending'].reduce((sum,key)=>{const n=Number(totals?.[key]);return sum+(Number.isSafeInteger(n)&&n>=0?n:0)},0)}
 function waKey(){return 'konak-wa-notify-v1:'+waIdentity}
 function waReadPrefs(){try{const p=JSON.parse(localStorage.getItem(waKey())||'{}');return {sound:p.sound===true,desktop:p.desktop===true}}catch{return {sound:false,desktop:false}}}
 function waSavePrefs(){try{localStorage.setItem(waKey(),JSON.stringify(waPreferences))}catch{}}
 function waRenderPrefs(enabled){
  waSound.hidden=waDesktop.hidden=!enabled;
- waSound.textContent='WhatsApp sesi: '+(waPreferences.sound?'Açık':'Kapalı');
+ waSound.textContent='WhatsApp sesi: '+(waPreferences.sound?(waAudio?.state==='running'?'Açık':'Etkinleştirmek için tıklayın'):'Kapalı');
  waDesktop.textContent='Masaüstü bildirimi: '+(waPreferences.desktop&&window.Notification?.permission==='granted'?'Açık':'Kapalı');
- waSound.setAttribute('aria-pressed',String(waPreferences.sound));
+ waSound.setAttribute('aria-pressed',String(waPreferences.sound&&waAudio?.state==='running'));
  waDesktop.setAttribute('aria-pressed',String(waPreferences.desktop&&window.Notification?.permission==='granted'));
 }
 function waClear(){
- ++waGeneration;waIdentity='';waLastCount=null;waBadge.hidden=true;waBadge.textContent='';waToast.hidden=true;clearTimeout(waToastTimer);waPrefStatus.textContent='';waPreferences={sound:false,desktop:false};waRenderPrefs(false);
+ ++waGeneration;waNotification?.close();waNotification=null;waIdentity='';waLastCount=null;waBadge.hidden=true;waBadge.textContent='';waToast.hidden=true;clearTimeout(waToastTimer);waPrefStatus.textContent='';waPreferences={sound:false,desktop:false};waRenderPrefs(false);
 }
 function waPlay(){
  if(!waPreferences.sound||!waAudio||waAudio.state!=='running')return;
  try{const osc=waAudio.createOscillator(),gain=waAudio.createGain(),now=waAudio.currentTime;osc.type='sine';osc.frequency.setValueAtTime(660,now);osc.frequency.setValueAtTime(880,now+.11);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.07,now+.02);gain.gain.exponentialRampToValueAtTime(.0001,now+.28);osc.connect(gain);gain.connect(waAudio.destination);osc.start(now);osc.stop(now+.3)}catch{}
 }
 function waAlert(delta){
- const msg=delta+' yeni okunmamış WhatsApp mesajı';
+ const msg='WhatsApp okunmamış mesaj sayısı '+delta+' arttı';
  waToast.textContent=msg+' · Aç';waToast.hidden=false;clearTimeout(waToastTimer);waToastTimer=setTimeout(()=>{waToast.hidden=true},8000);
  waPlay();
  if(waPreferences.desktop&&window.Notification?.permission==='granted'){
-  try{const n=new Notification('KONAK ERP',{body:msg,tag:'konak-wa-'+waIdentity});n.onclick=()=>{n.close();window.focus();if(authenticated&&allowed.whatsapp)navigate('whatsapp',true)}}catch{waPrefStatus.textContent='Masaüstü bildirimi bu tarayıcıda gösterilemedi.'}
+  try{waNotification?.close();const identity=waIdentity;const n=new Notification('KONAK ERP',{body:msg,tag:'konak-wa-unread'});waNotification=n;n.onclick=()=>{n.close();window.focus();if(identity===waIdentity&&authenticated&&allowed.whatsapp)navigate('whatsapp',true)}}catch{waPrefStatus.textContent='Masaüstü bildirimi bu tarayıcıda gösterilemedi.'}
  }
 }
 waToast.onclick=()=>{waToast.hidden=true;if(authenticated&&allowed.whatsapp)navigate('whatsapp',true)};
 waSound.onclick=async()=>{
  if(!waIdentity||!authenticated)return;
  const identity=waIdentity;
- if(waPreferences.sound){waPreferences.sound=false;waSavePrefs();waRenderPrefs(true);return}
+ if(waPreferences.sound&&waAudio?.state==='running'){waPreferences.sound=false;waSavePrefs();waRenderPrefs(true);return}
  try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw Error();waAudio=waAudio||new Audio();await waAudio.resume();if(identity!==waIdentity)return;if(waAudio.state!=='running')throw Error();waPreferences.sound=true;waSavePrefs();waRenderPrefs(true);waPlay();waPrefStatus.textContent='Ses bildirimi açık. Bu sekmede çalışır.'}catch{waPrefStatus.textContent='Tarayıcı ses izni vermedi.'}
 };
 waDesktop.onclick=async()=>{
@@ -70,7 +70,7 @@ async function waPoll(){
   const data=await response.json();
   if(generation!==waGeneration||scopeOrg!==orgId||!authenticated)return;
   if(!data.totals||!['0850','0501','pending'].every(key=>Object.hasOwn(data.totals,key)&&Number.isSafeInteger(Number(data.totals[key]))&&Number(data.totals[key])>=0))throw Error('invalid counts');
-  if(waIdentity!==identity){waIdentity=identity;waLastCount=null;waPreferences=waReadPrefs()}
+  if(waIdentity!==identity){waNotification?.close();waNotification=null;waToast.hidden=true;waIdentity=identity;waLastCount=null;waPreferences=waReadPrefs()}
   const total=waCount(data.totals),previous=waLastCount;waLastCount=total;
   waBadge.textContent=String(total);waBadge.hidden=total===0;waRenderPrefs(true);
   if(previous!==null&&total>previous)waAlert(total-previous);
