@@ -7,10 +7,10 @@ export async function renderCloudflarePreview({html,accountId,token,enabled=fals
  if(typeof html!=='string'||html.length>2_000_000||!html.startsWith('<!doctype html>')||!html.includes("default-src 'none'")||!html.includes('TEST SÜRÜMÜ · GÖNDERİME KAPALI'))throw Error('Only approved staged preview HTML is supported');
  // Renderer emits escaped content and self-contained CSS; reject additional active resources.
  if(/<(?:script|iframe|object|embed|img|link|form|svg|video|audio|base)\b/i.test(html)||/(?:@import|url\s*\()/i.test(html))throw Error('Active or remote content not allowed');
- const response=await fetchImpl('https://api.cloudflare.com/client/v4/accounts/'+accountId+'/browser-run/pdf',{
+ const response=await fetchImpl('https://api.cloudflare.com/client/v4/accounts/'+accountId+'/browser-run/pdf?cacheTTL=0',{
   method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
   redirect:'error',cache:'no-store',signal:AbortSignal.timeout(45000),
-  body:JSON.stringify({html,pdfOptions:{format:'a4',printBackground:true,preferCSSPageSize:true,displayHeaderFooter:false}})
+  body:JSON.stringify({html,rejectRequestPattern:['^https?://','^wss?://'],pdfOptions:{format:'a4',printBackground:true,preferCSSPageSize:true,displayHeaderFooter:false}})
  });
  if(!response.ok||!/^application\/pdf(?:;|$)/i.test(response.headers.get('content-type')||''))throw Error('Cloudflare PDF response not verified');
  const max=16_000_000;
