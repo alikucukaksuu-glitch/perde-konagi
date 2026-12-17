@@ -50,6 +50,10 @@ html,body{margin:0;min-height:100%;overflow:hidden;background:#f6f8f7;font-famil
  .erp-shell-stage{height:calc(100dvh - 62px)}
 }
 @media(max-width:380px){.erp-shell-brand{font-size:16px}.erp-shell-brand small{font-size:6px}.erp-shell-account{padding:9px 7px;font-size:11px}}
+.erp-wa-badge{display:inline-block;min-width:16px;text-align:center;background:#fff;color:#174c35;border-radius:12px;padding:2px 6px;margin-left:3px;font-size:11px;font-weight:800}.erp-wa-badge[hidden],.erp-wa-toast[hidden],#erp-wa-sound[hidden],#erp-wa-desktop[hidden]{display:none!important}
+.erp-wa-toast{position:fixed;z-index:90;top:82px;right:16px;max-width:calc(100vw - 32px);padding:13px 17px;background:#153c30;color:#fff;border:0;border-radius:12px;box-shadow:0 8px 24px #0003;font:600 13px Arial,sans-serif;cursor:pointer}
+.erp-wa-pref-status{font-size:11px;padding:0 10px;color:#456256}.erp-wa-pref-status:empty{display:none}
+@media(max-width:760px){.erp-wa-toast{top:68px;right:10px}}
 </style>
 <script>
 (function(){
@@ -75,7 +79,7 @@ html,body{margin:0;min-height:100%;overflow:hidden;background:#f6f8f7;font-famil
  function loadShell(){
   if(started)return;started=true;
   recovery("Bağlantı kuruldu, sipariş ekranı yükleniyor...");
-  var s=document.createElement("script");s.src="./erp-shell.js?v=whatsapp-permissions-20261217";s.onerror=function(){recovery("Giriş ekranının uygulama dosyası yüklenemedi. Sayfayı yeniden deneyin.")};
+  var s=document.createElement("script");s.src="./erp-shell.js?v=whatsapp-notifications-20261217";s.onerror=function(){recovery("Giriş ekranının uygulama dosyası yüklenemedi. Sayfayı yeniden deneyin.")};
   document.head.append(s);
  }
  function attemptSource(){
@@ -117,7 +121,7 @@ html,body{margin:0;min-height:100%;overflow:hidden;background:#f6f8f7;font-famil
 <a data-view="reports" href="./?view=reports">Raporlar</a>
 <a data-view="activity" href="./?view=activity">Personel Hareketleri</a>
 <a data-view="calendar" href="./?view=calendar">Takvim</a>
-<a data-view="whatsapp" href="./?view=whatsapp" hidden>WhatsApp</a>
+<a data-view="whatsapp" href="./?view=whatsapp" hidden>WhatsApp <span id="erp-wa-unread" class="erp-wa-badge" hidden></span></a>
 <a data-view="notifications" href="./?view=notifications">🔔 Bildirim Merkezi</a>
 </nav>
 <button type="button" class="erp-shell-scroll" id="erp-nav-next" aria-label="Sonraki menüler" hidden>›</button>
@@ -125,10 +129,14 @@ html,body{margin:0;min-height:100%;overflow:hidden;background:#f6f8f7;font-famil
 <button type="button" class="erp-shell-account" id="erp-account-trigger" aria-expanded="false" aria-controls="erp-account-menu" aria-haspopup="true">☻ &nbsp; Hesabım <span aria-hidden="true">▾</span></button>
 <div class="erp-shell-account-menu" id="erp-account-menu" hidden>
 <a href="./?view=company" data-view="company">Şirket Ayarları</a>
+<button type="button" id="erp-wa-sound" hidden>WhatsApp sesi: Kapalı</button>
+<button type="button" id="erp-wa-desktop" hidden>Masaüstü bildirimi: Kapalı</button>
+<p id="erp-wa-pref-status" role="status" class="erp-wa-pref-status"></p>
 <button type="button" data-account-action="password">Şifre Değiştir</button>
 <button type="button" data-account-action="logout">Çıkış Yap</button>
 </div></div>
 </div></header>
+<button type="button" id="erp-wa-toast" class="erp-wa-toast" hidden aria-live="polite"></button>
 <main class="erp-shell-stage" id="erp-shell-stage">
 <div class="erp-shell-notice" id="erp-shell-notice" role="status">KONAK ERP hazırlanıyor...</div>
 </main>
