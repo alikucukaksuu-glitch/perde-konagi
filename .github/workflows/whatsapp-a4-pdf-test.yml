@@ -1,0 +1,58 @@
+name: WhatsApp synthetic A4 PDF verification
+on:
+  push:
+    branches: [whatsapp-pdf-renderer-20261217]
+    paths:
+      - 'supabase/staged/order-pdf-renderer/**'
+      - '.github/workflows/whatsapp-a4-pdf-test.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-a4:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test renderer and prepare synthetic fixtures
+        run: |
+          node --test supabase/staged/order-pdf-renderer/render-legacy-a4.test.mjs
+          node supabase/staged/order-pdf-renderer/make-pdf-fixtures.mjs "$RUNNER_TEMP/wa-a4"
+      - name: Generate PDFs in isolated test browser
+        run: |
+          set -eu
+          command -v google-chrome
+          command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
+          for case in sample large; do
+            google-chrome --headless --no-sandbox --disable-gpu --disable-background-networking --disable-extensions --disable-sync --no-first-run --no-pdf-header-footer --host-resolver-rules="MAP * ~NOTFOUND" --user-data-dir="$RUNNER_TEMP/wa-a4/profile-$case" --print-to-pdf="$RUNNER_TEMP/wa-a4/$case.pdf" "file://$RUNNER_TEMP/wa-a4/$case.html"
+            pdfinfo "$RUNNER_TEMP/wa-a4/$case.pdf"
+            pdftotext -layout "$RUNNER_TEMP/wa-a4/$case.pdf" "$RUNNER_TEMP/wa-a4/$case.txt"
+          done
+          python3 - <<'PY'
+          import os,re,pathlib,subprocess
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"wa-a4"
+          for name,count in [("sample",2),("large",100)]:
+              pdf=root/(name+".pdf")
+              info=subprocess.check_output(["pdfinfo",str(pdf)],text=True)
+              text=(root/(name+".txt")).read_text()
+              # Text is normalized because Chromium may insert line breaks or spaces.
+              flat=re.sub(r"\s+","",text)
+              assert all(f"TEST_KALEM_{i:03d}" in flat for i in range(1,count+1)), f"{name}: missing item"
+              assert "Örnekİğüşçö" in flat, f"{name}: Turkish customer name"
+              assert "SENTETIKTESTNOTU" in flat, f"{name}: missing note"
+              assert "KALAN" in flat.upper(), f"{name}: missing totals"
+              size=re.search(r"Page size:\s+([\d.]+) x ([\d.]+) pts",info)
+              assert size and abs(float(size[1])-595.28)<2 and abs(float(size[2])-841.89)<2, f"{name}: not A4"
+              print(name, "all item markers and summary text verified; A4 page size verified")
+          PY
+      - name: Store synthetic PDF evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-a4-pdf-evidence
+          path: |
+            ${{ runner.temp }}/wa-a4/sample.pdf
+            ${{ runner.temp }}/wa-a4/large.pdf
+            ${{ runner.temp }}/wa-a4/sample.txt
+            ${{ runner.temp }}/wa-a4/large.txt
+          retention-days: 3
