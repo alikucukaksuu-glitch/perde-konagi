@@ -81,6 +81,13 @@
 #customer-context-body{display:grid;gap:7px;margin:10px 0 2px}
 .wa-crm-order{padding:9px 12px;border:1px solid #dce5de;border-radius:9px;background:#f6f8f7}
 .wa-crm-order p{margin:3px 0;font-size:.78rem}
+.wa-unread-badge{display:inline-block;margin-left:6px;min-width:20px;padding:2px 7px;border-radius:12px;background:#176344;color:#fff;text-align:center;font-size:.72rem;font-weight:700}
+.wa-unread-summary{margin:0;padding:8px 16px;background:#f0f6f2;color:#254f3d;font-size:.8rem}
+.wa-unread-summary:empty{display:none}
+.wa-read-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 16px}
+.wa-read-actions:has(button[hidden]):has(#read-status:empty){display:none}
+#mark-read{font-size:.78rem}
+#read-status{font-size:.75rem;color:#466456}
 </style>
 </head>
 <body>
@@ -91,6 +98,7 @@
 <button type="button" data-bucket="0501" aria-pressed="false">KONAK ERP · 0501</button>
 <button type="button" data-bucket="pending" aria-pressed="false">Hat doğrulanıyor</button>
 </div>
+<p id="unread-summary" role="status" class="wa-unread-summary"></p>
 <p id="status" role="status">Sohbetler yükleniyor…</p>
 <div class="wa-layout">
 <section class="wa-sidebar" aria-labelledby="threads-title">
@@ -105,6 +113,7 @@
 <summary>Müşteri ve sipariş bilgileri · ERP</summary>
 <div id="customer-context-body" aria-live="polite"></div>
 </details>
+<div class="wa-read-actions"><button id="mark-read" type="button" hidden disabled>Yüklenenleri okundu işaretle</button><span id="read-status" role="status"></span></div>
 <button id="older" type="button" hidden>Daha eski mesajlar</button>
 <ol id="messages" aria-label="Sohbet mesajları"></ol>
 <p id="history-status" role="status"></p>
@@ -118,6 +127,6 @@
 </section>
 </div>
 </main>
-<script src="./whatsapp-inbox.js?v=8crm" defer></script>
+<script src="./whatsapp-inbox.js?v=9unread" defer></script>
 </body>
 </html>
