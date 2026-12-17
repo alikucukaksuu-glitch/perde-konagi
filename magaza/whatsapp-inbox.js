@@ -90,6 +90,69 @@
     }
   }
 
+
+  const markRead=element("mark-read"),readStatus=element("read-status"),unreadSummary=element("unread-summary");
+  let unreadCounts={},unreadTotals={},unreadGeneration=0,markBusy=false;
+  const tabLabels=new Map(tabs.map(t=>[t,t.textContent]));
+  function badgeCount(value){return Number.isSafeInteger(Number(value))&&Number(value)>0?Number(value):0;}
+  function loadedInboundIds(){return [...new Set(messages.filter(m=>m.direction==="inbound"&&typeof m.id==="string"&&/^[0-9]{1,19}$/.test(m.id)).map(m=>m.id))];}
+  function renderUnread(){
+    for(const tab of tabs){
+      tab.textContent=tabLabels.get(tab);
+      const n=badgeCount(unreadTotals[tab.dataset.bucket]);
+      if(n){const badge=document.createElement("span");badge.className="wa-unread-badge";badge.textContent=String(n);tab.append(badge);}
+    }
+    for(const button of list.querySelectorAll("button")){
+      const old=button.querySelector(".wa-unread-badge");if(old)old.remove();
+      const n=badgeCount(Object.hasOwn(unreadCounts,button.dataset.contact)?unreadCounts[button.dataset.contact]:0);
+      if(n){const badge=document.createElement("span");badge.className="wa-unread-badge";badge.textContent=n+" yeni";button.append(badge);}
+    }
+    const count=badgeCount(unreadTotals[bucket]);
+    unreadSummary.textContent=Object.hasOwn(unreadTotals,bucket)?count+" okunmamış gelen mesaj · Kişisel ERP sayacınız":"";
+    markRead.hidden=!contact||!loadedInboundIds().length;
+    markRead.disabled=markBusy||markRead.hidden||!badgeCount(Object.hasOwn(unreadCounts,contact)?unreadCounts[contact]:0);
+  }
+  async function unreadRequest(selectedBucket,body,signal){
+    const auth=window.parent.__konakErpClient?.auth;
+    const session=auth&&(await auth.getSession()).data?.session;
+    if(!org||!session?.access_token)throw new Error("auth");
+    const url=new URL("https://rwylhxrtggsicieuyjrm.supabase.co/functions/v1/konak-whatsapp-unread");
+    url.searchParams.set("org",org);url.searchParams.set("bucket",selectedBucket);
+    const res=await fetch(url,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+session.access_token,...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify(body):undefined,cache:"no-store",redirect:"error",signal:signal?AbortSignal.any([signal,AbortSignal.timeout(12000)]):AbortSignal.timeout(12000)});
+    if(!res.ok)throw new Error(res.status===401||res.status===403?"auth":"unread");
+    return res.json();
+  }
+  async function loadUnread(){
+    if(markBusy)return;
+    const generation=++unreadGeneration,selectedBucket=bucket;
+    try{
+      const data=await unreadRequest(selectedBucket);
+      if(generation!==unreadGeneration||selectedBucket!==bucket)return;
+      unreadCounts=data.counts||{};unreadTotals=data.totals||{};renderUnread();
+    }catch{
+      if(generation!==unreadGeneration||selectedBucket!==bucket)return;
+      unreadCounts={};unreadTotals={};renderUnread();unreadSummary.textContent="Okunmamış sayacı şu anda alınamadı.";
+    }
+  }
+  markRead.addEventListener("click",async()=>{
+    if(!contact||markBusy||markRead.disabled)return;
+    const selected=contact,selectedBucket=bucket,current=threadController,ids=loadedInboundIds();
+    if(!current||!ids.length)return;
+    markBusy=true;++unreadGeneration;renderUnread();readStatus.textContent="Okundu kaydediliyor…";
+    let changed=0;
+    try{
+      for(let i=0;i<ids.length;i+=50){
+        if(current.signal.aborted)return;
+        const data=await unreadRequest(selectedBucket,{contact:selected,sequences:ids.slice(i,i+50)},current.signal);
+        changed+=badgeCount(data.marked);
+      }
+      if(!current.signal.aborted&&contact===selected&&bucket===selectedBucket)readStatus.textContent=changed+" gelen mesaj ERP'de okundu işaretlendi.";
+    }catch{if(!current.signal.aborted)readStatus.textContent="Okundu işlemi tamamen doğrulanamadı; sayaç yeniden alınacak.";}
+    finally{markBusy=false;renderUnread();void loadUnread();}
+  });
+  setInterval(()=>{if(document.visibilityState==="visible")void loadUnread();},20000);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")void loadUnread();});
+
   function describe(message) {
     return message.body || mediaNames[message.type] || "WhatsApp bildirimi";
   }
@@ -196,6 +259,7 @@
     }));
     if (atBottom) transcript.scrollTop = transcript.scrollHeight;
     updateReplyWindow();
+    renderUnread();
   }
 
   function providerDate(message) {
@@ -296,6 +360,7 @@
     contact = null;
     renderCustomerContext(null);
     messages = [];
+    readStatus.textContent="";renderUnread();
     replies = [];
     messageCursor = null;
     transcript.replaceChildren();
@@ -361,6 +426,7 @@
       more.hidden = !listCursor;
       updateSelection();
       filterThreads();
+      renderUnread();void loadUnread();
       status.textContent = list.children.length
         ? (bucket === "pending" ? "Bu sohbetlerin alıcı hattı henüz doğrulanmadı." : "")
         : "Bu kutuda sohbet yok.";
@@ -368,6 +434,7 @@
       if (current.signal.aborted) return;
       if (error.message === "auth") {
         list.replaceChildren();
+        ++unreadGeneration;unreadCounts={};unreadTotals={};unreadSummary.textContent="";
         resetThread();
         more.hidden = true;
         status.textContent = "WhatsApp gelen kutusunu yetkili KONAK ERP oturumunuzdan açın.";
@@ -383,6 +450,7 @@
     tab.addEventListener("click", () => {
       if (bucket === tab.dataset.bucket) return;
       bucket = tab.dataset.bucket;
+      ++unreadGeneration;unreadCounts={};
       search.value = "";
       listCursor = null;
       list.replaceChildren();
@@ -394,7 +462,7 @@
   }
 
   function reload() {
-    if (contact && !replySubmit.disabled && !replyText.value.trim()) void openThread(contact);
+    if (contact && !markBusy && !replySubmit.disabled && !replyText.value.trim()) void openThread(contact);
     void loadList();
   }
 
