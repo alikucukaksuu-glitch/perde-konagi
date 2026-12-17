@@ -132,70 +132,76 @@ function renderMembers(){
 }
 const whatsappAccess=$('whatsapp-staff-access');
 const whatsappRead=$('whatsapp-staff-read');
+const whatsapp0850=$('whatsapp-staff-text-0850');
+const whatsapp0501=$('whatsapp-staff-text-0501');
 const whatsappSave=$('whatsapp-staff-save');
 let whatsappSelection=null;
 
-async function requestWhatsAppRead(selection,canRead){
+function syncWhatsAppInputs(selection,busy=false){
+ const ready=!!selection?.loaded&&!busy;
+ whatsappRead.disabled=!ready;
+ if(!whatsappRead.checked){whatsapp0850.checked=false;whatsapp0501.checked=false;}
+ whatsapp0850.disabled=whatsapp0501.disabled=!ready||!whatsappRead.checked||selection.branchRestricted;
+ whatsappSave.disabled=!ready;
+}
+whatsappRead.onchange=()=>syncWhatsAppInputs(whatsappSelection);
+
+async function requestWhatsAppPermissions(selection,permissions){
  const {data}=await sb.auth.getSession();
  if(!data?.session?.access_token)throw new Error('ERP oturumu sona erdi.');
- const url=new URL(API+'/functions/v1/konak-whatsapp-erp/staff-access');
+ const url=new URL(API+'/functions/v1/konak-whatsapp-permissions');
  url.searchParams.set('org',selection.org);
  url.searchParams.set('member',selection.member);
- const options={
-  headers:{Authorization:'Bearer '+data.session.access_token},
-  signal:AbortSignal.timeout(10000),
-  redirect:'error',
- };
- if(canRead!==undefined){
+ const options={headers:{Authorization:'Bearer '+data.session.access_token},signal:AbortSignal.timeout(10000),redirect:'error',cache:'no-store'};
+ if(permissions!==undefined){
   options.method='PUT';
   options.headers['Content-Type']='application/json';
-  options.body=JSON.stringify({can_read:canRead});
+  options.body=JSON.stringify(permissions);
  }
  const response=await fetch(url,options);
- if(!response.ok)throw new Error('WhatsApp yetkisi alınamadı.');
- return (await response.json()).can_read;
+ if(!response.ok)throw new Error('WhatsApp yetkisi alınamadı veya kaydedilemedi.');
+ return response.json();
 }
-
+function showWhatsAppPermissions(selection,result){
+ selection.branchRestricted=!!result.branch_restricted;
+ whatsappRead.checked=result.can_read===true;
+ whatsapp0850.checked=result.can_text_0850===true;
+ whatsapp0501.checked=result.can_text_0501===true;
+ selection.loaded=true;
+ syncWhatsAppInputs(selection);
+}
 async function openWhatsAppRead(member){
- const selection={org:current.id,member:member.user_id,loaded:false};
+ const selection={org:current.id,member:member.user_id,loaded:false,branchRestricted:true};
  whatsappSelection=selection;
  whatsappAccess.hidden=selection.org!=='8efe5730-8513-45a3-8e9a-aabec93add6f';
  if(whatsappAccess.hidden)return;
- whatsappRead.checked=false;
- whatsappRead.disabled=true;
- whatsappSave.disabled=true;
- message('whatsapp-staff-message','WhatsApp yetkisi yükleniyor…');
+ whatsappRead.checked=whatsapp0850.checked=whatsapp0501.checked=false;
+ syncWhatsAppInputs(selection,true);
+ message('whatsapp-staff-message','WhatsApp yetkileri yükleniyor…');
  try{
-  const canRead=await requestWhatsAppRead(selection);
+  const result=await requestWhatsAppPermissions(selection);
   if(whatsappSelection!==selection)return;
-  whatsappRead.checked=canRead;
-  whatsappRead.disabled=false;
-  whatsappSave.disabled=false;
-  selection.loaded=true;
-  message('whatsapp-staff-message','');
+  showWhatsAppPermissions(selection,result);
+  message('whatsapp-staff-message',selection.branchRestricted?'Şube erişimi sınırlı: merkezî hatlardan gönderim kapalı.':'');
  }catch(error){
   if(whatsappSelection===selection)message('whatsapp-staff-message',error.message);
  }
 }
-
 whatsappSave.onclick=async()=>{
  const selection=whatsappSelection;
- if(!selection?.loaded||!editingMember||role!=='owner'||selection.org!==current?.id||
-    selection.member!==editingMember.user_id)return;
- whatsappRead.disabled=true;
- whatsappSave.disabled=true;
+ if(!selection?.loaded||!editingMember||role!=='owner'||selection.org!==current?.id||selection.member!==editingMember.user_id)return;
+ const permissions={can_read:whatsappRead.checked,can_text_0850:whatsappRead.checked&&!selection.branchRestricted&&whatsapp0850.checked,can_text_0501:whatsappRead.checked&&!selection.branchRestricted&&whatsapp0501.checked};
+ syncWhatsAppInputs(selection,true);
  message('whatsapp-staff-message','Kaydediliyor…');
  try{
-  const canRead=await requestWhatsAppRead(selection,whatsappRead.checked);
+  const result=await requestWhatsAppPermissions(selection,permissions);
   if(whatsappSelection!==selection)return;
-  whatsappRead.checked=canRead;
-  message('whatsapp-staff-message','WhatsApp okuma yetkisi kaydedildi.');
+  showWhatsAppPermissions(selection,result);
+  message('whatsapp-staff-message','WhatsApp yetkileri kaydedildi.');
  }catch{
-  if(whatsappSelection===selection)message('whatsapp-staff-message','Sonuç doğrulanamadı. Paneli yeniden açıp yetkiyi kontrol edin.');
- }finally{
   if(whatsappSelection===selection){
-   whatsappRead.disabled=false;
-   whatsappSave.disabled=false;
+   selection.loaded=false;syncWhatsAppInputs(selection,true);
+   message('whatsapp-staff-message','Sonuç doğrulanamadı. Paneli yeniden açıp yetkileri kontrol edin.');
   }
  }
 };
