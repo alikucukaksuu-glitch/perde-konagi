@@ -69,6 +69,11 @@
 .wa-privacy{font-size:.74rem;color:#587064;padding:10px 16px;margin:0;background:white;border-top:1px solid #dce5de}
 #status:not(:empty){padding:8px 12px;margin:0;background:#f6f8f7;font-size:.82rem}
 @media(max-width:760px){.wa-inbox{padding:8px}.wa-heading{padding:14px}.wa-layout{grid-template-columns:1fr}.wa-sidebar{border-right:0;border-bottom:1px solid #d9e5dd;padding:12px}.wa-tabs{padding:10px}.wa-tabs button{flex:1 1 auto}#threads{max-height:26vh}.wa-conversation{min-height:360px}#messages{max-height:45vh;padding:12px}#reply-form:not([hidden]){padding:10px}.wa-conversation h2{padding:14px}}
+#window-status{background:#fff;border-bottom:1px solid #dce5de;padding:8px 20px;margin:0;font-size:.79rem;color:#466456}
+#window-status:empty{display:none}
+#reply-form .wa-quick{grid-column:1/-1;display:grid;gap:5px}
+#reply-form select{width:100%;font:inherit;background:#f6f8f7;color:#203a30;border:1px solid #bdcec2;border-radius:8px;padding:8px}
+#reply-form select:focus-visible{outline:2px solid #36785b;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -88,10 +93,12 @@
 </section>
 <section class="wa-conversation" aria-labelledby="conversation-title">
 <h2 id="conversation-title">Bir sohbet seçin</h2>
+<p id="window-status" role="status"></p>
 <button id="older" type="button" hidden>Daha eski mesajlar</button>
 <ol id="messages" aria-label="Sohbet mesajları"></ol>
 <p id="history-status" role="status"></p>
 <form id="reply-form" hidden>
+<div class="wa-quick"><label for="quick-reply">Hazır yanıtlar (göndermeden önce düzenleyin)</label><select id="quick-reply"><option value="">Hazır yanıt seçin</option><option value="greeting">Karşılama</option><option value="measurement">Ölçü isteme</option><option value="order">Sipariş numarası isteme</option><option value="checking">Kontrol ediyoruz</option><option value="thanks">Teşekkür</option></select></div>
 <label for="reply-text">Cevabınız</label>
 <textarea id="reply-text" maxlength="4096" required></textarea>
 <button id="reply-submit" type="submit">Gönder</button>
@@ -100,6 +107,6 @@
 </section>
 </div>
 </main>
-<script src="./whatsapp-inbox.js?v=5" defer></script>
+<script src="./whatsapp-inbox.js?v=6" defer></script>
 </body>
 </html>
