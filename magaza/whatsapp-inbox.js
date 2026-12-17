@@ -15,6 +15,8 @@
   const replyText = element("reply-text");
   const replySubmit = element("reply-submit");
   const replyStatus = element("reply-status");
+  const windowStatus = element("window-status");
+  const quickReply = element("quick-reply");
   const title = element("conversation-title");
   const tabs = [...document.querySelectorAll("[data-bucket]")];
   const formatter = new Intl.DateTimeFormat("tr-TR", {
@@ -34,6 +36,35 @@
   let threadController;
   let messages = [];
   let replies = [];
+  const presets = {
+    greeting: "Merhaba, hoş geldiniz. Size nasıl yardımcı olabiliriz?",
+    measurement: "Perdenizin en ve boy ölçüsünü santimetre olarak paylaşabilir misiniz?",
+    order: "Siparişinizi kontrol edebilmemiz için sipariş numaranızı paylaşabilir misiniz?",
+    checking: "Talebinizi kontrol ediyoruz. Size bilgi vereceğiz.",
+    thanks: "Bizi tercih ettiğiniz için teşekkür ederiz."
+  };
+  quickReply.addEventListener("change", () => {
+    const preset = presets[quickReply.value];
+    quickReply.value = "";
+    if (!preset || replyForm.hidden || replyText.disabled) return;
+    const draft = replyText.value.trim();
+    const next = draft ? draft + "\n" + preset : preset;
+    if (next.length > 4096) { replyStatus.textContent = "Hazır yanıt eklenemedi: mesaj sınırı 4096 karakter."; return; }
+    replyText.value = next;
+    replyText.focus();
+  });
+
+  function updateReplyWindow() {
+    if (!contact || bucket === "pending") { windowStatus.textContent = ""; return; }
+    const now = Date.now();
+    const inbound = messages.filter(m => m.direction === "inbound").map(m => Date.parse(m.at)).filter(t => Number.isFinite(t) && t <= now);
+    if (!inbound.length) { windowStatus.textContent = "Yanıt süresi: yüklenen kayıtlarda gelen mesaj yok."; return; }
+    const remaining = Math.max(0, Math.max(...inbound) + 86400000 - now);
+    const minutes = Math.ceil(remaining / 60000);
+    const hours = Math.floor(minutes / 60);
+    windowStatus.textContent = remaining > 0 ? `Yüklenen mesajlara göre yanıt süresi: ${hours} sa ${minutes % 60} dk kaldı. Gönderim yetkisi ayrıca kontrol edilir.` : "Yüklenen mesajlara göre 24 saatlik yanıt süresi doldu.";
+  }
+  setInterval(updateReplyWindow, 30000);
 
   function describe(message) {
     return message.body || mediaNames[message.type] || "WhatsApp bildirimi";
@@ -130,6 +161,7 @@
       return row;
     }));
     if (atBottom) transcript.scrollTop = transcript.scrollHeight;
+    updateReplyWindow();
   }
 
   function providerDate(message) {
@@ -192,7 +224,7 @@
     const body = replyText.value.trim();
     if (!current || !selected || !body || replySubmit.disabled) return;
     const id = crypto.randomUUID();
-    replySubmit.disabled = replyText.disabled = true;
+    replySubmit.disabled = replyText.disabled = quickReply.disabled = true;
     replyStatus.textContent = "Cevap Netgsm’e iletiliyor…";
     try {
       let data = await request("manual-reply", current.signal, { contact: selected, method: "POST", body: { id, body } });
@@ -219,7 +251,7 @@
         replyStatus.textContent = "Gönderim sonucu doğrulanamadı. Tekrar göndermeden önce sohbet geçmişini kontrol edin.";
       }
     } finally {
-      if (!current.signal.aborted) replySubmit.disabled = replyText.disabled = false;
+      if (!current.signal.aborted) replySubmit.disabled = replyText.disabled = quickReply.disabled = false;
     }
   });
 
@@ -237,7 +269,9 @@
     older.hidden = true;
     replyForm.hidden = true;
     replyText.value = "";
-    replySubmit.disabled = replyText.disabled = false;
+    replySubmit.disabled = replyText.disabled = quickReply.disabled = false;
+    quickReply.value = "";
+    windowStatus.textContent = "";
     replyStatus.textContent = "";
     updateSelection();
   }
