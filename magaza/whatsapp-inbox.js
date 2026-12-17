@@ -69,6 +69,44 @@
 
   const customerPanel=element("customer-context");
   const customerBody=element("customer-context-body");
+
+  function orderPhoneKey(value){
+    const n=String(value??"").replace(/[^0-9]/g,"");
+    if(/^90[0-9]{10}$/.test(n))return n;
+    if(/^0090[0-9]{10}$/.test(n))return n.slice(2);
+    if(/^0[0-9]{10}$/.test(n))return "9"+n;
+    if(/^[0-9]{10}$/.test(n))return "90"+n;
+    return "";
+  }
+  async function openMatchedOrderPdf(orderNumber,expectedName,selectedContact,selectedBucket,button,notice){
+    if(!/^[0-9]+$/.test(String(orderNumber))||!/^90[0-9]{10}$/.test(selectedContact)||!["0850","0501"].includes(selectedBucket)||contact!==selectedContact||bucket!==selectedBucket)return;
+    const current=threadController;
+    const tab=window.open("about:blank","_blank");
+    if(!tab){notice.textContent="Açılır pencereye izin verin.";return;}
+    try{tab.opener=null;}catch{}
+    button.disabled=true;notice.textContent="Sipariş eşleşmesi doğrulanıyor…";
+    try{
+      const client=window.parent.__konakErpClient;
+      const session=(await client.auth.getSession()).data?.session;
+      if(!session?.user?.id)throw new Error("Oturum gerekli.");
+      const member=await client.from("erp_members").select("role").eq("organization_id",org).eq("user_id",session.user.id).maybeSingle();
+      if(member.error||member.data?.role!=="owner")throw new Error("Şirket sahibi yetkisi gerekli.");
+      const result=await client.from("erp_orders").select("id,order_number,customer_name,customer_phone,status,order_type").eq("organization_id",org).eq("order_number",String(orderNumber)).limit(2);
+      const rows=result.data;
+      if(result.error||!Array.isArray(rows)||rows.length!==1)throw new Error("Sipariş benzersiz olarak doğrulanamadı.");
+      const o=rows[0],name=v=>String(v??"").trim().toLocaleLowerCase("tr-TR");
+      if(!name(expectedName)||name(o.customer_name)!==name(expectedName)||orderPhoneKey(o.customer_phone)!==selectedContact||String(o.order_number)!==String(orderNumber)||["cancelled","voided"].includes(o.status)||o.order_type==="quote")throw new Error("Sipariş, müşteri veya telefon eşleşmedi; form açılmadı.");
+      if(current?.signal.aborted||contact!==selectedContact||bucket!==selectedBucket)throw new Error("Sohbet değişti; tekrar seçin.");
+      if(!/^[0-9a-f-]{36}$/i.test(o.id))throw new Error("Geçersiz sipariş kimliği.");
+      const url=new URL("./print.html",location.href);
+      url.searchParams.set("type","a4");url.searchParams.set("org",org);url.searchParams.set("id",o.id);
+      url.searchParams.set("wa_order","1");
+      url.hash=new URLSearchParams({wa_bucket:selectedBucket,wa_contact:selectedContact}).toString();
+      tab.location.replace(url.href);notice.textContent="Müşteri formu yeni sekmede açıldı.";
+    }catch(error){try{tab.close()}catch{}notice.textContent=error.message||"Form açılamadı.";}
+    finally{button.disabled=false;}
+  }
+
   function renderCustomerContext(data){
     customerBody.replaceChildren();customerPanel.hidden=!data;customerPanel.open=false;
     if(!data)return;
@@ -86,6 +124,12 @@
       add(row,"p",[order.type,order.status].filter(Boolean).join(" · ")||"Durum bilgisi yok");
       if(order.delivery_date)add(row,"p","Teslim tarihi: "+order.delivery_date);
       if(order.created_at)add(row,"small","Kayıt: "+timeLabel(order.created_at));
+      if(["0850","0501"].includes(bucket)&&/^90[0-9]{10}$/.test(contact||"")&&/^[0-9]+$/.test(String(order.number))&&!["cancelled","voided"].includes(order.status)&&order.type!=="quote"){
+        const selectedContact=contact,selectedBucket=bucket;
+        const button=add(row,"button","A4 sipariş formunu aç");button.type="button";
+        const notice=add(row,"small","");notice.setAttribute("role","status");
+        button.addEventListener("click",()=>openMatchedOrderPdf(order.number,data.name,selectedContact,selectedBucket,button,notice));
+      }
       customerBody.append(row);
     }
   }
