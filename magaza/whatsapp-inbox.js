@@ -310,7 +310,7 @@
       })[data.state] ?? "Manuel cevap şu anda kullanılamıyor.";
     } catch (error) {
       if (!current.signal.aborted) replyStatus.textContent = error.message === "auth"
-        ? "Manuel cevap için ERP şirket sahibi yetkisi gerekiyor."
+        ? "Bu WhatsApp hattında manuel mesaj gönderme yetkiniz yok."
         : "Manuel cevap durumu kontrol edilemedi.";
     }
   }
