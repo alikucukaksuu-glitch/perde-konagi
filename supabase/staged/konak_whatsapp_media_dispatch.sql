@@ -31,7 +31,7 @@ begin
     if p_contact !~ '^90[0-9]{10}$' then return jsonb_build_object('code',400); end if;
     select id,order_number,customer_name,customer_phone,status,order_type into selected_order from public.erp_orders
       where id=p_order and organization_id=p_org;
-    if not found or selected_order.status in ('cancelled','voided') or selected_order.order_type is distinct from 'order' then return jsonb_build_object('code',404); end if;
+    if not found or selected_order.status in ('cancelled','voided') or selected_order.order_type is distinct from 'new' then return jsonb_build_object('code',404); end if;
     phone_key:=substring(p_contact from 3);
     if regexp_replace(coalesce(selected_order.customer_phone,''),'[^0-9]','','g') not in (phone_key,'0'||phone_key,'90'||phone_key,'0090'||phone_key) then return jsonb_build_object('code',403); end if;
     ctx:=public.konak_wa_erp_conversations_v1(p_org,p_user,p_bucket,null,p_contact)->'customer_context';
