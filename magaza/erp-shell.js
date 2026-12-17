@@ -11,6 +11,75 @@ document.addEventListener('click',event=>{if(!event.target.closest('.erp-shell-n
 document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMobileMenu()});
 
 const client=window.__konakErpClient||(window.__konakErpClient=window.supabase?.createClient(API,KEY));
+
+const waBadge=document.getElementById('erp-wa-unread'),waSound=document.getElementById('erp-wa-sound'),waDesktop=document.getElementById('erp-wa-desktop'),waToast=document.getElementById('erp-wa-toast'),waPrefStatus=document.getElementById('erp-wa-pref-status');
+let waIdentity='',waLastCount=null,waGeneration=0,waPolling=false,waToastTimer,waAudio=null,waPreferences={sound:false,desktop:false};
+function waCount(totals){return ['0850','0501','pending'].reduce((sum,key)=>{const n=Number(totals?.[key]);return sum+(Number.isSafeInteger(n)&&n>=0?n:0)},0)}
+function waKey(){return 'konak-wa-notify-v1:'+waIdentity}
+function waReadPrefs(){try{const p=JSON.parse(localStorage.getItem(waKey())||'{}');return {sound:p.sound===true,desktop:p.desktop===true}}catch{return {sound:false,desktop:false}}}
+function waSavePrefs(){try{localStorage.setItem(waKey(),JSON.stringify(waPreferences))}catch{}}
+function waRenderPrefs(enabled){
+ waSound.hidden=waDesktop.hidden=!enabled;
+ waSound.textContent='WhatsApp sesi: '+(waPreferences.sound?'Açık':'Kapalı');
+ waDesktop.textContent='Masaüstü bildirimi: '+(waPreferences.desktop&&window.Notification?.permission==='granted'?'Açık':'Kapalı');
+ waSound.setAttribute('aria-pressed',String(waPreferences.sound));
+ waDesktop.setAttribute('aria-pressed',String(waPreferences.desktop&&window.Notification?.permission==='granted'));
+}
+function waClear(){
+ ++waGeneration;waIdentity='';waLastCount=null;waBadge.hidden=true;waBadge.textContent='';waToast.hidden=true;clearTimeout(waToastTimer);waPrefStatus.textContent='';waPreferences={sound:false,desktop:false};waRenderPrefs(false);
+}
+function waPlay(){
+ if(!waPreferences.sound||!waAudio||waAudio.state!=='running')return;
+ try{const osc=waAudio.createOscillator(),gain=waAudio.createGain(),now=waAudio.currentTime;osc.type='sine';osc.frequency.setValueAtTime(660,now);osc.frequency.setValueAtTime(880,now+.11);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.07,now+.02);gain.gain.exponentialRampToValueAtTime(.0001,now+.28);osc.connect(gain);gain.connect(waAudio.destination);osc.start(now);osc.stop(now+.3)}catch{}
+}
+function waAlert(delta){
+ const msg=delta+' yeni okunmamış WhatsApp mesajı';
+ waToast.textContent=msg+' · Aç';waToast.hidden=false;clearTimeout(waToastTimer);waToastTimer=setTimeout(()=>{waToast.hidden=true},8000);
+ waPlay();
+ if(waPreferences.desktop&&window.Notification?.permission==='granted'){
+  try{const n=new Notification('KONAK ERP',{body:msg,tag:'konak-wa-'+waIdentity});n.onclick=()=>{n.close();window.focus();if(authenticated&&allowed.whatsapp)navigate('whatsapp',true)}}catch{waPrefStatus.textContent='Masaüstü bildirimi bu tarayıcıda gösterilemedi.'}
+ }
+}
+waToast.onclick=()=>{waToast.hidden=true;if(authenticated&&allowed.whatsapp)navigate('whatsapp',true)};
+waSound.onclick=async()=>{
+ if(!waIdentity||!authenticated)return;
+ const identity=waIdentity;
+ if(waPreferences.sound){waPreferences.sound=false;waSavePrefs();waRenderPrefs(true);return}
+ try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw Error();waAudio=waAudio||new Audio();await waAudio.resume();if(identity!==waIdentity)return;if(waAudio.state!=='running')throw Error();waPreferences.sound=true;waSavePrefs();waRenderPrefs(true);waPlay();waPrefStatus.textContent='Ses bildirimi açık. Bu sekmede çalışır.'}catch{waPrefStatus.textContent='Tarayıcı ses izni vermedi.'}
+};
+waDesktop.onclick=async()=>{
+ if(!waIdentity||!authenticated)return;
+ const identity=waIdentity;
+ if(waPreferences.desktop){waPreferences.desktop=false;waSavePrefs();waRenderPrefs(true);return}
+ if(!window.Notification||!window.isSecureContext){waPrefStatus.textContent='Masaüstü bildirimleri bu tarayıcıda desteklenmiyor.';return}
+ try{const permission=await Notification.requestPermission();if(identity!==waIdentity)return;waPreferences.desktop=permission==='granted';waSavePrefs();waRenderPrefs(true);waPrefStatus.textContent=waPreferences.desktop?'Masaüstü bildirimi açık. ERP sekmesi çalışırken bildirim alınır.':'Tarayıcı bildirim izni verilmedi.'}catch{waPrefStatus.textContent='Bildirim izni alınamadı.'}
+};
+async function waPoll(){
+ if(waPolling||!authenticated||!allowed.whatsapp||!orgId)return;
+ waPolling=true;const generation=waGeneration,scopeOrg=orgId;
+ try{
+  const session=(await client.auth.getSession()).data?.session;
+  if(generation!==waGeneration||scopeOrg!==orgId)return;
+  if(!session?.access_token||!session.user?.id){waClear();return}
+  const identity=scopeOrg+':'+session.user.id;
+  const url=new URL(API+'/functions/v1/konak-whatsapp-unread');url.searchParams.set('org',scopeOrg);url.searchParams.set('bucket','0850');
+  const response=await fetch(url,{headers:{Authorization:'Bearer '+session.access_token},signal:AbortSignal.timeout(10000),cache:'no-store',redirect:'error'});
+  if(generation!==waGeneration||scopeOrg!==orgId||!authenticated)return;
+  if(response.status===401||response.status===403){waClear();return}
+  if(!response.ok)throw Error('unread');
+  const data=await response.json();
+  if(generation!==waGeneration||scopeOrg!==orgId||!authenticated)return;
+  if(!data.totals||!['0850','0501','pending'].every(key=>Object.hasOwn(data.totals,key)&&Number.isSafeInteger(Number(data.totals[key]))&&Number(data.totals[key])>=0))throw Error('invalid counts');
+  if(waIdentity!==identity){waIdentity=identity;waLastCount=null;waPreferences=waReadPrefs()}
+  const total=waCount(data.totals),previous=waLastCount;waLastCount=total;
+  waBadge.textContent=String(total);waBadge.hidden=total===0;waRenderPrefs(true);
+  if(previous!==null&&total>previous)waAlert(total-previous);
+ }catch{if(generation===waGeneration){waBadge.hidden=true;waBadge.textContent='';waLastCount=null;waToast.hidden=true;waPrefStatus.textContent='WhatsApp sayacı şu anda alınamıyor.'}}
+ finally{waPolling=false}
+}
+setInterval(()=>{void waPoll()},20000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void waPoll()});
+
 function waitFor(promise,ms,label){
  return Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+' bağlantısı zaman aşımına uğradı')),ms))]);
 }
@@ -106,6 +175,7 @@ function navigate(view,push){
 }
 async function initialize(){
  let initializationError=null;
+ waClear();
  authenticated=false;
  Object.assign(allowed,defaults);
  try{
@@ -157,6 +227,7 @@ async function initialize(){
  const requested=new URLSearchParams(location.search).get('view')||'orders';
  const fallback=Object.keys(menus).find(key=>allowed[key])||'orders';
  navigate(allowed[requested]===false?fallback:requested,false);
+ void waPoll();
 }
 const accountTrigger=document.getElementById('erp-account-trigger'),accountMenu=document.getElementById('erp-account-menu');
 function closeAccountMenu(){accountMenu.hidden=true;accountTrigger.setAttribute('aria-expanded','false')}
@@ -180,6 +251,7 @@ document.querySelectorAll('[data-account-action]').forEach(button=>button.addEve
  if(action==='password'){showPasswordSection();return}
  if(action==='logout'){
   button.disabled=true;
+  waClear();
   try{const {error}=await client.auth.signOut();if(error)throw error;
    window.location.replace(new URL('../erp/',location.href).href);
   }catch(error){alert('Çıkış yapılamadı: '+(error?.message||'Bilinmeyen hata'))}
