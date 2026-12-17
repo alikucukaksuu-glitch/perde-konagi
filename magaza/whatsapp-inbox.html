@@ -33,11 +33,47 @@
 #reply-form:not([hidden]){display:grid;gap:8px;margin-top:12px}
 #reply-form textarea{width:100%;min-height:76px;resize:vertical;font:inherit;border:1px solid #bdcec2;border-radius:8px;padding:8px}
 #reply-form button{justify-self:start}
+
+.wa-inbox{max-width:1440px;padding:24px clamp(10px,2vw,28px);color:#203a30}
+.wa-heading{padding:18px 22px;background:#153c30;color:white;border-radius:16px 16px 0 0}
+.wa-heading h1{font-size:clamp(19px,3vw,28px);color:white;letter-spacing:-.025em}
+.wa-heading p{margin:4px 0 0;color:#c5dcd1;font-size:.84rem}
+.wa-heading #refresh{color:white;background:#285347;border-color:#54776a}
+.wa-tabs{margin:0;padding:12px 16px;background:white;border:1px solid #d9e5dd;border-top:0;gap:8px}
+.wa-tabs button{border-radius:9px;font-size:.86rem}
+.wa-layout{gap:0;grid-template-columns:minmax(245px,32%) minmax(0,1fr);align-items:stretch;background:white;border:1px solid #d9e5dd;border-radius:0 0 16px 16px;overflow:hidden;min-height:520px}
+.wa-sidebar{padding:16px;border-right:1px solid #d9e5dd;min-width:0}
+.wa-sidebar h2{margin-bottom:5px;font-size:1.1rem}
+.wa-sidebar .wa-help{font-size:.79rem;color:#577165;margin:0 0 12px}
+.wa-search{display:grid;gap:5px;margin-bottom:12px;font-size:.8rem;color:#456256}
+.wa-search input{width:100%;box-sizing:border-box;padding:10px 12px;background:#f3f7f5;color:#173e30;border:1px solid #dbe5df;border-radius:9px;font:inherit}
+.wa-search input:focus-visible{outline:2px solid #36785b;outline-offset:2px}
+#threads{margin:0;max-height:62vh;overflow:auto;gap:4px}
+#threads button{border:1px solid transparent;border-radius:10px;padding:13px;background:#f6f8f7}
+#threads button[aria-pressed=true]{background:#dceee3;color:#153c30;border-color:#b7d6c3}
+#threads small{font-size:.72rem;color:#536e60}
+#threads .wa-preview{font-size:.85rem}
+#threads .wa-message-meta span{font-size:.72rem}
+.wa-conversation{padding:0;border:0;border-radius:0;background:#eef3ee;display:flex;flex-direction:column;min-height:520px}
+.wa-conversation h2{background:white;border-bottom:1px solid #dce5de;padding:18px 20px;margin:0;font-size:1.05rem}
+#messages{flex:1;overflow:auto;min-height:220px;max-height:54vh;padding:18px 20px;margin:0;gap:12px;align-content:start}
+#messages:empty{min-height:240px}
+#messages li{border-radius:12px;box-shadow:0 1px 2px #153c3009}
+#messages .wa-message-meta{font-size:.72rem;color:#506e5c}
+.wa-conversation #older{margin:10px auto 0}
+#history-status,#reply-status{margin:0;padding:10px 16px;font-size:.84rem;color:#465f52;background:#f8faf8}
+#reply-form:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;background:white;border-top:1px solid #dce5de;padding:16px;margin:0}
+#reply-form label{grid-column:1/-1;font-size:.82rem;font-weight:600}
+#reply-form textarea{box-sizing:border-box;min-height:60px;background:#f6f8f7}
+#reply-form button{justify-self:end;background:#176344;border-color:#176344;color:white;min-height:42px}
+.wa-privacy{font-size:.74rem;color:#587064;padding:10px 16px;margin:0;background:white;border-top:1px solid #dce5de}
+#status:not(:empty){padding:8px 12px;margin:0;background:#f6f8f7;font-size:.82rem}
+@media(max-width:760px){.wa-inbox{padding:8px}.wa-heading{padding:14px}.wa-layout{grid-template-columns:1fr}.wa-sidebar{border-right:0;border-bottom:1px solid #d9e5dd;padding:12px}.wa-tabs{padding:10px}.wa-tabs button{flex:1 1 auto}#threads{max-height:26vh}.wa-conversation{min-height:360px}#messages{max-height:45vh;padding:12px}#reply-form:not([hidden]){padding:10px}.wa-conversation h2{padding:14px}}
 </style>
 </head>
 <body>
 <main class="wa-inbox">
-<div class="wa-heading"><h1>WhatsApp Gelen Kutusu</h1><button id="refresh" type="button">Yenile</button></div>
+<div class="wa-heading"><div><h1>KONAK WhatsApp Merkezi</h1><p>Müşteri iletişimi · İki hat, tek yönetim ekranı</p></div><button id="refresh" type="button">Yenile</button></div>
 <div class="wa-tabs" role="group" aria-label="WhatsApp gelen kutuları">
 <button type="button" data-bucket="0850" aria-pressed="true">Perde Konağı · 0850</button>
 <button type="button" data-bucket="0501" aria-pressed="false">KONAK ERP · 0501</button>
@@ -45,8 +81,8 @@
 </div>
 <p id="status" role="status">Sohbetler yükleniyor…</p>
 <div class="wa-layout">
-<section aria-labelledby="threads-title">
-<h2 id="threads-title">Sohbetler</h2>
+<section class="wa-sidebar" aria-labelledby="threads-title">
+<h2 id="threads-title">Sohbetler</h2><p class="wa-help">Seçili hatta gelen konuşmalar</p><label class="wa-search" for="thread-search">Sohbetlerde ara (yüklenen kayıtlar)<input id="thread-search" type="search" placeholder="Telefon veya mesaj" autocomplete="off"></label>
 <ol id="threads"></ol>
 <button id="more" type="button" hidden>Daha eski sohbetler</button>
 </section>
@@ -60,10 +96,10 @@
 <textarea id="reply-text" maxlength="4096" required></textarea>
 <button id="reply-submit" type="submit">Gönder</button>
 </form>
-<p id="reply-status" role="status"></p>
+<p id="reply-status" role="status"></p><p class="wa-privacy">Manuel gönderim yalnızca yetkili kullanıcılar ve açık 24 saatlik yanıt penceresi için kullanılabilir.</p>
 </section>
 </div>
 </main>
-<script src="./whatsapp-inbox.js?v=4" defer></script>
+<script src="./whatsapp-inbox.js?v=5" defer></script>
 </body>
 </html>

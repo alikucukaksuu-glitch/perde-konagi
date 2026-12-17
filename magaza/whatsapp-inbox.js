@@ -5,6 +5,7 @@
   const element = (id) => document.getElementById(id);
   const status = element("status");
   const list = element("threads");
+  const search = element("thread-search");
   const transcript = element("messages");
   const more = element("more");
   const older = element("older");
@@ -74,6 +75,14 @@
     }
   }
 
+  function filterThreads() {
+    const query = search.value.trim().toLocaleLowerCase("tr-TR");
+    for (const row of list.children) {
+      row.hidden = Boolean(query) && !row.textContent.toLocaleLowerCase("tr-TR").includes(query);
+    }
+  }
+  search.addEventListener("input", filterThreads);
+
   function threadRow(thread) {
     const row = document.createElement("li");
     const button = document.createElement("button");
@@ -103,6 +112,7 @@
       all.set(message.direction + ":" + (message.wamid || message.id), message);
     }
     const rows = [...all.values()].sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
+    const atBottom = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 80;
     transcript.replaceChildren(...rows.map((message) => {
       const row = document.createElement("li");
       row.className = message.direction === "outbound" ? "wa-outbound" : "wa-inbound";
@@ -119,6 +129,7 @@
       row.append(meta, body);
       return row;
     }));
+    if (atBottom) transcript.scrollTop = transcript.scrollHeight;
   }
 
   function providerDate(message) {
@@ -152,7 +163,10 @@
   }
 
   async function loadReplyAvailability(current, selected) {
-    if (bucket === "pending") return;
+    if (bucket === "pending") {
+      replyStatus.textContent = "Alıcı hat doğrulanmadan mesaj gönderilemez.";
+      return;
+    }
     replyStatus.textContent = "Manuel cevap durumu kontrol ediliyor…";
     try {
       const data = await request("manual-reply", current.signal, { contact: selected });
@@ -162,7 +176,7 @@
         rate_unverified: "Manuel gönderim kapalı. Bu hattın Netgsm servis ücreti doğrulanmayı bekliyor.",
         window_closed: "Manuel cevap için müşterinin son 24 saat içinde bu hatta yazmış olması gerekiyor.",
         unsupported: "Bu sohbette manuel cevap kullanılamıyor.",
-        ready: "",
+        ready: "Manuel yanıt gönderilebilir. Göndermeden önce 24 saatlik süre sunucuda yeniden kontrol edilir.",
       })[data.state] ?? "Manuel cevap şu anda kullanılamıyor.";
     } catch (error) {
       if (!current.signal.aborted) replyStatus.textContent = error.message === "auth"
@@ -276,6 +290,7 @@
       listCursor = page.next_cursor;
       more.hidden = !listCursor;
       updateSelection();
+      filterThreads();
       status.textContent = list.children.length
         ? (bucket === "pending" ? "Bu sohbetlerin alıcı hattı henüz doğrulanmadı." : "")
         : "Bu kutuda sohbet yok.";
@@ -298,6 +313,7 @@
     tab.addEventListener("click", () => {
       if (bucket === tab.dataset.bucket) return;
       bucket = tab.dataset.bucket;
+      search.value = "";
       listCursor = null;
       list.replaceChildren();
       more.hidden = true;
@@ -308,7 +324,7 @@
   }
 
   function reload() {
-    if (contact) void openThread(contact);
+    if (contact && !replySubmit.disabled && !replyText.value.trim()) void openThread(contact);
     void loadList();
   }
 
