@@ -17,20 +17,7 @@ begin
     if p_before is null and p_bucket in ('0850','0501') and
        exists(select 1 from public.erp_members m where m.organization_id=p_org and m.user_id=p_user and m.role='owner') then
       customer_context:=jsonb_build_object('state','unverified');
-      if p_contact ~ '^90[0-9]{10}
-  end if;
-  with events as materialized (select * from konak_wa.erp_conversation_events(p_org,p_bucket) where contact is not null),
-    groups as (
-      select contact,max(seq) latest,count(*) total from events group by contact
-      having p_before is null or max(seq)<p_before order by latest desc limit 26
-    )
-  select coalesce(jsonb_agg(jsonb_build_object('id',e.seq::text,'contact',e.contact,'at',e.at,'type',e.type,
-    'body',e.body,'direction',e.direction,'count',g.total) order by e.seq desc),'[]'::jsonb)
-    into rows from groups g join events e on e.seq=g.latest;
-  return jsonb_build_object('code',200,'threads',rows-25,
-    'next_cursor',case when jsonb_array_length(rows)=26 then rows->24->>'id' end);
-end $function$
- and exists(
+      if p_contact ~ '^90[0-9]{10}$' and exists(
         select 1 from konak_wa.erp_conversation_events(p_org,p_bucket) e
         join konak_wa.inbox_routing route on route.event_sequence=e.seq
         where e.contact=p_contact and e.direction='inbound'
