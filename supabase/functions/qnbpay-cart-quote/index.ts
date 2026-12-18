@@ -1,3 +1,4 @@
+import {quoteWithEligibleCoupon, couponWasApplied} from "./coupon-quote.mjs";
 const ORIGINS=new Set(["https://perdekonagi.com","https://www.perdekonagi.com"]);
 const BASE=Deno.env.get("SUPABASE_URL")||"https://rwylhxrtggsicieuyjrm.supabase.co";
 const APIKEY=Deno.env.get("SUPABASE_ANON_KEY")||"";
@@ -43,7 +44,7 @@ Deno.serve(async(req:Request)=>{
     method="shop_quote_zebra_with_promo";
     for(const k of trimKeys)args[k]=o[k];
    }
-   const quoted=await fetch(BASE+"/rest/v1/rpc/"+method,{method:"POST",headers,body:JSON.stringify(args)});
+   const quoted=await quoteWithEligibleCoupon((quoteArgs:Record<string,unknown>)=>fetch(BASE+"/rest/v1/rpc/"+method,{method:"POST",headers,body:JSON.stringify(quoteArgs)}),args,coupon);
    if(!quoted.ok)return reply(422,{error:"product_quote_failed",slug});
    const data=await quoted.json();const q=Array.isArray(data)?data[0]:data;
    if(!q||q.unit_total===undefined)return reply(422,{error:"invalid_quote",slug});
@@ -51,6 +52,7 @@ Deno.serve(async(req:Request)=>{
    total+=line;if(total>1000000000)return reply(422,{error:"total_exceeded"});
    lines.push({slug,quantity:item.quantity,unit_amount:unit/100,line_amount:line/100,coupon_applied:q.coupon_applied||null});
   }
+  if(!couponWasApplied(coupon,lines))return reply(422,{error:"invalid_coupon"});
   const threshold=cents(config.free_shipping_threshold);
   const shipping=total>=threshold?0:config.shipping_fee_under_threshold===null?null:cents(config.shipping_fee_under_threshold);
   return reply(200,{currency:"TRY",items:lines,items_total:total/100,shipping_amount:shipping===null?null:shipping/100,grand_total:shipping===null?null:(total+shipping)/100,shipping_provider:config.shipping_provider,free_shipping_threshold:threshold/100,checkout_enabled:false,payment_allowed:false,reason:"payment_flow_not_verified"});
