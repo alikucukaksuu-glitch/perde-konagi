@@ -235,7 +235,7 @@ if(!client){setText('login-status','Giriş servisine bağlanılamadı.');return}
 try{const {data,error}=await client.auth.getUser();if(error||!data?.user){el('login-screen').hidden=false;return}
 sessionUser=data.user;const {data:allowed,error:roleError}=await client.from('admin_access').select('role').eq('user_id',sessionUser.id).maybeSingle();
 if(roleError||!allowed){el('login-screen').hidden=false;setText('login-status','Bu hesap için yönetim paneli yetkisi tanımlanmamış. Yönetici erişimi açılmadan panel görüntülenemez.');return}
-role=allowed.role;document.querySelector('[data-section="pricing"]').hidden=!['owner','admin'].includes(role);
+role=allowed.role;const aptMenu=document.getElementById('apartment-admin-link');if(aptMenu)aptMenu.hidden=!['owner','admin'].includes(role);document.querySelector('[data-section="pricing"]').hidden=!['owner','admin'].includes(role);
 const homeMenu=document.querySelector('[data-section="home-vitrin"]');homeMenu.hidden=!['owner','admin'].includes(role);
 if(!homeMenu.hidden)import('./home-vitrin-admin.mjs?v=1').then(m=>m.mount(client)).catch(()=>message('Vitrin yönetimi yüklenemedi.'));
 setText('account-label',sessionUser.email?.split('@')[0]||'Yönetici');setText('account-role',role==='owner'?'Kurucu':role==='admin'?'Admin':'Personel');setText('admin-email',sessionUser.email||'');
