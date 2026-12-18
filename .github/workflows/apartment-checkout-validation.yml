@@ -1,0 +1,32 @@
+name: Apartment checkout validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'daire-paketleri.*'
+      - 'apartment-*'
+      - 'admin-apartment-*'
+      - 'admin-orders.*'
+      - 'shop-cart-page.js'
+      - 'supabase/functions/qnbpay-cart-quote/**'
+      - 'supabase/staged/apartment_checkout_order_validation.sql'
+      - '.github/tests/**'
+      - '.github/workflows/apartment-checkout-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate JS and MJS syntax
+        run: |
+          set -euo pipefail
+          find . -type f \( -name '*.js' -o -name '*.mjs' \) -not -path './node_modules/*' -print0 | while IFS= read -r -d '' file; do node --check "$file"; done
+      - name: Run storefront and payment regression suite (mock network)
+        run: node --test .github/tests/*.test.mjs
