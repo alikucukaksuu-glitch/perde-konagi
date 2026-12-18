@@ -80,28 +80,33 @@ async function update(o,stage,due,note,tracking){const actions=$('od-detail').qu
 function printOrder(o){
  if(!allowed(o))return;
  const list=own(o),p=prog(o)||{};
+ const packageOrder=list.some(i=>i.options?.apartment_package_id);
+ const orderedList=packageOrder?[...list].sort((a,b)=>String(a.options?.apartment_room||'').localeCompare(String(b.options?.apartment_room||''),'tr')):list;
+ const chunks=packageOrder?Array.from({length:Math.max(1,Math.ceil(orderedList.length/4))},(_,i)=>orderedList.slice(i*4,i*4+4)):[orderedList];
+ const workshopPages=[],customerPages=[];
  let root=document.getElementById('od-print-sheet');
  if(!root){root=h('div','od-print');root.id='od-print-sheet';document.body.append(root)}
  root.replaceChildren();
  const line=(label,value,cls='')=>{const row=h('div','od-print-field '+cls);row.append(h('span','od-print-label',label),h('strong','od-print-value',value==null||value===''?'—':String(value)));return row};
  const section=(title)=>{const wrap=h('section','od-print-section');wrap.append(h('h3','',title));return wrap};
  const title=(caption,sub)=>{const head=h('header','od-print-header');const brand=h('div','od-print-brand','PERDE KONAĞI');const t=h('div','od-print-document');t.append(h('strong','',caption),h('small','',sub));head.append(brand,t);return head};
- const table=(customer)=>{const t=h('table','od-print-table');const thead=h('thead'),tr=h('tr');['Ürün','Ölçü veya metre','Adet',customer?'Ürün Seçenekleri':'Mekanizma / Seçenekler'].forEach(x=>tr.append(h('th','',x)));thead.append(tr);t.append(thead);const tbody=h('tbody');
-  list.forEach(i=>{const row=h('tr');[i.product_title,measurement(i),i.quantity,describeSelections(i.options) || '—'].forEach(x=>row.append(h('td','',x)));tbody.append(row)});
+ const table=(customer,chunk)=>{const t=h('table','od-print-table');const thead=h('thead'),tr=h('tr');['Ürün','Ölçü veya metre','Adet',customer?'Ürün Seçenekleri':'Mekanizma / Seçenekler'].forEach(x=>tr.append(h('th','',x)));thead.append(tr);t.append(thead);const tbody=h('tbody');
+  chunk.forEach(i=>{const row=h('tr');[i.product_title,measurement(i),i.quantity,describeSelections(i.options) || '—'].forEach(x=>row.append(h('td','',x)));tbody.append(row)});
   t.append(tbody);return t};
  const stageLabel=labels[stages.indexOf(step(o))]||'Sipariş Alındı';
- // Page 1: internal workshop production sheet
+ for(const [pageIndex,chunk] of chunks.entries()){
+ // Internal workshop production sheet
  const workshop=h('article','od-print-page od-print-workshop');
  workshop.append(title('ÜRETİM FİŞİ','ATÖLYE KOPYASI · A5 YATAY'));
  const meta=h('div','od-print-meta');
  const orderBox=section('SİPARİŞ BİLGİLERİ');orderBox.append(line('Sipariş No',no(o)),line('Tarih',date(o.created_at)),line('Üretim Aşaması',stageLabel));
  const dueBox=section('ÜRETİM / TERMİN');dueBox.append(line('Termin',p.due_date?date(p.due_date):'—'),line('Sipariş Kalemi',list.length+' çeşit'),line('Toplam Adet',list.reduce((n,i)=>n+Number(i.quantity||0),0)));
  meta.append(orderBox,dueBox);workshop.append(meta);
- const products=section('ÜRETİLECEK ÜRÜNLER');products.append(table(false));workshop.append(products);
+ const products=section('ÜRETİLECEK ÜRÜNLER');products.append(table(false,chunk));workshop.append(products);
  const notes=section('ÜRETİM NOTLARI');notes.append(line('Müşteri Notu',o.customer_note||'—'),line('Atölye Notu',p.workshop_note||'—'));workshop.append(notes);
  const checks=section('ÜRETİM KONTROL LİSTESİ');const checkrow=h('div','od-print-checks');['Kesim','Dikim / Montaj','Kalite Kontrol','Paketleme'].forEach(label=>{const item=h('span','od-print-check');item.append(h('i',''),document.createTextNode(label));checkrow.append(item)});checks.append(checkrow);workshop.append(checks);
  const foot=h('div','od-print-signatures');foot.append(line('Hazırlayan','________________________'),line('Kontrol Eden','________________________'));workshop.append(foot);
- workshop.append(h('div','od-print-footer','1 / 2 · ATÖLYEDE KALACAKTIR'));
+ workshop.append(h('div','od-print-footer',(pageIndex+1)+' / '+(chunks.length*2)+' · ATÖLYEDE KALACAKTIR'));
  // Page 2: customer-facing packing information, without workshop internals or account identifiers
  const customer=h('article','od-print-page od-print-customer');
  customer.append(title('SİPARİŞ BİLGİ FİŞİ','PAKET İÇERİSİNE KONULACAK · A5 YATAY'));
@@ -110,14 +115,16 @@ function printOrder(o){
  const corder=section('SİPARİŞ BİLGİLERİ');corder.append(line('Sipariş No',no(o)),line('Sipariş Tarihi',date(o.created_at)));
  const cinfo=section('ÜRÜN BİLGİSİ');cinfo.append(line('Ürün Çeşidi',list.length),line('Toplam Ürün Adedi',list.reduce((n,i)=>n+Number(i.quantity||0),0)));
  cmeta.append(corder,cinfo);customer.append(cmeta);
- const ordered=section('PAKET İÇERİĞİ VE ÖLÇÜLER');ordered.append(table(true));customer.append(ordered);
+ const ordered=section('PAKET İÇERİĞİ VE ÖLÇÜLER');ordered.append(table(true,chunk));customer.append(ordered);
  const guidance=section('ÜRÜNÜNÜZÜ TESLİM ALDIĞINIZDA');
  const instructions=h('div','od-print-instructions');
  ['Paketinizi ve ürününüzü teslim sırasında kontrol ediniz.','Montajdan önce ürün ölçülerini ve mekanizma seçeneklerini kontrol ediniz.','Destek için perdekonagi.com üzerinden bizimle iletişime geçebilirsiniz.'].forEach(x=>instructions.append(h('p','',x)));
  guidance.append(instructions);customer.append(guidance);
  customer.append(h('p','od-print-thanks','Güzel günlerde kullanmanız dileğiyle.  ·  PERDE KONAĞI'));
- customer.append(h('div','od-print-footer','2 / 2 · MÜŞTERİ BİLGİLENDİRME FİŞİ'));
- root.append(workshop,customer);
+ customer.append(h('div','od-print-footer',(chunks.length+pageIndex+1)+' / '+(chunks.length*2)+' · MÜŞTERİ BİLGİLENDİRME FİŞİ'));
+ workshopPages.push(workshop);customerPages.push(customer);
+ }
+ root.append(...workshopPages,...customerPages);
  window.print();
 }
 function render(){summary();const list=$('od-list');if(list){
