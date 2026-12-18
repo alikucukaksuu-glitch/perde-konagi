@@ -161,3 +161,11 @@ function addA4(){
  const safePrint='@page{size:A4;margin:12mm 12mm 10mm} @media print{body.a4-mode{width:auto!important;margin:0!important;padding:0!important}.a4-mode .label-workspace{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;overflow:visible!important}.a4-mode .page{width:186mm!important;min-height:0!important;padding:0!important;margin:0!important;max-width:none!important;box-shadow:none!important}} .a4-mode .a4-product-name{max-height:none;overflow:visible}.a4-mode .a4-entry-line span:last-child{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}.a4-mode .a4-category{break-inside:auto}.a4-mode .a4-category-heading{break-after:avoid}.a4-mode .a4-entry-line{break-inside:avoid}.preview-label{font:700 9px Arial;color:#805322;margin-bottom:2mm}';
  return '<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>KONAK A4 sunucu taslağı</title><style>'+css+safePrint+'</style></head><body class="a4-mode"><div class="label-workspace"><div class="page"><div class="preview-label">TEST SÜRÜMÜ · GÖNDERİME KAPALI</div>'+page.children.map(n=>n.html()).join('')+'</div></div></body></html>';
 }
+
+ // Dispatch variant uses the same reviewed template, but is not approved for release.
+ export function renderOrderDispatchHtml(snapshot,css){
+  const source=renderLegacyA4(snapshot,css);
+  const marker='<div class="preview-label">TEST SÜRÜMÜ · GÖNDERİME KAPALI</div>';
+  if(!source.includes(marker))throw Error('Preview marker missing');
+  return source.replace(marker,'').replace('<title>KONAK A4 sunucu taslağı</title>','<meta name="konak-document-purpose" content="order-dispatch"><title>KONAK A4 sipariş formu</title>');
+ }
