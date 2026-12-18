@@ -3,7 +3,7 @@ import {lineReady} from './apartment-line-validation.mjs';
 const base='https://rwylhxrtggsicieuyjrm.supabase.co/rest/v1/';
 const key='sb_publishable_ZuVtzdkaKytcl7i4rWcEuQ_XWgA28sA';
 const preview=new URLSearchParams(location.search).has('onizleme');
-let accessToken;
+let accessToken,ownerPreview=false;
 const apiHeaders=()=>accessToken?{apikey:key,Authorization:'Bearer '+accessToken}:{apikey:key};
 const $=id=>document.getElementById(id);
 const money=new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'});
@@ -33,7 +33,7 @@ function optionsFor(item){
  return options;
 }
 function quoteSummary(){
- const run=++revision;lastVerified=null;clearTimeout(timer);$('add-package').disabled=true;$('add-package').hidden=preview||!active?.active;
+ const run=++revision;lastVerified=null;clearTimeout(timer);$('add-package').disabled=true;$('add-package').hidden=preview||!active?.active;$('sandbox-package').hidden=!ownerPreview;$('sandbox-package').disabled=true;
  const completed=lines.filter(x=>lineReady(x,catalogDetails.get(x.slug)));
  for(const output of document.querySelectorAll('[id^="line-price-"]'))output.textContent='';
  const summary=$('amounts');summary.replaceChildren();
@@ -44,7 +44,7 @@ function quoteSummary(){
    const result=await rpc(preview?'shop_apartment_preview_quote':'shop_apartment_quote',{p_package:active.id,p_lines:completed.map(x=>({room:x.room,quantity:1,options:optionsFor(x)}))});
    if(run!==revision)return;
    lastVerified=completed.length===lines.length?result:null;
-   $('add-package').disabled=!(lastVerified?.eligible===true&&!preview&&active?.active);
+   $('add-package').disabled=!(lastVerified?.eligible===true&&!preview&&active?.active);$('sandbox-package').disabled=!(ownerPreview&&lastVerified?.eligible===true);
    summary.replaceChildren();if(oldPrice!=null&&Number(oldPrice)!==Number(result.items_total))summary.append(el("p","Kaydedilen paketinizin fiyatı değişti."));
    for(const [key,val] of Object.entries(result.categories))summary.append(el('p',(kindLabel[key]||key)+' · '+money.format(val)));
    for(const [label,val] of [['Ürün toplamı',result.gross],['Paket indirimi',-result.discount],['Kargo',result.shipping],['Genel toplam',result.grand_total]])summary.append(el('p',label+' · '+(val===null?'Hesaplanacak':money.format(val))));
@@ -104,7 +104,7 @@ async function start(){
   if(!session){$('status').textContent='Önizleme için yönetim hesabınıza giriş yapın.';return}
   const {data}=await client.from('admin_access').select('role').eq('user_id',session.user.id).maybeSingle();
   if(!['owner','admin'].includes(data?.role)){$('status').textContent='Bu önizleme için yönetici yetkisi gerekiyor.';return}
-  accessToken=session.access_token;$('status').textContent='Yönetici önizlemesi · Sipariş alımı kapalı';
+  ownerPreview=data.role==='owner';accessToken=session.access_token;$('status').textContent='Yönetici önizlemesi · Sipariş alımı kapalı';
  }
  const [packs,products,details,tulles]=await Promise.all([read('shop_apartment_packages?'+(preview?'':'active=eq.true&')+'select=*&order=display_order'),read('shop_products?is_active=eq.true&visibility=eq.published&select=slug,title,collection'),read('shop_product_details?display_status=eq.published&select=slug,stock_qty,image_paths,measurement_options'),read('tul_product_config?select=slug,pleats,sewings')]);catalogDetails=new Map(details.map(x=>[x.slug,x]));tulleDetails=new Map(tulles.map(x=>[x.slug,x]));const sale=new Set(details.filter(d=>d.stock_qty===null||d.stock_qty>0).map(d=>d.slug));const list=el('datalist');list.id='room-options';rooms.forEach(x=>list.append(new Option(x,x)));document.body.append(list);for(const p of packs){const c=el('article');c.dataset.id=p.id;c.className='card'+(p.recommended?' recommended':'');if(p.recommended){const badge=el('span','Önerilen Paket');badge.className='badge';c.append(badge)}c.append(el('strong',p.layout),el('h2',p.title),el('p',p.tulle_count+' tül · '+p.shade_count+' güneşlik · '+p.drape_count+' fon'),el('p','%'+p.discount_percent+' paket indirimi'));const starting=el('p','Başlangıç fiyatı hesaplanıyor…');
  starting.className='starting';c.append(starting);
@@ -135,6 +135,17 @@ $('add-package').onclick=async()=>{
   const records=items.map((item,i)=>({...item,quote:{slug:result.lines[i].slug,title:result.lines[i].slug,unit_total:verified.items[i].unit_amount,discount_amount:verified.items[i].discount_amount,original_unit_total:verified.items[i].original_unit_total}}));
   localStorage.setItem('perdeKonagiCartV1',JSON.stringify(records));localStorage.removeItem('pkCouponCode');location.href='sepet.html';
  }catch(e){msg.textContent=e.message||'Paket sepete eklenemedi.';if(run===revision)button.disabled=false;}
+};
+$('sandbox-package').onclick=async()=>{
+ if(!ownerPreview||!lastVerified?.eligible||$('sandbox-package').disabled)return;
+ const run=revision,pack=active.id;const button=$('sandbox-package');button.disabled=true;
+ try{
+  const items=lines.map(x=>({id:crypto.randomUUID(),type:x.category,quantity:1,options:{...optionsFor(x),apartment_package_id:pack,apartment_room:x.room.trim()},quote:{title:x.slug}}));
+  const result=verifiedPackage(items,await rpc('shop_apartment_preview_quote',packageRequest(items)));
+  if(run!==revision||active?.id!==pack)return;
+  if(result.items_total!==Number(lastVerified.items_total)||result.grand_total!==Number(lastVerified.grand_total)){refresh();throw Error('Paket fiyatı değişti.');}
+  sessionStorage.setItem('pkApartmentSandboxCart',JSON.stringify(items));location.href='odeme-tek-form-test.html?paket-test=1&yeni=1';
+ }catch(e){$('package-cart-status').textContent=e.message||'Test sepeti hazırlanamadı.';if(run===revision)button.disabled=false;}
 };
 $('save').onclick=async()=>{if(!active)return;persist();const msg=$('status'),savedPackage=active.id,savedDraft=cloudDraft,savedLines=lines.map((l,i)=>i===0?{...l,savedPackageTotal:lastVerified?.eligible?lastVerified.items_total:null}:{...l});msg.textContent='Paket taslağınız bu cihazda kaydedildi.';
  try{const db=window.supabase.createClient('https://rwylhxrtggsicieuyjrm.supabase.co',key);const {data:{user}}=await db.auth.getUser();if(!user)return;
