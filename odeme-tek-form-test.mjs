@@ -13,6 +13,7 @@ const sample={type:'zebra',quantity:1,quote:{title:'Bambu Bej Zebra Perde'},prod
 const attemptKey='pkDirectSandboxAttempt';
 const entryKey='pkDirectSandboxStorefrontAttempt';
 const storefront=document.body.hasAttribute('data-store-checkout');
+const packagePreview=!storefront&&new URLSearchParams(location.search).get('paket-test')==='1';
 const $=id=>document.getElementById(id);
 const part=name=>document.querySelector('[data-'+name+']');
 const clone=id=>$(id).content.cloneNode(true);
@@ -23,13 +24,14 @@ const messages={owner_required:'Test işlemi için mağaza sahibi hesabıyla gir
 const limitMessage='Test ödemesi reddedildi. Kart limiti yetersiz.';
 let auth,cart,coupon,summary,prices,version=0,working=false;
 function readCart() {
+  if(packagePreview){try{const lines=JSON.parse(sessionStorage.getItem('pkApartmentSandboxCart')||'[]');return Array.isArray(lines)?lines:[];}catch{return[];}}
   try {
     const lines=JSON.parse(localStorage.getItem('perdeKonagiCartV1') || '[]');
     if (Array.isArray(lines) && lines.length) return lines;
   } catch { /* An empty test basket uses the example product. */ }
   return storefront ? [] : [sample];
 }
-function cartBody() {return {items:cart.map(checkoutLine),coupon_code:coupon};}
+function cartBody() {return {items:cart.map(checkoutLine),coupon_code:coupon,...(packagePreview?{package_preview:true}:{})};}
 async function request(url,payload) {
   const session=auth && (await auth.auth.getSession()).data.session;
   if (!session) throw Error(messages.owner_required);
@@ -198,7 +200,8 @@ async function init() {
   part('products').hidden=true;
   for(const key of ['subtotal','shipping','total'])part(key).textContent='—';
   feedback('Sepet tutarı doğrulanıyor…');
-  cart=readCart();coupon=cart[0]===sample?'':localStorage.getItem('pkCouponCode') || '';
+  cart=readCart();coupon=packagePreview||cart[0]===sample?'':localStorage.getItem('pkCouponCode') || '';
+  if(packagePreview&&!cart.length){feedback('Test paketi bulunamadı. Yönetici önizlemesinden paketi oluşturun.');return true;}
   if (storefront) {
     if (!cart.length) {location.replace('sepet.html');return;}
     const controls=document.querySelector('.pk-test-note');
@@ -215,7 +218,7 @@ async function init() {
   $('plans').addEventListener('change',updateTotal);
   cancelPlans();
   try {
-    const quote=await request(base+'/functions/v1/qnbpay-cart-quote',cartBody());
+    const quote=await request(packagePreview?base+'/functions/v1/perde-iyzico-sandbox?action=package_preview_quote':base+'/functions/v1/qnbpay-cart-quote',cartBody());
     summary=checkoutSummary({result:quote,cart});showSummary(summary);
     part('products').hidden=false;pay.disabled=false;feedback('');
     if(fixtureId()) await loadPlans();

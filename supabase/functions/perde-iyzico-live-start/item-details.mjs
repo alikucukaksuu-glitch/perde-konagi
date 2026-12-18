@@ -44,8 +44,11 @@ const legacyKeys = {p_kasa_tip:'kasaTip', p_kasa_renk:'kasaRenk', p_yon:'yon', p
 
 export function describeSelections(options = {}) {
   const parts = [];
+  if (typeof options.apartment_room === 'string' && options.apartment_room.trim()) parts.push('Oda / pencere: '+options.apartment_room.trim());
+  if (options.apartment_package_id) parts.push('Daire paketi');
   for (const [key, label, labels] of selectionFields) {
-    const value = text(options[key] ?? options[legacyKeys[key]]);
+    const raw=options[key] ?? options[legacyKeys[key]];
+    const value = key==='p_pleat' && typeof raw==='number' && Number.isFinite(raw) ? String(raw) : text(raw);
     if (value) parts.push(label + ': ' + (labels && Object.hasOwn(labels, value) ? labels[value] : value));
   }
   for (const [key, value] of variants({...options.variantSelections,...options.p_selections})) parts.push(key + ': ' + value);

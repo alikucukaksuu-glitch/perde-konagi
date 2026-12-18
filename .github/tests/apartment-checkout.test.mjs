@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {hasPackage,packageRequest,verifiedPackage} from '../../supabase/functions/qnbpay-cart-quote/apartment-quote.mjs';
+const id='741375c1-a075-4a3f-8a47-630db8864602';
+const item=(type,slug,room='Salon')=>({type,quantity:1,options:{p_slug:slug,apartment_package_id:id,apartment_room:room}});
+const items=[item('tul','tul'),item('guneslik','guneslik'),item('fon','fon')];
+const quote={currency:'TRY',eligible:true,lines:items.map((i,j)=>({slug:i.options.p_slug,category:i.type,room:'Salon',quantity:1,unit_total:100,line_total:100,discount:8,payable:92})),gross:300,discount:24,items_total:276,shipping:200,grand_total:476};
+test('package metadata survives while client price is not used',()=>{assert.equal(hasPackage(items[0]),true);assert.equal(hasPackage({options:{p_slug:'normal'}}),false);assert.deepEqual(packageRequest(items).p_lines[0],{room:'Salon',quantity:1,options:{p_slug:'tul'}});assert.equal(verifiedPackage(items,quote).grand_total,476);});
+test('mixed cart and different package IDs rejected',()=>{assert.throws(()=>packageRequest([...items,{type:'tul',quantity:1,options:{p_slug:'tul'}}]));assert.throws(()=>packageRequest([items[0],{...items[1],options:{...items[1].options,apartment_package_id:'00000000-0000-0000-0000-000000000000'}}]));});
+test('quantity, missing room and unsupported category rejected',()=>{assert.throws(()=>packageRequest([{...items[0],quantity:2}]));assert.throws(()=>packageRequest([item('tul','tul',' ')]));assert.throws(()=>packageRequest([item('zebra','zebra')]));});
+test('incomplete and reordered quote rejected',()=>{assert.throws(()=>verifiedPackage(items,{...quote,eligible:false}));assert.throws(()=>verifiedPackage(items,{...quote,lines:quote.lines.slice(1)}));assert.throws(()=>verifiedPackage(items,{...quote,lines:[quote.lines[1],quote.lines[0],quote.lines[2]]}));});
+test('wrong amount or shipping rejected',()=>{for(const change of [{discount:23.99},{items_total:275.99},{shipping:null},{grand_total:475.99}])assert.throws(()=>verifiedPackage(items,{...quote,...change}));});
+test('per-line tampering rejected',()=>{for(const change of [{payable:91.99},{discount:8.01},{quantity:2},{room:'Mutfak'},{category:'fon'}])assert.throws(()=>verifiedPackage(items,{...quote,lines:[{...quote.lines[0],...change},...quote.lines.slice(1)]}));});
+test('fractional cents and free shipping',()=>{assert.throws(()=>verifiedPackage(items,{...quote,shipping:200.001}));assert.equal(verifiedPackage(items,{...quote,shipping:0,grand_total:276}).shipping_amount,0);});

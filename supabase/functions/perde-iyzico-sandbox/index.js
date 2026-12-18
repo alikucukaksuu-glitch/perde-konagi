@@ -1,3 +1,4 @@
+import {ownerPackagePreview} from './package-preview.mjs';
 import {installmentTotals} from '../perde-iyzico-live-start/installments.mjs';
 import {directSandbox} from './direct.mjs';
 import {verifiedPayment, cents as verifiedCents} from '../perde-iyzico-live-callback/verified-payment.mjs';
@@ -77,13 +78,20 @@ async function quoteTestCart(request, conversationId) {
   const key = Deno.env.get('SUPABASE_ANON_KEY');
   const payload = await request.json();
   if (!Array.isArray(payload.items) || !payload.items.length || payload.items.length > 50) return null;
-  const response = await fetch(project + '/functions/v1/qnbpay-cart-quote', {
-    method: 'POST', signal: AbortSignal.timeout(10000),
-    headers: {apikey: key, authorization: request.headers.get('authorization'), 'content-type': 'application/json'},
-    body: JSON.stringify({items: payload.items, coupon_code: payload.coupon_code})
-  });
-  if (!response.ok) return null;
-  const quote = await response.json();
+  let quote;
+  if (payload.package_preview === true) {
+    // Only reached after the outer owner check; repeat the check inside the preview helper.
+    quote = await ownerPackagePreview({request,payload,project,key,isOwner});
+    if (!quote) return null;
+  } else {
+    const response = await fetch(project + '/functions/v1/qnbpay-cart-quote', {
+      method: 'POST', signal: AbortSignal.timeout(10000),
+      headers: {apikey: key, authorization: request.headers.get('authorization'), 'content-type': 'application/json'},
+      body: JSON.stringify({items: payload.items, coupon_code: payload.coupon_code})
+    });
+    if (!response.ok) return null;
+    quote = await response.json();
+  }
   const subtotal = inCents(quote.items_total), shipping = inCents(quote.shipping_amount), total = inCents(quote.grand_total);
   if (subtotal === null || subtotal < 1 || shipping === null || total !== subtotal + shipping ||
       quote.currency !== 'TRY' || !Array.isArray(quote.items) || quote.items.length !== payload.items.length) return null;
@@ -119,6 +127,11 @@ Deno.serve(async request => {
   });
   try {
     if (action !== 'direct_callback' && !await isOwner(request)) return reply(403, {error: 'owner_required'});
+    if(action==='package_preview_quote') {
+      const payload=await request.json();
+      const quote=await ownerPackagePreview({request,payload,project,key:Deno.env.get('SUPABASE_ANON_KEY'),isOwner});
+      return quote?reply(200,quote):reply(422,{error:'test_cart_quote_failed'});
+    }
     if (action?.startsWith('direct_')) return await directSandbox({request,action,reply,sign,callIyzico,sandboxStorage,sandboxRequest,quoteTestCart});
     if (action === 'live_connection_check' || action === 'live_card_installments') {
       let price = 6000;
