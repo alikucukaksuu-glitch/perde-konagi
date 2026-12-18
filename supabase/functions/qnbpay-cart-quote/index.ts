@@ -1,3 +1,4 @@
+import {hasPackage,packageRequest,verifiedPackage} from "./apartment-quote.mjs";
 const ORIGINS=new Set(["https://perdekonagi.com","https://www.perdekonagi.com"]);
 const BASE=Deno.env.get("SUPABASE_URL")||"https://rwylhxrtggsicieuyjrm.supabase.co";
 const APIKEY=Deno.env.get("SUPABASE_ANON_KEY")||"";
@@ -26,6 +27,19 @@ Deno.serve(async(req:Request)=>{
   if(!configRes.ok)return reply(503,{error:"shipping_configuration_unavailable"});
   const config=(await configRes.json())[0];
   if(!config)return reply(503,{error:"shipping_configuration_missing"});
+  if(body.items.some(hasPackage)){
+   if(coupon)return reply(422,{error:"package_coupon_not_supported"});
+   try{
+    const args=packageRequest(body.items);
+    const response=await fetch(BASE+"/rest/v1/rpc/shop_apartment_quote",{method:"POST",headers,body:JSON.stringify(args)});
+    if(!response.ok)return reply(422,{error:"package_quote_failed"});
+    const result=verifiedPackage(body.items,await response.json());
+    const threshold=cents(config.free_shipping_threshold);
+    const shipping=cents(result.items_total)>=threshold?0:config.shipping_fee_under_threshold===null?null:cents(config.shipping_fee_under_threshold);
+    if(shipping===null||shipping!==cents(result.shipping_amount))return reply(422,{error:"package_shipping_changed"});
+    return reply(200,{...result,shipping_provider:config.shipping_provider,free_shipping_threshold:threshold/100,checkout_enabled:false,payment_allowed:false,reason:"payment_flow_not_verified"});
+   }catch{return reply(422,{error:"package_quote_failed"})}
+  }
   let total=0;const lines=[];
   for(const item of body.items){
    if(!item||typeof item!=="object"||!allowedTypes.has(item.type)||!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>20||!item.options||typeof item.options!=="object"||Array.isArray(item.options))return reply(400,{error:"invalid_item"});
