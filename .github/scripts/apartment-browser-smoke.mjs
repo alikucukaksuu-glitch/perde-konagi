@@ -20,12 +20,15 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
-const browser=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+temp,'about:blank'],{stdio:'ignore'});
+const browser=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+temp,'about:blank'],{stdio:['ignore','ignore','pipe']});
+let browserLog='',browserError;
+browser.stderr.on('data',d=>{browserLog=(browserLog+d.toString()).slice(-5000)});
+browser.on('error',e=>{browserError=e});
 let socket;
 try{
  let port;
- for(let i=0;i<100&&!port;i++){try{port=(await readFile(join(temp,'DevToolsActivePort'),'utf8')).split('\n')[0]}catch{await sleep(100)}}
- assert.ok(port,'Chrome debugging port unavailable');
+ for(let i=0;i<300&&!port;i++){if(browserError)throw browserError;try{port=(await readFile(join(temp,'DevToolsActivePort'),'utf8')).split('\n')[0]}catch{await sleep(100)}}
+ assert.ok(port,'Chrome debugging port unavailable: '+browserLog);
  const targets=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
  const target=targets.find(x=>x.type==='page');
  socket=new WebSocket(target.webSocketDebuggerUrl);
