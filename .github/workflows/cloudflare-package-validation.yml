@@ -1,0 +1,35 @@
+name: Cloudflare package assets validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/cloudflare/**'
+      - '.github/workflows/cloudflare-package-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build public asset allowlist
+        run: node .github/cloudflare/build.mjs
+      - name: Verify required browser imports and private exclusions
+        run: |
+          set -euo pipefail
+          for asset in daire-paketleri.html daire-paketleri.mjs daire-paketleri.css apartment-line-validation.mjs apartment-navigation.js admin-apartment-packages.html admin-apartment-packages.mjs odeme-tek-form-test.html odeme-tek-form-test.mjs supabase/functions/qnbpay-cart-quote/apartment-quote.mjs; do
+            cmp "$asset" ".cloudflare-assets/$asset"
+          done
+          test ! -e .cloudflare-assets/supabase/migrations
+          test ! -e .cloudflare-assets/supabase/functions/perde-iyzico-sandbox
+          test ! -e .cloudflare-assets/supabase/functions/qnbpay-cart-quote/index.ts
+          echo "PASS: package modules present; private backend source excluded"
+      - name: Check current public domain without mutation
+        continue-on-error: true
+        run: |
+          node --input-type=module -e 'const base="https://www.perdekonagi.com/"; for(const name of ["daire-paketleri.html","daire-paketleri.mjs","supabase/functions/qnbpay-cart-quote/apartment-quote.mjs"]){try{const r=await fetch(base+name+"?release_probe="+process.env.GITHUB_SHA,{signal:AbortSignal.timeout(10000)});const t=await r.text();console.log(name,r.status,"sandbox:",t.includes("sandbox-package"),"package module:",t.includes("verifiedPackage"));}catch(e){console.log(name,e.message);}}'
