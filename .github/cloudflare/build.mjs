@@ -7,7 +7,8 @@ const publicDirectories = new Set(["admin", "erp", "magaza", "yonetici"]);
 // Shared browser modules used by checkout; keep all other backend sources out.
 const checkoutModules = new Set([
   "supabase/functions/perde-iyzico-live-start/item-details.mjs",
-  "supabase/functions/perde-iyzico-live-start/terms.js"
+  "supabase/functions/perde-iyzico-live-start/terms.js",
+  "supabase/functions/qnbpay-cart-quote/apartment-quote.mjs"
 ]);
 const publicExtensions = new Set([
   ".html", ".css", ".js", ".mjs", ".png", ".jpg", ".jpeg", ".webp",
@@ -30,7 +31,7 @@ for (const path of assets) {
   mkdirSync(dirname(target), { recursive: true });
   copyFileSync(path, target);
 }
-for (const path of ["index.html", "admin.html", "sepet.html", "erp/index.html", "magaza/index.html", "magaza/order-new.html", "magaza/order-new.js"]) {
+for (const path of ["index.html", "admin.html", "sepet.html", "erp/index.html", "magaza/index.html", "magaza/order-new.html", "magaza/order-new.js", "daire-paketleri.html", "daire-paketleri.mjs", "apartment-line-validation.mjs", "supabase/functions/qnbpay-cart-quote/apartment-quote.mjs", "admin-apartment-packages.html", "odeme-tek-form-test.mjs"]) {
   if (!assets.includes(path)) throw new Error(`Required public asset missing: ${path}`);
 }
 console.log(`Prepared ${assets.length} public files.`);
