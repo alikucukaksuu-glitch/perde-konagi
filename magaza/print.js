@@ -61,6 +61,31 @@ async function waRefreshEligibility(){
   else pdfStatus('Doğrudan PDF gönderimi şu anda kapalı. Dosya servisi doğrulaması gerekiyor.');
  }catch{pdfStatus('Doğrudan PDF gönderimi henüz doğrulanmadı. Mevcut PDF indirme işlemini kullanabilirsiniz.');}
 }
+
+async function waDownloadServerPreview(){
+ const button=$('erp-wa-preview-pdf'),status=$('server-pdf-status');
+ if(!waOrderMode||mode!=='a4'||!order||pdfBusy||button.disabled)return;
+ if(!window.confirm('#'+order.order_number+' siparişinin test PDF önizlemesi Cloudflare PDF servisiyle oluşturulsun mu? WhatsApp mesajı gönderilmez.'))return;
+ pdfBusy=true;button.disabled=true;status.textContent='Sunucuda A4 önizlemesi hazırlanıyor…';
+ try{
+  const session=await waCheckOrder();
+  const res=await fetch(API+'/functions/v1/konak-whatsapp-order-pdf',{
+   method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(80000),
+   body:JSON.stringify({org:orgId,bucket:waBucket,contact:waContact,order:id})
+  });
+  if(!res.ok){let code='';try{code=(await res.json()).state}catch{}
+   throw Error(({rate_limited:'PDF üretim sınırına ulaşıldı. Daha sonra tekrar deneyin.',order_changed:'Sipariş değişti. Formu yeniden açın.',unsupported_order:'Bu siparişin kalemleri henüz sunucu şablonuyla uyumlu değil.',order_not_verified:'Sipariş ve alıcı eşleşmesi doğrulanamadı.',unauthenticated:'ERP oturumu sona erdi.'})[code]||'Sunucu PDF önizlemesi şu anda oluşturulamadı.');
+  }
+  if(!/^application\/pdf(?:;|$)/i.test(res.headers.get('content-type')||''))throw Error('PDF yanıtı geçersiz.');
+  const blob=await res.blob();
+  if(blob.size<8||blob.size>16000000||await blob.slice(0,5).text()!=='%PDF-')throw Error('PDF dosyası doğrulanamadı.');
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='KONAK_Onizleme_'+String(order.order_number).replace(/[^0-9]/g,'')+'.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  status.textContent='Sunucu PDF önizlemesi indirildi. WhatsApp mesajı gönderilmedi.';
+ }catch(e){status.textContent=e.message||'Önizleme oluşturulamadı.';}
+ finally{pdfBusy=false;button.disabled=false;}
+}
+
 async function waSendOrderPdf(){
  const button=$('erp-wa-send-pdf');
  if(waSending||waBlocked||pdfBusy||button.disabled||!order)return;
@@ -600,7 +625,7 @@ async function start(){
   $('pdf-btn').disabled=false;$('customer-whatsapp-btn').disabled=false;
   $('pdf-btn').onclick=downloadCustomerPdf;
   $('customer-whatsapp-btn').onclick=sendCustomerPdfWhatsapp;
-  if(waOrderMode){$('back').href='./?view=whatsapp&org='+encodeURIComponent(orgId);$('customer-whatsapp-btn').hidden=true;$('erp-wa-send-pdf').onclick=waSendOrderPdf;void waRefreshEligibility();}
+  if(waOrderMode){$('back').href='./?view=whatsapp&org='+encodeURIComponent(orgId);$('customer-whatsapp-btn').hidden=true;$('erp-wa-send-pdf').onclick=waSendOrderPdf;void waRefreshEligibility();$('erp-wa-preview-pdf').hidden=false;$('erp-wa-preview-pdf').disabled=false;$('erp-wa-preview-pdf').onclick=waDownloadServerPreview;}
  }
  $('print-btn').disabled=false;
  $('print-btn').onclick=async()=>{
