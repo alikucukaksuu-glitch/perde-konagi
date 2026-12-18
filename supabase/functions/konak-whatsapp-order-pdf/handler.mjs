@@ -5,7 +5,7 @@ export function createPdfHandler({verifyUser,rpc,readJson,renderLegacyA4,renderC
  const baseHeaders={"Cache-Control":"no-store, private","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Vary":"Origin"};
  return async req=>{
   const origin=req.headers.get("origin");
-  const cors=origin&&origins.has(origin)?{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST,OPTIONS","Access-Control-Allow-Headers":"authorization,content-type,apikey,x-client-info","Access-Control-Expose-Headers":"Content-Disposition"}:{};
+  const cors=origin&&origins.has(origin)?{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST,OPTIONS","Access-Control-Allow-Headers":"authorization,content-type,apikey,x-client-info","Access-Control-Expose-Headers":"Content-Disposition, X-KONAK-Snapshot"}:{};
   const headers={...baseHeaders,...cors};
   const json=(state,status=200)=>Response.json({state},{status,headers});
   if(origin&&!origins.has(origin))return json("forbidden",403);
@@ -36,7 +36,7 @@ export function createPdfHandler({verifyUser,rpc,readJson,renderLegacyA4,renderC
    if(await verifyUser(token)!==user)return json("unauthenticated",401);
    const fresh=await get();
    if(!sameScope(fresh)||fresh.snapshot_sha256!==first.snapshot_sha256)return json("order_changed",409);
-   return new Response(pdf,{status:200,headers:{...headers,"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="KONAK_Onizleme_'+first.snapshot.order_number+'.pdf"'}});
+   return new Response(pdf,{status:200,headers:{...headers,"Content-Type":"application/pdf","X-KONAK-Snapshot":first.snapshot_sha256,"Content-Disposition":'attachment; filename="KONAK_Onizleme_'+first.snapshot.order_number+'.pdf"'}});
   }catch(e){const status=[400,401,403,413,415].includes(e?.status)?e.status:503;return json(status===401?"unauthenticated":status===503?"unavailable":"invalid_request",status)}
  };
 }
