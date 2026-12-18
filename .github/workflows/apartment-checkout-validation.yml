@@ -11,6 +11,7 @@ on:
       - 'supabase/functions/qnbpay-cart-quote/**'
       - 'supabase/staged/apartment_checkout_order_validation.sql'
       - '.github/tests/**'
+      - '.github/scripts/apartment-browser-smoke.mjs'
       - '.github/workflows/apartment-checkout-validation.yml'
   workflow_dispatch:
 permissions:
@@ -30,3 +31,5 @@ jobs:
           find . -type f \( -name '*.js' -o -name '*.mjs' \) -not -path './node_modules/*' -print0 | while IFS= read -r -d '' file; do node --check "$file"; done
       - name: Run storefront and payment regression suite (mock network)
         run: node --test .github/tests/*.test.mjs
+      - name: Browser acceptance tests (isolated mock backend)
+        run: node .github/scripts/apartment-browser-smoke.mjs
