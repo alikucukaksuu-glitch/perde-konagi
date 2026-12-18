@@ -40,32 +40,48 @@ async function waCheckOrder(){
     context.orders.filter(o=>String(o.number)===String(current.order_number)).length!==1)throw Error('Sipariş bu sohbetin doğrulanmış müşteri kayıtları arasında değil.');
  return session;
 }
-async function waMediaRequest(session,form){
- const url=new URL(API+'/functions/v1/konak-whatsapp-media');
- url.searchParams.set('org',orgId);url.searchParams.set('bucket',waBucket);url.searchParams.set('contact',waContact);url.searchParams.set('order',id);
- const res=await fetch(url,{method:form?'POST':'GET',headers:{Authorization:'Bearer '+session.access_token},body:form,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(form?65000:12000)});
- if(!res.ok)throw Error('Dosya gönderim servisi yanıtı doğrulanamadı.');
- return res.json();
+let waReviewedDigest=null;
+async function waOrderDispatchRequest(session,action,digest){
+ const payload={org:orgId,bucket:waBucket,contact:waContact,order:id};
+ if(action==='send')payload.snapshot_digest=digest;
+ const res=await fetch(API+'/functions/v1/konak-whatsapp-order-pdf/'+(action==='send'?'send':'send-status'),{
+  method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
+  cache:'no-store',redirect:'error',signal:AbortSignal.timeout(action==='send'?110000:20000),body:JSON.stringify(payload)
+ });
+ const data=await res.json();
+ if(!data||typeof data.state!=='string')throw Error('Sunucu gönderim durumu doğrulanamadı.');
+ return data;
 }
+const waDispatchLabels={
+ rate_unverified:'Bu hattın Netgsm ücret doğrulaması eksik.',
+ window_closed:'24 saatlik WhatsApp yanıt süresi dolmuş.',
+ release_locked:'Sunucu PDF gönderimi canlı yayın onayı bekliyor.',
+ configuration_missing:'Netgsm medya gönderim ayarları eksik.',
+ order_changed:'Sipariş değişti. Güncel formun önizlemesini tekrar indirin.',
+ already_recorded:'Bu sipariş sürümü için daha önce gönderim kaydı var. Tekrar gönderilmedi.',
+ rate_limited:'PDF üretim sınırına ulaşıldı.',
+ order_not_verified:'Sipariş ve alıcı doğrulanamadı.',
+ renderer_unavailable:'Sunucu PDF oluşturamadı.',
+ reservation_blocked:'Gönderim güvenlik kontrolünde engellendi.'
+};
 async function waRefreshEligibility(){
  const button=$('erp-wa-send-pdf');
  if(!waOrderMode||!button)return;
  button.hidden=false;button.disabled=true;
  try{
-  const session=await waCheckOrder();
-  const data=await waMediaRequest(session);
-  if(data.state==='ready'&&!waBlocked){button.disabled=false;pdfStatus('Alıcı: '+waContact+' · Hat: '+waBucket+'. PDF gönderimden önce kontrol edilebilir.');}
-  else if(data.state==='order_pdf_unverified')pdfStatus('A4 formu indirilebilir. Doğrudan gönderim, PDF içeriğinin sunucu tarafında siparişe bağlanması doğrulanana kadar kapalı.');
-  else if(data.state==='rate_unverified')pdfStatus('Bu hattın Netgsm ücret doğrulaması eksik. PDF indirilebilir; doğrudan gönderim kapalı.');
-  else if(data.state==='window_closed')pdfStatus('24 saatlik WhatsApp yanıt süresi dolmuş. PDF indirilebilir; doğrudan gönderim kapalı.');
-  else pdfStatus('Doğrudan PDF gönderimi şu anda kapalı. Dosya servisi doğrulaması gerekiyor.');
- }catch{pdfStatus('Doğrudan PDF gönderimi henüz doğrulanmadı. Mevcut PDF indirme işlemini kullanabilirsiniz.');}
+  const session=await waCheckOrder(),data=await waOrderDispatchRequest(session,'status');
+  if(data.state==='ready'){
+   if(!waBlocked&&waReviewedDigest&&data.snapshot_digest===waReviewedDigest&&!pdfBusy){button.disabled=false;pdfStatus('Önizlemesi indirilen sipariş sürümü gönderime hazır.');}
+   else pdfStatus('Doğrudan gönderimden önce güncel Sunucu PDF Önizleme dosyasını indirip inceleyin.');
+  }else pdfStatus((waDispatchLabels[data.state]||'Doğrudan PDF gönderimi şu anda kullanılamıyor.')+' PDF önizlemesi indirilebilir.');
+ }catch{pdfStatus('Gönderim durumu doğrulanamadı. PDF önizlemesi kullanılabilir.');}
 }
 
 async function waDownloadServerPreview(){
  const button=$('erp-wa-preview-pdf'),status=$('server-pdf-status');
  if(!waOrderMode||mode!=='a4'||!order||pdfBusy||button.disabled)return;
  if(!window.confirm('#'+order.order_number+' siparişinin test PDF önizlemesi Cloudflare PDF servisiyle oluşturulsun mu? WhatsApp mesajı gönderilmez.'))return;
+ waReviewedDigest=null;$('erp-wa-send-pdf').disabled=true;
  pdfBusy=true;button.disabled=true;status.textContent='Sunucuda A4 önizlemesi hazırlanıyor…';
  try{
   const session=await waCheckOrder();
@@ -77,44 +93,35 @@ async function waDownloadServerPreview(){
    throw Error(({rate_limited:'PDF üretim sınırına ulaşıldı. Daha sonra tekrar deneyin.',order_changed:'Sipariş değişti. Formu yeniden açın.',unsupported_order:'Bu siparişin kalemleri henüz sunucu şablonuyla uyumlu değil.',order_not_verified:'Sipariş ve alıcı eşleşmesi doğrulanamadı.',unauthenticated:'ERP oturumu sona erdi.'})[code]||'Sunucu PDF önizlemesi şu anda oluşturulamadı.');
   }
   if(!/^application\/pdf(?:;|$)/i.test(res.headers.get('content-type')||''))throw Error('PDF yanıtı geçersiz.');
+  const snapshotDigest=res.headers.get('X-KONAK-Snapshot')||'';
+  if(!/^[a-f0-9]{64}$/.test(snapshotDigest))throw Error('Belge sürümü doğrulanamadı.');
   const blob=await res.blob();
   if(blob.size<8||blob.size>16000000||await blob.slice(0,5).text()!=='%PDF-')throw Error('PDF dosyası doğrulanamadı.');
   const url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download='KONAK_Onizleme_'+String(order.order_number).replace(/[^0-9]/g,'')+'.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  waReviewedDigest=snapshotDigest;
   status.textContent='Sunucu PDF önizlemesi indirildi. WhatsApp mesajı gönderilmedi.';
  }catch(e){status.textContent=e.message||'Önizleme oluşturulamadı.';}
- finally{pdfBusy=false;button.disabled=false;}
+ finally{pdfBusy=false;button.disabled=false;void waRefreshEligibility();}
 }
+
 
 async function waSendOrderPdf(){
  const button=$('erp-wa-send-pdf');
- if(waSending||waBlocked||pdfBusy||button.disabled||!order)return;
- if(!window.confirm('#'+order.order_number+' numaralı A4 müşteri formu '+waBucket+' hattından '+waContact+' numarasına gönderilsin mi?'))return;
- waSending=pdfBusy=true;button.disabled=true;$('pdf-btn').disabled=true;$('customer-whatsapp-btn').disabled=true;
+ if(waSending||waBlocked||pdfBusy||button.disabled||!order||!waReviewedDigest)return;
+ if(!window.confirm('#'+order.order_number+' numaralı siparişin incelediğiniz PDF sürümü '+waBucket+' hattından '+waContact+' numarasına gönderilsin mi?'))return;
+ waSending=pdfBusy=true;button.disabled=true;$('erp-wa-preview-pdf').disabled=true;$('pdf-btn').disabled=true;$('customer-whatsapp-btn').disabled=true;
  let attempted=false;
  try{
-   let session=await waCheckOrder();
-   if((await waMediaRequest(session)).state!=='ready')throw Error('Dosya gönderim izni açık değil.');
-   pdfStatus('A4 müşteri formu hazırlanıyor…');
-   const blob=await createCustomerPdf();
-   if(!blob||blob.size<=0||blob.size>16000000)throw Error('PDF boş veya 16 MB sınırını aşıyor.');
-   session=await waCheckOrder();
-   if((await waMediaRequest(session)).state!=='ready')throw Error('Gönderim koşulları değişti.');
-   const form=new FormData();
-   form.set('id',crypto.randomUUID());
-   form.set('file',new File([blob],customerPdfFileName(),{type:'application/pdf'}));
-   attempted=true;pdfStatus('PDF Netgsm’e iletiliyor…');
-   const result=await waMediaRequest(session,form);
-   if(result.state==='accepted'){waBlocked=true;pdfStatus('Netgsm PDF gönderimini kabul etti. Teslim durumu sohbetten kontrol edilmelidir.');}
-   else if(result.state==='rejected'){waBlocked=true;pdfStatus('Netgsm PDF gönderimini reddetti. Tekrar denemeden önce sohbeti kontrol edin.',true);}
-   else{waBlocked=true;pdfStatus('Gönderim sonucu kesinleşmedi. Yeniden göndermeden önce sohbet geçmişini kontrol edin.',true);}
- }catch(e){
-   if(attempted)waBlocked=true;
-   pdfStatus(attempted?'Gönderim sonucu belirsiz. Tekrar göndermeden önce sohbeti kontrol edin.':(e.message||'PDF gönderilemedi.'),true);
- }finally{
-   waSending=pdfBusy=false;$('pdf-btn').disabled=false;$('customer-whatsapp-btn').disabled=false;
-   if(!waBlocked)button.disabled=false;
- }
+  const session=await waCheckOrder(),status=await waOrderDispatchRequest(session,'status');
+  if(status.state!=='ready'||status.snapshot_digest!==waReviewedDigest)throw Error(waDispatchLabels[status.state]||'Sipariş değişti veya gönderime hazır değil.');
+  attempted=true;pdfStatus('Sunucu doğrulanmış sipariş PDF’sini hazırlıyor ve Netgsm’e iletiyor…');
+  const result=await waOrderDispatchRequest(session,'send',waReviewedDigest);
+  if(result.state==='accepted'){waBlocked=true;pdfStatus('Netgsm PDF gönderimini kabul etti. Teslim durumunu sohbetten kontrol edin.');}
+  else if(result.state==='rejected'||result.state==='unknown'||result.state==='already_recorded'){waBlocked=true;pdfStatus(waDispatchLabels[result.state]||'Gönderim reddedildi veya sonucu belirsiz. Tekrar göndermeden önce sohbeti kontrol edin.',true);}
+  else{waBlocked=true;pdfStatus(waDispatchLabels[result.state]||'Gönderim tamamlanamadı. Sonucu kontrol etmeden yeniden göndermeyin.',true);}
+ }catch(e){if(attempted)waBlocked=true;pdfStatus(attempted?'Gönderim sonucu belirsiz. Tekrar göndermeden önce sohbeti kontrol edin.':(e.message||'PDF gönderilemedi.'),true);}
+ finally{waSending=pdfBusy=false;$('erp-wa-preview-pdf').disabled=false;$('pdf-btn').disabled=false;$('customer-whatsapp-btn').disabled=false;}
 }
 
 const fmt=n=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(Number(n)||0);

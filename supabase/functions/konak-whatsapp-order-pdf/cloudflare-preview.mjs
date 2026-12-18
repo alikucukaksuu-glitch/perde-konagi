@@ -1,10 +1,10 @@
 // Staged adapter. Never pass customer-supplied HTML or accept arbitrary URLs.
 // Requires an approved Cloudflare account and a scoped Browser Run token.
 // This module does not expose an HTTP endpoint or send WhatsApp messages.
-export async function renderCloudflarePreview({html,accountId,token,enabled=false,fetchImpl=fetch}){
+export async function renderCloudflarePreview({html,accountId,token,enabled=false,purpose='preview',fetchImpl=fetch}){
  if(enabled!==true)throw Error('Cloudflare preview disabled');
  if(!/^[a-f0-9]{32}$/i.test(accountId||'')||typeof token!=='string'||!token.trim())throw Error('Missing approved Cloudflare configuration');
- if(typeof html!=='string'||html.length>2_000_000||!html.startsWith('<!doctype html>')||!html.includes("default-src 'none'")||!html.includes('TEST SÜRÜMÜ · GÖNDERİME KAPALI'))throw Error('Only approved staged preview HTML is supported');
+ if(typeof html!=='string'||html.length>2_000_000||!html.startsWith('<!doctype html>')||!html.includes("default-src 'none'")||!(purpose==='preview'?html.includes('TEST SÜRÜMÜ · GÖNDERİME KAPALI'):purpose==='order_dispatch'&&html.includes('<meta name="konak-document-purpose" content="order-dispatch">')&&!html.includes('<div class="preview-label">')))throw Error('Only approved staged preview HTML is supported');
  // Renderer emits escaped content and self-contained CSS; reject additional active resources.
  if(/<(?:script|iframe|object|embed|img|link|form|svg|video|audio|base)\b/i.test(html)||/(?:@import|url\s*\()/i.test(html))throw Error('Active or remote content not allowed');
  const response=await fetchImpl('https://api.cloudflare.com/client/v4/accounts/'+accountId+'/browser-run/pdf?cacheTTL=0',{
