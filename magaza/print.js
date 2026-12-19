@@ -476,6 +476,172 @@ async function bulkSelect(table,columns,apply){
  }
  throw Error('Çok sayıda sipariş var; toplu yazdırma sınırı aşıldı.');
 }
+
+function historyLink(latest=false){
+ const url=new URL(location.href);url.searchParams.set('type','bulk');url.searchParams.set('history','1');
+ for(const k of ['id','reprint','bulk_reprint','wa_order'])url.searchParams.delete(k);
+ if(latest)url.searchParams.set('latest','1');else url.searchParams.delete('latest');
+ url.hash='';return url.href;
+}
+function installLabelTools(){
+ const tools=$('print-btn').parentElement;
+ if($('label-history-btn'))return;
+ const add=(id,label,action)=>{const b=el('button','',label);b.type='button';b.id=id;b.onclick=action;tools.insertBefore(b,$('print-btn'));return b;};
+ add('label-history-btn','Baskı Geçmişi',()=>location.href=historyLink());
+ add('label-last-btn','Son Baskıyı Tekrarla',()=>location.href=historyLink(true));
+ add('label-test-btn','1 Etiket Test Baskısı',()=>{
+  if(!document.querySelector('#page .qr-label')){alert('Önce bir etiket önizlemesi açın.');return;}
+  if(!verifyLabelFitBeforePrint())return;
+  const st=el('style');st.textContent='@media print{#page .qr-label:not(:first-child){display:none!important}#page .qr-label:first-child .qr-image>*{display:none!important}#page .qr-label:first-child .qr-image::after{content:"TEST";font-size:14px;font-weight:bold}#page .qr-label:first-child .qr-code-heading{visibility:hidden}#page .qr-label:first-child .qr-notes::after{content:"TEST - ÜRETİMDE KULLANMAYIN";font-size:8px;font-weight:bold}}';
+  document.head.append(st);try{window.print();}finally{st.remove();}
+ });
+ const style=el('style');style.textContent='@media print{#label-history-controls{display:none!important}}';document.head.append(style);
+}
+function labelSnapshot(group){
+ const {order:o,branch:b,items:rows}=group;
+ return {order:{id:o.id,order_number:o.order_number,customer_name:o.customer_name,branch_id:o.branch_id},branch:{id:b.id,name:b.name},company:{id:company.id,name:company.name,logo_url:company.logo_url},items:rows.map(i=>({id:i.id,category:i.category,product_name:i.product_name,width_cm:i.width_cm,height_cm:i.height_cm,production_note:i.production_note,receiveToken:i.receiveToken}))};
+}
+async function saveLabelBatch(groups,kind,reason){
+ if(!groups.length)return;
+ const batch=crypto.randomUUID();
+ const data=groups.map(g=>({organization_id:orgId,batch_id:batch,order_id:g.order.id,branch_id:g.branch.id,kind,reason:reason||null,item_ids:g.items.map(i=>i.id),snapshot:labelSnapshot(g)}));
+ const {error}=await sb.from('erp_label_print_history').insert(data);
+ if(error)throw error;
+}
+function confirmedPrint(){
+ window.print();
+ return confirm('Etiketler yazıcıdan doğru ölçüde ve eksiksiz çıktı mı? Yalnızca başarılı baskıdan sonra Tamam seçin. İptal seçerseniz sipariş durumları değişmez.');
+}
+function historyDate(ms){
+ return new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'short',timeStyle:'short'}).format(new Date(ms));
+}
+function historyLocal(ms){
+ return new Date(ms+10800000).toISOString().slice(0,16);
+}
+async function startLabelHistory(){
+ $('print-title').textContent='Baskı Geçmişi · Güvenli Tekrar Baskı';
+ $('print-btn').disabled=true;
+ if(!sb||!orgId){fail('İşletme bilgisi eksik.');return;}
+ const {data:auth,error:authError}=await sb.auth.getUser();
+ if(authError||!auth?.user){fail('Etiket yazdırmak için giriş yapın.');return;}
+ const {data:member,error:memberError}=await sb.from('erp_members').select('role').eq('organization_id',orgId).eq('user_id',auth.user.id).maybeSingle();
+ if(memberError||!['owner','manager'].includes(member?.role)){fail('Baskı geçmişi yalnızca yönetici yetkisiyle kullanılabilir.');return;}
+ installLabelTools();
+ const sw=$('bulk-reprint-toggle');sw.hidden=false;sw.textContent='İlk Baskı Ekranına Dön';sw.onclick=()=>{const u=new URL(historyLink());u.searchParams.delete('history');location.href=u.href;};
+ $('print-btn').textContent='Seçilenleri Tekrar Yazdır';
+ const panel=el('section');panel.id='label-history-controls';panel.style.cssText='max-width:1000px;margin:16px auto;padding:16px;background:white;border:1px solid #ddd;border-radius:12px;display:grid;gap:12px';
+ $('warning').before(panel);
+ txt(panel,'strong','','Baskı geçmişi · Türkiye saati (80 × 50 mm, ölçek %100)');
+ const help=txt(panel,'div','','Eski kayıtlar ilk baskı dakikasına göre gruplanır. Yeni baskılar ayrı işlem olarak saklanır. Bu ekran sipariş durumunu değiştirmez.');
+ help.style.fontSize='13px';
+ const filters=el('div');filters.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center';panel.append(filters);
+ const preset=el('select');for(const [v,l] of [['15','Son 15 dakika'],['30','Son 30 dakika'],['60','Son 1 saat'],['180','Son 3 saat'],['today','Bugün'],['latest','Son kayıt (30 gün)'],['custom','Özel tarih/saat']]){const opt=el('option','',l);opt.value=v;preset.append(opt);}
+ const from=el('input'),to=el('input');from.type=to.type='datetime-local';from.value=historyLocal(Date.now()-3600000);to.value=historyLocal(Date.now()+60000);
+ const load=el('button','','Geçmişi Getir');load.type='button';
+ filters.append(preset,from,to,load);
+ const list=el('div');list.style.cssText='display:grid;gap:6px;max-height:300px;overflow:auto';panel.append(list);
+ const note=txt(panel,'div','','');note.style.fontSize='12px';
+ let records=[],picked=new Set(),rendered=[],renderSeq=0;
+ function range(){
+  const now=Date.now();let start,end=now+60000;
+  if(preset.value==='custom'){start=Date.parse(from.value+':00+03:00');end=Date.parse(to.value+':00+03:00');}
+  else if(preset.value==='today')start=Date.parse(historyLocal(now).slice(0,10)+'T00:00:00+03:00');
+  else start=now-(preset.value==='latest'?30*86400000:Number(preset.value)*60000);
+  if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start||end-start>32*86400000)throw Error('Geçerli, en fazla 31 günlük bir tarih aralığı seçin.');
+  if(preset.value!=='custom'){from.value=historyLocal(start);to.value=historyLocal(end);}
+  return [new Date(start).toISOString(),new Date(end).toISOString()];
+ }
+ function syncRange(){from.disabled=to.disabled=preset.value!=='custom';}
+ async function lookupOrders(ids){
+  const out=[];for(let i=0;i<ids.length;i+=100)out.push(...await bulkSelect('erp_orders','id,organization_id,branch_id,order_number,customer_name,status',x=>x.eq('organization_id',orgId).in('id',ids.slice(i,i+100)).order('id')));
+  return out;
+ }
+ async function reload(){
+  load.disabled=true;$('print-btn').disabled=true;renderSeq++;rendered=[];records=[];picked.clear();list.replaceChildren();$('page').replaceChildren();note.textContent='';
+  try{
+   const [a,b]=range();
+   const [saved,legacy,branches,co]=await Promise.all([
+    bulkSelect('erp_label_print_history','batch_id,order_id,branch_id,actor_id,created_at,kind,item_ids,snapshot',x=>x.eq('organization_id',orgId).gte('created_at',a).lt('created_at',b).order('created_at',{ascending:false}).order('batch_id').order('order_id')),
+    bulkSelect('erp_order_items','id,order_id,category,product_name,width_cm,height_cm,production_note,receive_token,status,printed_at',x=>x.eq('organization_id',orgId).gte('printed_at',a).lt('printed_at',b).order('printed_at',{ascending:false}).order('id')),
+    bulkSelect('erp_branches','id,name',x=>x.eq('organization_id',orgId).order('id')),
+    sb.from('erp_organizations').select('id,name,logo_url').eq('id',orgId).single()
+   ]);
+   if(co.error)throw co.error;company=co.data;
+   const actualOrders=await lookupOrders([...new Set(legacy.map(i=>i.order_id))]);
+   const byOrder=new Map(actualOrders.map(o=>[o.id,o])),byBranch=new Map(branches.map(b=>[b.id,b]));
+   const groups=new Map(),loggedFirst=new Set(saved.filter(r=>r.kind==='first').flatMap(r=>r.item_ids));
+   function get(k,time,kind){if(!groups.has(k))groups.set(k,{key:k,time,kind,entries:[]});return groups.get(k);}
+   for(const row of saved){const snap=row.snapshot;if(!snap?.order||!snap?.branch||!Array.isArray(snap.items))continue;
+    get(row.batch_id,Date.parse(row.created_at),row.kind).entries.push({order:snap.order,branch:snap.branch,items:snap.items.filter(i=>row.item_ids.includes(i.id)),company:snap.company});}
+   for(const i of legacy){
+    if(loggedFirst.has(i.id)||!isPrintableItem(i))continue;
+    const o=byOrder.get(i.order_id),br=o&&byBranch.get(o.branch_id);if(!o||!br||['cancelled','voided'].includes(o.status))continue;
+    const minute=Math.floor(Date.parse(i.printed_at)/60000)*60000;
+    const g=get('old-'+minute,minute,'legacy');let entry=g.entries.find(e=>e.order.id===o.id);
+    if(!entry){entry={order:o,branch:br,items:[],company:co.data};g.entries.push(entry);}
+    entry.items.push({...i,receiveToken:i.receive_token});
+   }
+   records=[...groups.values()].sort((a,b)=>b.time-a.time);
+   if(!records.length){fail('Seçilen zaman aralığında baskı bulunamadı.');return;}
+   for(const rec of records){
+    const label=el('label');label.style.cssText='display:flex;gap:10px;align-items:center;border:1px solid #ddd;padding:9px;border-radius:6px;cursor:pointer';
+    const check=el('input');check.type='checkbox';check.checked=rec===records[0];
+    if(check.checked)picked.add(rec.key);
+    const desc=rec.kind==='legacy'?'Eski ilk baskı (dakika)':rec.kind==='first'?'İlk baskı':rec.kind==='workflow_reprint'?'Atölyeye yeniden aktarım':'Güvenli tekrar baskı';
+    label.append(check,el('span','',historyDate(rec.time)+' · '+desc+' · '+rec.entries.length+' sipariş / '+rec.entries.reduce((n,e)=>n+e.items.length,0)+' etiket'));
+    check.onchange=()=>{if(check.checked)picked.add(rec.key);else picked.delete(rec.key);void render();};list.append(label);
+   }
+   await render();
+  }catch(e){fail('Baskı geçmişi alınamadı: '+e.message);}finally{load.disabled=false;}
+ }
+ async function render(){
+  const seq=++renderSeq;$('print-btn').disabled=true;rendered=[];$('page').replaceChildren();note.textContent='Etiketler doğrulanıyor...';
+  try{
+   const selected=records.filter(r=>picked.has(r.key)),entries=selected.flatMap(r=>r.entries);
+   if(!entries.length){note.textContent='Bir baskı seçin.';return;}
+   const ids=[...new Set(entries.flatMap(e=>e.items.map(i=>i.id)))],fresh=[];
+   for(let i=0;i<ids.length;i+=100)fresh.push(...await bulkSelect('erp_order_items','id,order_id,status,printed_at,receive_token',x=>x.eq('organization_id',orgId).in('id',ids.slice(i,i+100)).order('id')));
+   const currOrders=await lookupOrders([...new Set(entries.map(e=>e.order.id))]);
+   if(seq!==renderSeq)return;
+   const current=new Map(fresh.map(i=>[i.id,i])),orders=new Map(currOrders.map(o=>[o.id,o])),seen=new Set(),byId=new Map();let excluded=0;
+   for(const entry of entries){
+    const o=orders.get(entry.order.id);
+    for(const item of entry.items){
+     if(seen.has(item.id))continue;seen.add(item.id);
+     const cur=current.get(item.id);
+     if(!o||!cur||cur.order_id!==o.id||o.branch_id!==entry.branch.id||['cancelled','voided'].includes(o.status)||cur.status==='cancelled'||!cur.printed_at||!cur.receive_token||cur.receive_token!==item.receiveToken){excluded++;continue;}
+     if(!byId.has(o.id))byId.set(o.id,{order:entry.order,branch:entry.branch,company:entry.company,items:[]});
+     byId.get(o.id).items.push(item);
+    }
+   }
+   rendered=[...byId.values()];
+   document.body.classList.add('label-mode','bulk-label-mode');
+   if(!$('label-history-paper')){const st=el('style');st.id='label-history-paper';st.textContent='@media print{@page{size:80mm 50mm;margin:0}}';document.head.append(st);}
+   $('warning').textContent='';
+   for(const g of rendered){order=g.order;branch=g.branch;company=g.company||company;for(const i of g.items)appendLabelWithNotes($('page'),i);}
+   if($('warning').textContent.includes('QR oluşturulamadı'))return;
+   const count=rendered.reduce((n,g)=>n+g.items.length,0);
+   $('warning').textContent=count?rendered.length+' sipariş · '+count+' etiket tekrar baskıya hazır.':'Seçilen kayıtlarda güvenli şekilde yeniden basılabilecek etiket yok.';
+   note.textContent=(excluded?excluded+' etiket iptal, erişim veya QR değişikliği nedeniyle hariç tutuldu. ':'')+'Aynı ürün birden fazla seçili kayıtta varsa bir kez basılır.';
+   $('print-hint').textContent='Yalnızca etiket baskısı. Atölye, teslimat ve kasa durumları değişmez. Yazıcıda 80 × 50 mm ve %100 ölçek seçin.';
+   $('label-flow').hidden=true;$('print-btn').disabled=!count;
+  }catch(e){if(seq===renderSeq)fail('Önizleme hazırlanamadı: '+e.message);}
+ }
+ preset.value=q.get('latest')==='1'?'latest':'60';preset.onchange=syncRange;syncRange();load.onclick=reload;
+ $('print-btn').onclick=async()=>{
+  if(!rendered.length||!verifyLabelFitBeforePrint())return;
+  const reason=prompt('Tekrar baskı nedeni (5–250 karakter):','Yanlış baskı ölçeği');
+  if(reason===null)return;if(reason.trim().length<5||reason.trim().length>250){alert('Gerekçe 5–250 karakter olmalı.');return;}
+  const groups=rendered.slice();$('print-btn').disabled=true;load.disabled=true;
+  try{if(!confirmedPrint()){$('warning').textContent='Baskı onaylanmadı. Sipariş durumları değişmedi.';return;}
+   await saveLabelBatch(groups,'reprint',reason.trim());
+   $('warning').textContent='Tekrar baskı kaydedildi. Sipariş durumları değişmedi.';
+  }catch(e){$('warning').textContent='Baskı gerçekleşmiş olabilir; geçmiş kaydı oluşturulamadı: '+e.message+'. Sipariş durumları değişmedi.';}
+  finally{$('print-btn').disabled=false;load.disabled=false;}
+ };
+ await reload();
+}
+
 async function startBulk(){
  $('print-title').textContent=bulkReprint?'İşlemdeki Ürünler · Yeniden Barkod Baskısı':'İşlemdeki Siparişlerin Üretim Etiketleri';
  const switcher=$('bulk-reprint-toggle');
@@ -487,6 +653,7 @@ async function startBulk(){
  try{
   const {data:membership,error:membershipError}=await sb.from('erp_members').select('role').eq('organization_id',orgId).eq('user_id',session.user.id).maybeSingle();
   if(membershipError||!['owner','manager'].includes(membership?.role)){fail('Üretim etiketi yazdırma yalnızca yönetici yetkisiyle yapılabilir.');return}
+  installLabelTools();
   const [orders,branchList,{data:organization,error:companyError}]=await Promise.all([
    bulkSelect('erp_orders','id,organization_id,branch_id,order_number,customer_name,customer_note,status,barcode_printed_at,created_at',
     query=>query.eq('organization_id',orgId).in('status',['processing','new','partial_waiting','partial_ready']).order('created_at',{ascending:true})),
@@ -559,13 +726,14 @@ async function startBulk(){
     if(reprintReason.trim().length<5||reprintReason.trim().length>250){$('warning').textContent='Yeniden baskı nedeni 5-250 karakter olmalı';$('print-btn').disabled=false;return}
    }
    if(!verifyLabelFitBeforePrint()){ $('print-btn').disabled=false;return; }
-   window.print();
-   let ok=0;const failures=[];
+   if(!confirmedPrint()){ $('print-btn').disabled=false;$('warning').textContent='Baskı onaylanmadı; sipariş durumları değişmedi.';return; }
+   let ok=0;const failures=[],successful=[];
    for(const group of eligible){
     const {error}=bulkReprint?await sb.rpc('erp_log_selected_label_reprint',{p_org:orgId,p_order:group.order.id,p_items:group.items.map(item=>item.id),p_reason:reprintReason.trim()}):await sb.rpc('erp_mark_selected_items_printed',{p_org:orgId,p_order:group.order.id,p_items:group.items.map(item=>item.id)});
     if(error)failures.push('#'+group.order.order_number+': '+error.message);
-    else ok++;
+    else {ok++;successful.push(group);}
    }
+   let historyError='';try{await saveLabelBatch(successful,bulkReprint?'workflow_reprint':'first',reprintReason?.trim());}catch(e){historyError=' Baskı geçmişi kaydedilemedi: '+e.message;}
    if(failures.length){
     $('warning').textContent=ok+(bulkReprint?' siparişin yeniden baskısı kaydedildi ve ürünler Atölyeye alındı; ':' siparişin seçili ürünleri Atölyeye geçirildi; ')+failures.length+' sipariş güncellenemedi. '+failures.slice(0,4).join(' | ')+'. Sayfayı yenileyerek kalanları kontrol edin.';
     $('print-hint').textContent='Tekrar baskıya geçmeden önce güncellenmeyen ürünleri kontrol edin. Onaylanan etiketler toplu baskıya yeniden alınmaz.';
@@ -573,6 +741,7 @@ async function startBulk(){
     $('warning').textContent=bulkReprint?ok+' siparişin yeniden basılan ürünleri Atölyede durumuna alındı. Eski baskı kayıtları korundu.':ok+' siparişin seçili ürünlerinin etiket baskısı onaylandı. Bekleyen ürünler yerinde kaldı.';
     $('print-hint').textContent=bulkReprint?'Yeniden baskı tamamlandı. Seçili ürünler Atölyede; eski baskı geçmişi korundu.':'Toplu baskı tamamlandı. Siparişler sayfasına dönebilirsiniz.';
    }
+   $('warning').textContent+=historyError;
   };
  }catch(e){fail('Toplu baskı hazırlanamadı: '+e.message)}
 }
@@ -580,6 +749,7 @@ async function startBulk(){
 async function start(){
  $('back').href='./?view=orders'+(orgId?'&org='+encodeURIComponent(orgId):'');
  if(waOrderMode){try{await waVerifiedSession();}catch(e){fail(e.message);return}}
+ if(mode==='bulk'&&q.get('history')==='1'){await startLabelHistory();return}
  if(mode==='bulk'){await startBulk();return}
  $('print-title').textContent=mode==='label'?'Üretim Barkod Etiketleri':'A4 Müşteri Çıktısı';
  if(!sb||!id||!orgId){fail('Eksik bağlantı veya giriş bilgisi');return}
@@ -622,6 +792,7 @@ async function start(){
    }
   }catch(e){fail('QR kod hazırlanamadı: '+e.message);return}
   addLabels();
+  installLabelTools();
   if($('warning').textContent)return;
   $('print-hint').textContent=reprint?'Yönetici yeniden baskısıdır. Sipariş ve üretim durumu değişmez. Baskı gerekçesi işlem geçmişine kaydedilir.':'Yazdır düğmesine basınca baskı penceresi açılır; işlem sonrasında sipariş doğrudan Atölyede durumuna alınır. Yazıcıdan çıktıyı kontrol edin.';
   const flow=$('label-flow');
@@ -636,17 +807,21 @@ async function start(){
  }
  $('print-btn').disabled=false;
  $('print-btn').onclick=async()=>{
+  let historyReason=null;
   if(mode==='label'&&reprint){
    const reason=prompt('Etiket yeniden baskı gerekçesi (en az 5 karakter):','QR kod okunmuyor');
    if(reason===null)return;
-   if(reason.trim().length<5){$('warning').textContent='Yeniden baskı açıklaması en az 5 karakter olmalı.';return}
-   $('print-btn').disabled=true;
-   const {error}=await sb.rpc('erp_log_label_reprint',{p_org:orgId,p_order:id,p_reason:reason.trim()});
-   $('print-btn').disabled=false;
-   if(error){$('warning').textContent='Yeniden baskı kaydı oluşturulamadı: '+error.message;return}
+   if(reason.trim().length<5||reason.trim().length>250){$('warning').textContent='Yeniden baskı açıklaması 5–250 karakter olmalı.';return}
+   historyReason=reason.trim();
   }
   if(!verifyLabelFitBeforePrint()){ $('print-btn').disabled=false;return; }
-   window.print();
+  if(mode!=='label'){window.print();return;}
+  if(!confirmedPrint()){$('warning').textContent='Baskı onaylanmadı; sipariş durumları değişmedi.';return;}
+  if(reprint){
+   $('print-btn').disabled=true;
+   try{const {error}=await sb.rpc('erp_log_label_reprint',{p_org:orgId,p_order:id,p_reason:historyReason});if(error)throw error;await saveLabelBatch([{order,branch,items:items.filter(isPrintableItem)}],'reprint',historyReason);$('warning').textContent='Tekrar baskı kaydedildi. Sipariş durumu değişmedi.';}catch(e){$('warning').textContent='Baskı geçmişi kaydedilemedi: '+e.message;}finally{$('print-btn').disabled=false;}
+   return;
+  }
   if(mode==='label'&&!reprint){
    $('print-btn').disabled=true;
    try{
@@ -654,6 +829,7 @@ async function start(){
     if(error)throw error;
     $('warning').textContent='Barkod işlemi kaydedildi. Sipariş Atölyede durumuna geçirildi.';
     $('print-hint').textContent='Sipariş Atölyede. Siparişler sayfasına dönebilirsiniz.';
+    try{await saveLabelBatch([{order,branch,items:items.filter(isPrintableItem)}],'first');}catch(e){$('warning').textContent+=' Baskı geçmişi kaydedilemedi: '+e.message;}
    }catch(e){$('warning').textContent='Atölye durumu kaydedilemedi: '+e.message+' Lütfen tekrar yazdırmadan önce sipariş durumunu kontrol edin.'}
   }
  };
