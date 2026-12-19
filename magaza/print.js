@@ -499,7 +499,8 @@ function installLabelTools(){
 }
 function labelSnapshot(group){
  const {order:o,branch:b,items:rows}=group;
- return {order:{id:o.id,order_number:o.order_number,customer_name:o.customer_name,branch_id:o.branch_id},branch:{id:b.id,name:b.name},company:{id:company.id,name:company.name,logo_url:company.logo_url},items:rows.map(i=>({id:i.id,category:i.category,product_name:i.product_name,width_cm:i.width_cm,height_cm:i.height_cm,production_note:i.production_note,receiveToken:i.receiveToken}))};
+ const co=group.company||company;
+ return {order:{id:o.id,order_number:o.order_number,customer_name:o.customer_name,branch_id:o.branch_id},branch:{id:b.id,name:b.name},company:{id:co.id,name:co.name,logo_url:co.logo_url},items:rows.map(i=>({id:i.id,category:i.category,product_name:i.product_name,width_cm:i.width_cm,height_cm:i.height_cm,production_note:i.production_note,receiveToken:i.receiveToken}))};
 }
 async function saveLabelBatch(groups,kind,reason){
  if(!groups.length)return;
@@ -645,7 +646,7 @@ async function startLabelHistory(){
 async function startBulk(){
  $('print-title').textContent=bulkReprint?'İşlemdeki Ürünler · Yeniden Barkod Baskısı':'İşlemdeki Siparişlerin Üretim Etiketleri';
  const switcher=$('bulk-reprint-toggle');
- if(switcher){switcher.hidden=false;switcher.textContent=bulkReprint?'İlk Baskı Etiketlerine Dön':'Önceden Basılanları Yeniden Yazdır';switcher.onclick=()=>{const url=new URL(location.href);if(bulkReprint)url.searchParams.delete('bulk_reprint');else url.searchParams.set('bulk_reprint','1');location.href=url.toString();};}
+ if(switcher){switcher.hidden=false;switcher.textContent=bulkReprint?'İlk Baskı Etiketlerine Dön':'İşleme Geri Alınanları Atölyeye Aktar';switcher.onclick=()=>{const url=new URL(location.href);if(bulkReprint)url.searchParams.delete('bulk_reprint');else url.searchParams.set('bulk_reprint','1');location.href=url.toString();};}
  $('print-btn').disabled=true;
  if(!sb||!orgId){fail('İşletme bilgisi eksik.');return}
  const {data:session,error:sessionError}=await sb.auth.getUser();
